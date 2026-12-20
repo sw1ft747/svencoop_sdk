@@ -6,7 +6,6 @@
 class CTriggerVote : public CBaseDelay, public CBaseVote
 {
 public:
-	CTriggerVote();
 	void KeyValue( KeyValueData *data );
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
 	void OnDestroy( void );

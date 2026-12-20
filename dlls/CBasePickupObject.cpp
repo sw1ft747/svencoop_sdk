@@ -8,12 +8,17 @@
 #define SF_ITEM_TOUCH_ONLY		128
 #define SF_ITEM_USE_WITHOUT_LOS	512
 
+CBasePickupObject::CBasePickupObject()
+	: m_vecMinHullSize( 0, 0, 0 ), m_vecMaxHullSize( 0, 0, 0 )
+{
+}
+
 void CBasePickupObject::OnCreate( void )
 {
 	CBasePhysicsObject::OnCreate();
 
 	m_flCollectTime = 0;
-	m_iUnknown180 = 0;
+	m_dropType = 0;
 	m_vecMinHullSize = g_vecZero;
 	m_RespawnDelay.OnCreate( "mp_weapon_respawndelay" );
 }
@@ -110,7 +115,7 @@ void CBasePickupObject::Materialize( void )
 	UTIL_SetOrigin( pev, pev->origin );
 	Item_SetDefaultSize( pev, m_vecMinHullSize, m_vecMaxHullSize );
 	SetTouch( &CBasePickupObject::DefaultTouch );
-	SetUse( &CBasePickupObject::CallDefaultUse );
+	SetUse( &CBasePickupObject::DefaultUse );
 
 	if ( ( pev->spawnflags & ( SF_DELAYREMOVE | SF_CREATEDWEAPON ) ) == ( SF_DELAYREMOVE | SF_CREATEDWEAPON ) )
 	{
@@ -120,7 +125,7 @@ void CBasePickupObject::Materialize( void )
 	else if ( pev->spawnflags & SF_GIVENITEM )
 	{
 		pev->effects |= EF_NODRAW;
-		SetThink( &CBasePhysicsObject::CallKill );
+		SetThink( &CBasePhysicsObject::Kill );
 		pev->nextthink = gpGlobals->time + 0.1;
 	}
 	else
@@ -163,7 +168,7 @@ void CBasePickupObject::FadeThink( void )
 	else
 	{
 		pev->renderamt = 0;
-		SetThink( &CBasePhysicsObject::CallKill );
+		SetThink( &CBasePhysicsObject::Kill );
 	}
 
 	pev->nextthink = gpGlobals->time + 0.05;

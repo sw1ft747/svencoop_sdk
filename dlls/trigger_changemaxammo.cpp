@@ -5,9 +5,6 @@
 #include "weapons.h"
 #include "trigger_changemaxammo.h"
 
-// ScriptedSnark: TODO
-// pPlayer->SetMaxAmmo( uiAmmoIndex, iMaxAmmo );
-
 enum
 {
 	SF_CHANGEMAXAMMO_ALL_PLAYERS = 1,
@@ -31,26 +28,6 @@ void CTriggerChangeMaxAmmo::KeyValue( KeyValueData *pkvd )
 	}
 	else
 		CBaseEntity::KeyValue( pkvd );
-}
-
-void CTriggerChangeMaxAmmo::Set_s::operator()( CBasePlayer *player ) const
-{
-	player->SetMaxAmmo( index, value );
-}
-
-void CTriggerChangeMaxAmmo::Reset_s::operator()( CBasePlayer *player ) const
-{
-	player->ResetMaxAmmoToDefault( index );
-}
-
-void CTriggerChangeMaxAmmo::Add_s::operator()( CBasePlayer *player ) const
-{
-	player->SetMaxAmmo( index, player->GetMaxAmmo( index ) + value );
-}
-
-void CTriggerChangeMaxAmmo::Subtract_s::operator()( CBasePlayer *player ) const
-{
-	player->SetMaxAmmo( index, V_max( player->GetMaxAmmo( index ) - value, 0 ) );
 }
 
 template <class Operation>

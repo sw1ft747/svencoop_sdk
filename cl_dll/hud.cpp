@@ -168,7 +168,8 @@ int __MsgFunc_VModelPos(const char *pszName, int iSize, void *pbuf)
 
 int __MsgFunc_ClassicMode(const char *pszName, int iSize, void *pbuf)
 {
-	return gHUD.MsgFunc_ClassicMode(pszName, iSize, pbuf);
+	gHUD.MsgFunc_ClassicMode(pszName, iSize, pbuf);
+	return 1;
 }
 
 int __MsgFunc_TE_CUSTOM(const char *pszName, int iSize, void *pbuf)

@@ -24,6 +24,15 @@ void CToPlayerCollisions::MakePlayerIntouchable(CBasePlayer *player, float time)
 	collision.SetNotSolidUntil(time);
 }
 
+void CToPlayerCollisions::MakeAllPlayersIntouchable(float time)
+{
+	for (unsigned int index = 0; index < PLAYER_COUNT; index++)
+	{
+		m_Collisions[index].SetEnt(UTIL_PlayerByIndex(index + 1));
+		m_Collisions[index].SetNotSolidUntil(time);
+	}
+}
+
 void CToPlayerCollisions::MakeAllPlayersSolid(void)
 {
 	for (unsigned int index = 0; index < PLAYER_COUNT; index++)

@@ -126,28 +126,27 @@ void CHornet :: Spawn( void )
 	}
 	
 	pev->nextthink = gpGlobals->time + 0.1;
-	ResetSequenceInfo( );
 }
 
 
 void CHornet :: Precache()
 {
-	PRECACHE_MODEL("models/hornet.mdl");
+	PrecacheModel_Intercept( this, "models/hornet.mdl" );
 
-	PRECACHE_SOUND( "agrunt/ag_fire1.wav" );
-	PRECACHE_SOUND( "agrunt/ag_fire2.wav" );
-	PRECACHE_SOUND( "agrunt/ag_fire3.wav" );
+	PrecacheSound_Intercept( this, "agrunt/ag_fire1.wav" );
+	PrecacheSound_Intercept( this, "agrunt/ag_fire2.wav" );
+	PrecacheSound_Intercept( this, "agrunt/ag_fire3.wav" );
 
-	PRECACHE_SOUND( "hornet/ag_buzz1.wav" );
-	PRECACHE_SOUND( "hornet/ag_buzz2.wav" );
-	PRECACHE_SOUND( "hornet/ag_buzz3.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_buzz1.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_buzz2.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_buzz3.wav" );
 
-	PRECACHE_SOUND( "hornet/ag_hornethit1.wav" );
-	PRECACHE_SOUND( "hornet/ag_hornethit2.wav" );
-	PRECACHE_SOUND( "hornet/ag_hornethit3.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_hornethit1.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_hornethit2.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_hornethit3.wav" );
 
-	iHornetPuff = PRECACHE_MODEL( "sprites/muz1.spr" );
-	iHornetTrail = PRECACHE_MODEL("sprites/laserbeam.spr");
+	iHornetPuff = PrecacheModel_Intercept( this, "sprites/muz1.spr" );
+	iHornetTrail = PrecacheModel_Intercept( this, "sprites/laserbeam.spr" );
 }	
 
 //=========================================================
@@ -288,10 +287,9 @@ void CHornet :: TrackTarget ( void )
 	Vector	vecDirToEnemy;
 	float	flDelta;
 
-	StudioFrameAdvance( );
-
 	if (gpGlobals->time > m_flStopAttack)
 	{
+		pev->health = 0;
 		SetTouch( NULL );
 		SetThink( &CHornet::SUB_Remove );
 		pev->nextthink = gpGlobals->time + 0.1;
@@ -301,7 +299,7 @@ void CHornet :: TrackTarget ( void )
 	// UNDONE: The player pointer should come back after returning from another level
 	if ( m_hEnemy == NULL )
 	{// enemy is dead.
-		Look( 512 );
+		Look( 1024 );
 		m_hEnemy = BestVisibleEnemy( );
 	}
 	
@@ -353,12 +351,9 @@ void CHornet :: TrackTarget ( void )
 	switch ( m_iHornetType )
 	{
 		case HORNET_TYPE_RED:
+		case HORNET_TYPE_ORANGE:
 			pev->velocity = pev->velocity * ( m_flFlySpeed * flDelta );// scale the dir by the ( speed * width of turn )
 			pev->nextthink = gpGlobals->time + RANDOM_FLOAT( 0.1, 0.3 );
-			break;
-		case HORNET_TYPE_ORANGE:
-			pev->velocity = pev->velocity * m_flFlySpeed;// do not have to slow down to turn.
-			pev->nextthink = gpGlobals->time + 0.1;// fixed think time
 			break;
 	}
 

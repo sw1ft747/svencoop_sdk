@@ -20,6 +20,7 @@
 #include "CCommand.h"
 #include "CConCommand.h"
 #include "CClientCommand.h"
+#include "CCVar.h"
 #include "CConCommandSystem.h"
 #include "CKeyvaluesWriter.h"
 #include "server_support.h"
@@ -34,7 +35,7 @@ void as_globals_Callback( const CCommand &command )
 	if ( !player )
 		return;
 
-	edict_t *recipient = player->edict();
+	edict_t *recipient = player->pev ? player->edict() : NULL;
 
 	char buffer[256];
 
@@ -78,7 +79,7 @@ void as_generate_config_Callback( const CCommand &command )
 	if ( !player )
 		return;
 
-	edict_t *recipient = player->edict();
+	edict_t *recipient = player->pev ? player->edict() : NULL;
 
 	char buffer[256];
 
@@ -220,7 +221,7 @@ void as_generate_includes_Callback( const CCommand &command )
 	if ( !player )
 		return;
 
-	edict_t *recipient = player->edict();
+	edict_t *recipient = player->pev ? player->edict() : NULL;
 
 	if ( command.ArgC() != 3 )
 	{
@@ -241,7 +242,7 @@ void as_generate_includes_Callback( const CCommand &command )
 
 	const char *moduleName = command.Arg( 1 );
 	ModuleType::Type moduleType;
-	char buffer[256];
+	char buffer[256] = { 0 };
 
 	if ( !stricmp( moduleName, "plugin" ) )
 		moduleType = ModuleType::PLUGIN;
@@ -300,7 +301,7 @@ void as_listmapscriptinfo_Callback( const CCommand &command )
 
 	if ( player )
 	{
-		edict_t *recipient = player->edict();
+		edict_t *recipient = player->pev ? player->edict() : NULL;
 		OutputModuleScriptInfo( recipient, CASServerManager::GetInstance()->GetMapModule() );
 	}
 }
@@ -311,7 +312,7 @@ void as_listplugins_Callback( const CCommand &command )
 
 	if ( player )
 	{
-		edict_t *recipient = player->edict();
+		edict_t *recipient = player->pev ? player->edict() : NULL;
 		CASServerManager::GetInstance()->m_pPluginManager->ListPlugins( recipient );
 	}
 }
@@ -329,7 +330,9 @@ void as_reloadplugin_Callback( const CCommand &command )
 		return;
 	}
 
-	CASServerManager::GetInstance()->m_pPluginManager->ReloadPlugin( command.Arg( 1 ) );
+	const char *name = command.Arg( 1 );
+
+	CASServerManager::GetInstance()->m_pPluginManager->ReloadPlugin( name );
 }
 
 void as_reloadplugins_Callback( const CCommand &command )
@@ -345,7 +348,9 @@ void as_removeplugin_Callback( const CCommand &command )
 		return;
 	}
 
-	CASServerManager::GetInstance()->m_pPluginManager->RemovePlugin( command.Arg( 1 ) );
+	const char *name = command.Arg( 1 );
+
+	CASServerManager::GetInstance()->m_pPluginManager->RemovePlugin( name );
 }
 
 void as_removeplugins_Callback( const CCommand &command )
@@ -360,7 +365,7 @@ void as_showversioninfo_Callback( const CCommand &command )
 	if ( !player )
 		return;
 
-	edict_t *recipient = player->edict();
+	edict_t *recipient = player->pev ? player->edict() : NULL;
 	char buffer[512];
 	int length = UTIL_FormatString( buffer, sizeof( buffer ),
 	                                "Sven Co-op Angelscript API\nAngelscript version: %s\nSC API version: %s\n",
@@ -372,8 +377,13 @@ void as_showversioninfo_Callback( const CCommand &command )
 
 void as_menuselect_Callback( const CCommand &command )
 {
-	if ( command.ArgC() >= 2 )
-		CASTextMenus::GetInstance()->HandleMenuSelect( CConCommandSystem::GetInstance()->GetCurrentPlayer(), atoi( command.Arg( 1 ) ) );
+	if ( command.ArgC() < 2 )
+		return;
+
+	int selection = atoi( command.Arg( 1 ) );
+	CBasePlayer *player = CConCommandSystem::GetInstance()->GetCurrentPlayer();
+
+	CASTextMenus::GetInstance()->HandleMenuSelect( player, selection );
 }
 
 void as_command_Callback( const CCommand &command )
@@ -414,10 +424,16 @@ void as_findcommands_Callback( const CCommand &command )
 	if ( !player )
 		return;
 
+	edict_t *recipient = player->pev ? player->edict() : NULL;
+
 	if ( command.ArgC() == 2 )
-		CASConCommandSystem::GetInstance()->FindCommands( command.Arg( 1 ), player );
+	{
+		const char *prefix = command.Arg( 1 );
+
+		CASConCommandSystem::GetInstance()->FindCommands( prefix, player );
+	}
 	else
-		CLIENT_PRINTF( player->edict(), print_console, "as_findcommands usage: as_findcommands <substring>\n" );
+		CLIENT_PRINTF( recipient, print_console, "as_findcommands usage: as_findcommands <substring>\n" );
 }
 
 void as_removeallcommands_Callback( const CCommand &command )
@@ -430,31 +446,26 @@ void as_scriptbaseclasses_Callback( const CCommand &command )
 	CBasePlayer *player = CConCommandSystem::GetInstance()->GetCurrentPlayer();
 
 	if ( player )
-		CASScriptBaseClasses::OutputToConsole( player->edict() );
+		CASScriptBaseClasses::OutputToConsole( player->pev ? player->edict() : NULL );
 }
+
+void toggle_classic_mode_Callback( const CCommand &command );
+void log_commands_Callback( CCVar &variable, const CString &oldValue, float oldFloat );
+void find_Callback( const CCommand &command );
+void toggle_survival_mode_Callback( const CCommand &command );
+void string_memusage_Callback( const CCommand &command );
 
 CConCommand as_dumphooks( "as_dumphooks", as_dumphooks_Callback, ConCommandFlag::AdminOnly | ConCommandFlag::Cheat,
                           "Outputs all Angelscript hooks to a file" );
-CConCommand as_fs_dumpfilesystem( "as_fs_dumpfilesystem", as_fs_dumpfilesystem_Callback, ConCommandFlag::AdminOnly,
-                                  "Outputs the Angelscript file system and blacklist to a file" );
 CConCommand as_fs_quota_usage( "as_fs_quota_usage", as_fs_quota_usage_Callback, ConCommandFlag::AdminOnly,
                                "Reports the current usage state of the Angelscript File System Quota" );
 CConCommand as_fs_validate_file_usage( "as_fs_validate_file_usage", as_fs_validate_file_usage_Callback, ConCommandFlag::AdminOnly,
                                        "Validates the quota file list; files removed externally are removed from the list" );
-CConCommand as_execute( "as_execute", as_execute_Callback, ConCommandFlag::AdminOnly,
-                        "Executes arbitrary Angelscript code. Call with no parameters for usage." );
-CClientCommand as_generate_config( "as_generate_config", as_generate_config_Callback, ConCommandFlag::AdminOnly,
-                                   "Outputs a file that contains the entire API as a config. Defaults to \"asconfig\"" );
-CClientCommand as_generate_includes( "as_generate_includes", as_generate_includes_Callback, ConCommandFlag::AdminOnly,
-                                     "Outputs the automatically included headers for a given module type to a file" );
-CClientCommand as_globals( "as_globals", as_globals_Callback, ConCommandFlag::AdminOnly,
-                           "Outputs a list of global variables that exist in the API to a file. Defaults to \"asglobals\"" );
-CClientCommand as_listmapscriptinfo( "as_listmapscriptinfo", as_listmapscriptinfo_Callback, ConCommandFlag::None,
-                                     "Outputs map script information" );
-CClientCommand as_listplugins( "as_listplugins", as_listplugins_Callback, ConCommandFlag::None,
-                               "Shows a list of all plugins currently active on this server" );
-CConCommand as_plugins( "as_plugins", as_plugins_Callback, ConCommandFlag::AdminOnly,
-                        "Shows a list of all plugins currently active on this server" );
+CConCommand as_fs_dumpfilesystem( "as_fs_dumpfilesystem", as_fs_dumpfilesystem_Callback, ConCommandFlag::AdminOnly,
+                                  "Outputs the Angelscript file system and blacklist to a file" );
+CCVar as_fs_output_openfile( "as_fs_output_openfile", CCVarArguments{ ConCommandFlag::None,
+                              "Whether or not to output successful OpenFile calls", "0", { NULL }, false } );
+
 CConCommand as_reloadplugin( "as_reloadplugin", as_reloadplugin_Callback, ConCommandFlag::AdminOnly,
                              "Reloads a plugin that is in the list of plugins" );
 CConCommand as_reloadplugins( "as_reloadplugins", as_reloadplugins_Callback, ConCommandFlag::AdminOnly,
@@ -463,17 +474,43 @@ CConCommand as_removeplugin( "as_removeplugin", as_removeplugin_Callback, ConCom
                              "Removes a plugin from the plugin list" );
 CConCommand as_removeplugins( "as_removeplugins", as_removeplugins_Callback, ConCommandFlag::AdminOnly,
                               "Removes all plugins" );
+CConCommand as_plugins( "as_plugins", as_plugins_Callback, ConCommandFlag::AdminOnly,
+                        "Shows a list of all plugins currently active on this server" );
+CClientCommand as_listplugins( "as_listplugins", as_listplugins_Callback, ConCommandFlag::None,
+                               "Shows a list of all plugins currently active on this server" );
+
+CClientCommand as_listmapscriptinfo( "as_listmapscriptinfo", as_listmapscriptinfo_Callback, ConCommandFlag::None,
+                                     "Outputs map script information" );
+CClientCommand as_globals( "as_globals", as_globals_Callback, ConCommandFlag::AdminOnly,
+                           "Outputs a list of global variables that exist in the API to a file. Defaults to \"asglobals\"" );
+CClientCommand as_generate_config( "as_generate_config", as_generate_config_Callback, ConCommandFlag::AdminOnly,
+                                   "Outputs a file that contains the entire API as a config. Defaults to \"asconfig\"" );
+CClientCommand as_generate_includes( "as_generate_includes", as_generate_includes_Callback, ConCommandFlag::AdminOnly,
+                                     "Outputs the automatically included headers for a given module type to a file" );
 CClientCommand as_showversioninfo( "as_showversioninfo", as_showversioninfo_Callback, ConCommandFlag::None,
                                    "Shows Angelscript version info" );
+CConCommand as_execute( "as_execute", as_execute_Callback, ConCommandFlag::AdminOnly,
+                        "Executes arbitrary Angelscript code. Call with no parameters for usage." );
+
 CClientCommand as_menuselect( "as_menuselect", as_menuselect_Callback, ConCommandFlag::None,
                               "Used by text menus to handle player input" );
-CConCommand as_command( "as_command", as_command_Callback, ConCommandFlag::AdminOnly,
-                        "Executes an Angelscript console command" );
 CConCommand as_commandstats( "as_commandstats", as_commandstats_Callback, ConCommandFlag::None,
                              "Displays Angelscript console command statistics" );
-CClientCommand as_findcommands( "as_findcommands", as_findcommands_Callback, ConCommandFlag::None,
-                                "Finds Angelscript specific commands" );
+CConCommand as_command( "as_command", as_command_Callback, ConCommandFlag::AdminOnly,
+                        "Executes an Angelscript console command" );
 CConCommand as_removeallcommands( "as_removeallcommands", as_removeallcommands_Callback, ConCommandFlag::AdminOnly,
                                   "Removes all commands from the Angelscript console command system. Debug only." );
+CClientCommand as_findcommands( "as_findcommands", as_findcommands_Callback, ConCommandFlag::None,
+                                "Finds Angelscript specific commands" );
 CClientCommand as_scriptbaseclasses( "as_scriptbaseclasses", as_scriptbaseclasses_Callback, ConCommandFlag::AdminOnly,
                                      "Shows the custom entity base class implementations" );
+
+CConCommand toggle_classic_mode( "toggle_classic_mode", toggle_classic_mode_Callback, ConCommandFlag::AdminOnly,
+                                 "Toggles Classic Mode" );
+CCVar log_commands( "log_commands", CCVarArguments{ ConCommandFlag::AdminOnly,
+                    "If set, every command is logged", "0", { log_commands_Callback }, false } );
+CClientCommand g_find( "find", find_Callback, ConCommandFlag::None, "Find commands using a given substring" );
+CConCommand toggle_survival_mode( "toggle_survival_mode", toggle_survival_mode_Callback, ConCommandFlag::AdminOnly,
+                                  "Toggles Survival Mode" );
+CConCommand string_memusage( "string_memusage", string_memusage_Callback, ConCommandFlag::AdminOnly,
+                             "Outputs the game's string pool memory usage to the console" );

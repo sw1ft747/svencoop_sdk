@@ -627,9 +627,27 @@ void CBasePlayer::SelectItem(const char *pstr)
 {
 }
 
+CBasePlayerItem *CBasePlayer::HasNamedPlayerItem( const char *pszItemName )
+{
+	for ( int slot = 0; slot < MAX_ITEM_TYPES; ++slot )
+	{
+		CBasePlayerItem *item = m_rgpPlayerItems[slot];
+
+		while ( item )
+		{
+			if ( !strcmp( pszItemName, STRING( item->pev->classname ) ) )
+				return item;
+
+			item = item->m_pNext;
+		}
+	}
+
+	return NULL;
+}
+
 void CBasePlayer::DeployWeapon( void )
 {
-	if ( m_pActiveItem )
+	if ( !m_fWeaponsBlocked && m_pActiveItem )
 		m_pActiveItem->Deploy();
 }
 
@@ -682,7 +700,7 @@ CBasePlayer::Spawn
 */
 void CBasePlayer::Spawn( void )
 {
-	if ( m_pActiveItem && pev->viewmodel )
+	if ( m_pActiveItem )
 		m_pActiveItem->Deploy( );
 }
 

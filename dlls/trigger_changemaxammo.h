@@ -13,7 +13,10 @@ private:
 		unsigned int	index;
 		int				value;
 
-		void operator()( CBasePlayer *player ) const;
+		void operator()( CBasePlayer *player ) const
+		{
+			player->SetMaxAmmo( index, value );
+		}
 	};
 
 	struct Reset_s
@@ -21,7 +24,10 @@ private:
 		unsigned int	index;
 		int				value;
 
-		void operator()( CBasePlayer *player ) const;
+		void operator()( CBasePlayer *player ) const
+		{
+			player->ResetMaxAmmoToDefault( index );
+		}
 	};
 
 	struct Add_s
@@ -29,7 +35,10 @@ private:
 		unsigned int	index;
 		int				value;
 
-		void operator()( CBasePlayer *player ) const;
+		void operator()( CBasePlayer *player ) const
+		{
+			player->SetMaxAmmo( index, player->GetMaxAmmo( index ) + value );
+		}
 	};
 
 	struct Subtract_s
@@ -37,7 +46,10 @@ private:
 		unsigned int	index;
 		int				value;
 
-		void operator()( CBasePlayer *player ) const;
+		void operator()( CBasePlayer *player ) const
+		{
+			player->SetMaxAmmo( index, V_max( player->GetMaxAmmo( index ) - value, 0 ) );
+		}
 	};
 
 	template <class Operation>

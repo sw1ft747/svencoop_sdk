@@ -219,6 +219,9 @@ int	CISlave :: Classify ( void )
 
 int CISlave::IRelationship( CBaseEntity *pTarget, bool ignoreNoTarget )
 {
+	if ( !pTarget )
+		return R_NO;
+
 	if ( (pTarget->IsPlayer()) )
 		if ( (pev->spawnflags & SF_MONSTER_WAIT_UNTIL_PROVOKED ) && ! (m_afMemory & bits_MEMORY_PROVOKED ))
 			return R_NO;
@@ -525,7 +528,7 @@ BOOL CISlave :: CheckRangeAttack2 ( float flDot, float flDist )
 		if ( pEntity == this || pEntity->pev->max_health < 1 || IRelationship( pEntity ) > R_NO )
 			continue;
 
-		CBaseMonster *pMonster = pEntity->MyMonsterPointer();
+		CBaseMonster *pMonster = dynamic_cast<CBaseMonster *>( pEntity );
 
 		if ( !pMonster || pMonster->m_fIsNotRevivable )
 			continue;
@@ -735,10 +738,14 @@ Schedule_t *CISlave :: GetSchedule( void )
 
 		ASSERT( pSound != NULL );
 
-		if ( pSound && (pSound->m_iType & bits_SOUND_DANGER) )
-			return GetScheduleOfType( SCHED_TAKE_COVER_FROM_BEST_SOUND );
-		if ( pSound->m_iType & bits_SOUND_COMBAT )
-			m_afMemory |= bits_MEMORY_PROVOKED;
+		if ( pSound )
+		{
+			if ( pSound->m_iType & bits_SOUND_DANGER )
+				return GetScheduleOfType( SCHED_TAKE_COVER_FROM_BEST_SOUND );
+
+			if ( pSound->m_iType & bits_SOUND_COMBAT )
+				m_afMemory |= bits_MEMORY_PROVOKED;
+		}
 	}
 
 	switch (m_MonsterState)
@@ -817,8 +824,8 @@ void CISlave :: ArmBeam( int side )
 	for (int i = 0; i < 3; ++i )
 	{
 		Vector vecAim = gpGlobals->v_right;
-		float rightDeflection = RANDOM_FLOAT( 0, 1 );
 		float upDeflection = RANDOM_FLOAT( -1, 1 );
+		float rightDeflection = RANDOM_FLOAT( 0, 1 );
 		Vector aim = vecAim * side * rightDeflection + gpGlobals->v_up * upDeflection;
 		TraceResult tr1;
 		UTIL_TraceLine ( vecSrc, vecSrc + aim * 512, dont_ignore_monsters, ENT( pev ), &tr1);
@@ -865,8 +872,8 @@ void CISlave :: BeamGlow( )
 	{
 		if ( m_hBeam[i] && m_hBeam[i]->GetBrightness() != 255)
 			m_hBeam[i]->SetBrightness( b );
-		}
 	}
+}
 
 
 //=========================================================
@@ -911,13 +918,10 @@ void CISlave :: ZapBeam( int side )
 	Vector vecSrc = pev->origin + gpGlobals->v_up * 36;
 	Vector aim = ShootAtEnemy( vecSrc );
 	Vector deflection = side * gpGlobals->v_right;
+	float upDeflection = RANDOM_FLOAT( -0.01, 0.01 );
 	float rightDeflection = RANDOM_FLOAT( 0, 0.01 );
 
-	aim = aim + deflection * rightDeflection;
-
-	float upDeflection = RANDOM_FLOAT( -0.01, 0.01 );
-
-	aim = aim + gpGlobals->v_up * upDeflection;
+	aim = aim + deflection * rightDeflection + gpGlobals->v_up * upDeflection;
 	UTIL_TraceLine ( vecSrc, vecSrc + aim * 1024, dont_ignore_monsters, ENT( pev ), &tr);
 	m_hBeam[m_iBeams] = CBeam::BeamCreate( "sprites/lgtning.spr", 50 );
 	if (!m_hBeam[m_iBeams])

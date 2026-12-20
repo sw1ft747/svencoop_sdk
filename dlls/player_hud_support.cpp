@@ -6,7 +6,8 @@
 #include "effects.h"
 #include "user_messages.h"
 
-#define MENU_FROM_ANGELSCRIPT 0x80 // ShowMenu "need more" byte
+#define MENU_FROM_ANGELSCRIPT 0x80
+#define MAX_TEXT_MENU_FRAGMENT 507
 
 void CBasePlayer::SetVModelPos( const Vector &position )
 {
@@ -21,7 +22,7 @@ void CBasePlayer::ResetVModelPos( void )
 
 void CBasePlayer::SendVModelPos( int mode, const Vector &position )
 {
-	MESSAGE_BEGIN( MSG_ONE, gmsgVModelPos, NULL, pev );
+	MESSAGE_BEGIN( MSG_ONE, gmsgVModelPos, NULL, pev ? edict() : NULL );
 		WRITE_BYTE( mode );
 
 		if ( mode == 1 )
@@ -39,7 +40,7 @@ bool CBasePlayer::ShowOverheadSprite( const char *spriteName, float zOffset, flo
 	{
 		int model = PrecacheModel_Intercept( NULL, spriteName );
 
-		MESSAGE_BEGIN( MSG_PVS, SVC_TEMPENTITY, pev->origin );
+		MESSAGE_BEGIN( MSG_PAS, SVC_TEMPENTITY, pev->origin );
 			WRITE_BYTE( TE_PLAYERATTACHMENT );
 			WRITE_BYTE( entindex() & 0xff );
 			WRITE_COORD( zOffset );
@@ -78,7 +79,7 @@ bool CBasePlayer::IntervalHUDMessage( int destination, const char *message )
 
 void CBasePlayer::ShowMenu( int validSlots, int displayTime, bool needMore, char *text )
 {
-	MESSAGE_BEGIN( MSG_ONE, gmsgShowMenu, NULL, pev );
+	MESSAGE_BEGIN( MSG_ONE, gmsgShowMenu, NULL, pev ? edict() : NULL );
 		WRITE_SHORT( validSlots );
 		WRITE_CHAR( displayTime );
 		WRITE_BYTE( MENU_FROM_ANGELSCRIPT | (int) needMore );
@@ -93,12 +94,23 @@ void CBasePlayer::ShowMenu( int validSlots, int displayTime, char *text, int men
 	if ( !text || !*text )
 		return;
 
-	unsigned int textLength = strlen( text );
+	unsigned int remaining = strlen( text );
 
 	m_iTextMenuValidSlots = validSlots;
 	m_iTextMenuId = menuId;
 	m_uiTextMenuPage = page;
 	m_flTextMenuExpireTime = displayTime <= 0 ? -1.0f : (float) displayTime + gpGlobals->time;
 
-	UTIL_SendTextMenu( &pev, validSlots, displayTime, text, textLength );
+	while ( remaining )
+	{
+		unsigned int length = remaining > MAX_TEXT_MENU_FRAGMENT ? MAX_TEXT_MENU_FRAGMENT : remaining;
+		char *end = text + length;
+		char next = *end;
+
+		remaining -= length;
+		*end = 0;
+		ShowMenu( validSlots, displayTime, next != 0, text );
+		*end = next;
+		text = end;
+	}
 }

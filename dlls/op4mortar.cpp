@@ -20,21 +20,6 @@ TYPEDESCRIPTION COp4Mortar::m_SaveData[] =
 
 IMPLEMENT_SAVERESTORE( COp4Mortar, CBaseMonster );
 
-CBaseEntity *Op4MortarHandleEntity( EHANDLE &handle )
-{
-	edict_t *entity = handle.Get();
-
-	return entity && !entity->free ? (CBaseEntity *) GET_PRIVATE( entity ) : NULL;
-}
-
-void Op4MortarSetHandle( EHANDLE &handle, CBaseEntity *entity )
-{
-	handle = EHANDLE();
-
-	if ( entity && entity->pev && entity->pev->pContainingEntity && !entity->pev->pContainingEntity->free )
-		handle.Set( entity->pev->pContainingEntity );
-}
-
 Vector VecCheckMortar( entvars_t *pev, const Vector &start, Vector target, float gravityScale )
 {
 	float gravity = CVAR_GET_FLOAT( "sv_gravity" ) * gravityScale;
@@ -44,13 +29,13 @@ Vector VecCheckMortar( entvars_t *pev, const Vector &start, Vector target, float
 
 	UTIL_MakeVectors( pev->angles );
 
-	float spread = RANDOM_FLOAT( -16, 16 );
+	float spread = RANDOM_FLOAT( -8, 8 );
 
-	spread += RANDOM_FLOAT( -8, 8 );
+	spread += RANDOM_FLOAT( -16, 16 );
 	target = target + gpGlobals->v_right * spread;
 
-	spread = RANDOM_FLOAT( -16, 16 );
-	spread += RANDOM_FLOAT( -8, 8 );
+	spread = RANDOM_FLOAT( -8, 8 );
+	spread += RANDOM_FLOAT( -16, 16 );
 	target = target + gpGlobals->v_forward * spread;
 
 	float height = (float) ( (double) ( target - start ).Length() * 0.5 );
@@ -213,7 +198,7 @@ void COp4Mortar::Scan( int distance )
 			continue;
 
 		target->m_pLink = m_pLink;
-		Op4MortarSetHandle( m_pLink, target );
+		m_pLink = target;
 	}
 }
 
@@ -226,8 +211,7 @@ CBaseEntity *COp4Mortar::FindTarget( void )
 	int bestDistance = 65536;
 	int bestRelationship = R_NO;
 
-	for ( CBaseEntity *target = Op4MortarHandleEntity( m_pLink ); target;
-	      target = Op4MortarHandleEntity( target->m_pLink ) )
+	for ( CBaseEntity *target = m_pLink; target; target = target->m_pLink )
 	{
 		if ( !target->IsAlive() )
 			continue;
@@ -318,18 +302,18 @@ void COp4Mortar::TrackTarget( void )
 
 	pev->nextthink = gpGlobals->time + 0.1;
 
-	CBaseEntity *previousEnemy = Op4MortarHandleEntity( m_hEnemy.m_Handle );
+	CBaseEntity *previousEnemy = m_hEnemy.m_Handle;
 
-	Op4MortarSetHandle( m_hEnemy.m_Handle, FindTarget() );
+	m_hEnemy.m_Handle = FindTarget();
 
-	CBaseEntity *enemy = Op4MortarHandleEntity( m_hEnemy.m_Handle );
+	CBaseEntity *enemy = m_hEnemy.m_Handle;
 
 	if ( !enemy || !enemy->IsAlive() )
 	{
-		Op4MortarSetHandle( m_hEnemy.m_Handle, previousEnemy );
+		m_hEnemy.m_Handle = previousEnemy;
 	}
 
-	enemy = Op4MortarHandleEntity( m_hEnemy.m_Handle );
+	enemy = m_hEnemy.m_Handle;
 
 	if ( !enemy || !enemy->IsAlive() )
 	{
@@ -338,7 +322,7 @@ void COp4Mortar::TrackTarget( void )
 		return;
 	}
 
-	enemy = Op4MortarHandleEntity( m_hEnemy.m_Handle );
+	enemy = m_hEnemy.m_Handle;
 	Vector targetPosition = enemy->pev->origin + enemy->pev->view_ofs;
 	Vector center = Center();
 
@@ -360,7 +344,7 @@ void COp4Mortar::TrackTarget( void )
 	start = start + gpGlobals->v_right * 10;
 	UTIL_MakeVectors( Vector( 0, pev->angles.y, 0 ) );
 
-	enemy = Op4MortarHandleEntity( m_hEnemy.m_Handle );
+	enemy = m_hEnemy.m_Handle;
 	Vector enemyCenter = enemy->Center();
 	Vector direction = ( enemyCenter - pev->origin ).Normalize();
 	Vector localDirection( DotProduct( direction, gpGlobals->v_forward ),
@@ -368,14 +352,14 @@ void COp4Mortar::TrackTarget( void )
 
 	m_vecIdealAngles = UTIL_VecToAngles( localDirection );
 
-	enemy = Op4MortarHandleEntity( m_hEnemy.m_Handle );
+	enemy = m_hEnemy.m_Handle;
 	float distance = ( end - enemy->Center() ).Length2D();
 
 	UTIL_MakeVectors( Vector( 0, pev->angles.y + m_vecController.y, 0 ) );
 
 	float projectedX = end.x - distance * gpGlobals->v_forward.x;
 	float projectedY = end.y - distance * gpGlobals->v_forward.y;
-	enemy = Op4MortarHandleEntity( m_hEnemy.m_Handle );
+	enemy = m_hEnemy.m_Handle;
 	float projectedZ = enemy->Center().z;
 	Vector projectedTarget( projectedX, projectedY, projectedZ );
 

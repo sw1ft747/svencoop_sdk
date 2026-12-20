@@ -3,7 +3,7 @@
 #include "cbase.h"
 #include "CToEntityCollision.h"
 
-static const float COLLISION_DISABLED_TIME = -1.0f;
+const float COLLISION_DISABLED_TIME = -1.0f;
 
 CToEntityCollision::CToEntityCollision()
 	: m_flNotSolidUntil(0)

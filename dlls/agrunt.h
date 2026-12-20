@@ -21,11 +21,7 @@ public:
 	int  Classify ( void );
 	int  ISoundMask ( void );
 	void HandleAnimEvent( MonsterEvent_t *pEvent );
-	void SetObjectCollisionBox( void )
-	{
-		pev->absmin = pev->origin + Vector( -32, -32, 0 );
-		pev->absmax = pev->origin + Vector( 32, 32, 85 );
-	}
+	void SetObjectCollisionBox( void );
 
 	Schedule_t* GetSchedule ( void );
 	Schedule_t* GetScheduleOfType ( int Type );

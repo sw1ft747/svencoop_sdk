@@ -4,8 +4,9 @@
 #include "trigger_changevalue.h"
 #include "server_entvars.h"
 #include "server_support.h"
-#include <float.h>
 #include <limits.h>
+
+char g_szChangeValue[VALUE_MAX_STRING + 1];
 
 CBaseEntity *ChangeValueHandleEntity( EHANDLE &handle )
 {
@@ -93,12 +94,11 @@ void CTriggerChangeValue::Spawn( void )
 		return;
 
 	unsigned int size = length + m_iAppendSpaces + 1;
-	char *buffer = (char *) malloc( size );
+	char *buffer = (char *) calloc( size, 1 );
 
 	if ( !buffer )
 		return;
 
-	memset( buffer, 0, size );
 	UTIL_CopyString( buffer, value, size );
 	memset( buffer + length, ' ', m_iAppendSpaces );
 	buffer[length + m_iAppendSpaces] = 0;
@@ -181,7 +181,7 @@ float CTriggerChangeValue::MakeVecLength( Vector *value )
 
 	float squared = ( value->y * value->y + value->x * value->x ) + value->z * value->z;
 
-	return (float) sqrt( (double) squared );
+	return sqrtf( squared );
 }
 
 void CTriggerChangeValue::SpecialValueVector( Vector *value, Vector source )
@@ -204,7 +204,7 @@ void CTriggerChangeValue::SpecialValueByteArray( int *value, const char *source,
 	const char *previous = STRING( *value );
 	int length = strlen( source );
 	int previousLength = strlen( previous );
-	static char buffer[VALUE_MAX_STRING + 1];
+	char *buffer = g_szChangeValue;
 
 	if ( length > VALUE_MAX_STRING )
 	{
@@ -326,7 +326,7 @@ bool CTriggerChangeValue::SpecialValue( CBaseEntity *entity, const char *name, c
 			{
 				CBaseEntity *target = FStrEq( source, "!activator" ) ? ChangeValueHandleEntity( m_hActivator ) : UTIL_FindEntityByTargetname( NULL, source );
 
-				*(edict_t **) value = target ? target->edict() : NULL;
+				*(edict_t **) value = target && target->pev ? target->edict() : NULL;
 			}
 			else if ( FClassnameIs( pev, "trigger_changevalue" ) )
 				ALERT( at_console, "Trigger_changevalue \"%s\": Keyvalue \"%s\" of type EDICT cannot be altered with edit type %s. Only REPLACE works.\n",
@@ -380,8 +380,8 @@ void CTriggerChangeValue::SpecialValueFloat( float *value, float source )
 			*value -= source;
 			break;
 		case VALUE_OP_DIVIDE:
-			if ( fabs( source ) == 0 )
-				*value = ( *value < 0 ? -1.0 : 0.0 ) * FLT_MAX * ( source < 0 ? -1.0 : 0.0 );
+			if ( source == 0.0f )
+				*value = *value < 0 ? -0.0f : 0.0f;
 			else
 				*value /= source;
 			break;
@@ -399,7 +399,7 @@ void CTriggerChangeValue::SpecialValueFloat( float *value, float source )
 			break;
 		case VALUE_OP_MODULO:
 		{
-			float divisor = fabs( source );
+			float divisor = fabsf( source );
 
 			if ( divisor != 0 )
 			{
@@ -418,11 +418,11 @@ void CTriggerChangeValue::SpecialValueFloat( float *value, float source )
 			break;
 		case VALUE_OP_POWER:
 			if ( *value > 0 )
-				*value = (float) pow( (double) *value, (double) source );
+				*value = powf( *value, source );
 			else if ( *value < 0 )
 				*value = (float) pow( (double) *value, (double) (int) floor( (double) source + 0.5 ) );
 			else
-				*value = fabs( source ) == 0 ? 1.0f : 0.0f;
+				*value = source == 0.0f ? 1.0f : 0.0f;
 			break;
 		default:
 			if ( pev->spawnflags & SF_VALUE_INVERT_TARGET )
@@ -433,33 +433,33 @@ void CTriggerChangeValue::SpecialValueFloat( float *value, float source )
 				float unit = m_trigonometricBehaviour == 1 ? 1.0f : 57.29578f;
 
 				if ( operation == VALUE_OP_ARCSINE || operation == VALUE_OP_ARCCOSINE )
-					source = (float) ( (float) fmod( fabs( source ), 1.0 ) * ( source >= 0 ? 1.0 : -1.0 ) );
+					source = fmodf( fabsf( source ), 1.0f ) * ( source >= 0 ? 1.0f : -1.0f );
 
 				switch ( operation )
 				{
 					case VALUE_OP_SINE:
-						*value = (float) sin( (double) ( source / unit ) );
+						*value = sinf( source / unit );
 						break;
 					case VALUE_OP_COSINE:
-						*value = (float) cos( (double) ( source / unit ) );
+						*value = cosf( source / unit );
 						break;
 					case VALUE_OP_TANGENT:
-						*value = (float) tan( (double) ( source / unit ) );
+						*value = tanf( source / unit );
 						break;
 					case VALUE_OP_ARCSINE:
-						*value = (float) asin( (double) source ) * unit;
+						*value = asinf( source ) * unit;
 						break;
 					case VALUE_OP_ARCCOSINE:
-						*value = (float) acos( (double) source ) * unit;
+						*value = acosf( source ) * unit;
 						break;
 					case VALUE_OP_ARCTANGENT:
-						*value = (float) atan( (double) source ) * unit;
+						*value = atanf( source ) * unit;
 						break;
 					case VALUE_OP_COTANGENT:
-						*value = 1.0f / (float) tan( (double) ( source / unit ) );
+						*value = 1.0f / tanf( source / unit );
 						break;
 					case VALUE_OP_ARCCOTANGENT:
-						*value = (float) atan( (double) ( 1.0f / source ) ) * unit;
+						*value = atanf( 1.0f / source ) * unit;
 						break;
 				}
 			}

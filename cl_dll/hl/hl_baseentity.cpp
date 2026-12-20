@@ -310,11 +310,26 @@ int CBaseMonster::Save( class CSave & ) { return 1; }
 void CBaseMonster::CallGibMonster( void ) { }
 void CBaseMonster::ApplyEffects( void ) { }
 void CBaseMonster::EndRevive( float flTimeUntilRevive ) { }
+void CBaseMonster::Revive( void ) { }
+bool CBaseMonster::CheckTankUsage( void ) { return true; }
+void CBaseMonster::CheckRevival( void ) { }
+void CBaseMonster::HandleStep( void ) { }
 void CBaseMonster::PlayStepSound( int step, float volume ) { }
 
 int TrainSpeed(int iSpeed, int iMax) { 	return 0; }
+void CBasePlayer::OnCreate( void ) { }
+void CBasePlayer::OnDestroy( void ) { }
+bool CBasePlayer::IsRevivable( void ) { return false; }
+void CBasePlayer::BeginRevive( float flTimeUntilRevive ) { }
+void CBasePlayer::Revive( void ) { }
+void CBasePlayer::Teleport( Vector vecOrigin, Vector vecAngles ) { }
+void CBasePlayer::Touch( CBaseEntity *pOther ) { }
+void CBasePlayer::SpecialSpawn( void ) { }
+void CBasePlayer::EnteredObserver( void ) { }
+void CBasePlayer::LeftObserver( void ) { }
 void CBasePlayer :: DeathSound( void ) { }
 bool CBasePlayer :: TakeHealth( float flHealth, int bitsDamageType, int health_cap ) { return false; }
+bool CBasePlayer :: TakeArmor( float flArmor, int bitsDamageType, int armor_cap ) { return false; }
 void CBasePlayer :: TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType) { }
 int CBasePlayer :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType ) { return 0; }
 void CBasePlayer::PackDeadPlayerItems( void ) { }
@@ -322,7 +337,7 @@ void CBasePlayer::RemoveAllItems( bool removeSuit )
 { }
 void CBasePlayer::SetAnimation( PLAYER_ANIM playerAnim, int iParam ) { }
 void CBasePlayer::WaterMove() { }
-BOOL CBasePlayer::IsOnLadder( void ) { return FALSE; }
+bool CBasePlayer::IsOnLadder( void ) const { return false; }
 void CBasePlayer::PlayerDeathThink(void) { }
 void CBasePlayer::StartDeathCam( void ) { }
 void CBasePlayer::StartObserver( Vector vecPosition, Vector vecViewAngle ) { }
@@ -334,7 +349,7 @@ void CBasePlayer::PreThink(void) { }
 void CBasePlayer::CheckTimeBasedDamage()  { }
 void CBasePlayer :: UpdateGeigerCounter( void ) { }
 void CBasePlayer::CheckSuitUpdate() { }
-void CBasePlayer::SetSuitUpdate(const char *name, int fgroup, int iNoRepeatTime) { }
+void CBasePlayer::SetSuitUpdate(const char *name, bool fgroup, int iNoRepeatTime) { }
 void CBasePlayer :: UpdatePlayerSound ( void ) { }
 void CBasePlayer::PostThink() { }
 void CBasePlayer :: Precache( void ) { }
@@ -342,10 +357,10 @@ int CBasePlayer::Save( CSave &save ) { return 0; }
 void CBasePlayer::RenewItems(void) { }
 int CBasePlayer::Restore( CRestore &restore ) { return 0; }
 void CBasePlayer::SelectNextItem( int iItem ) { }
-BOOL CBasePlayer::HasWeapons( void ) { return FALSE; }
+bool CBasePlayer::HasWeapons( void ) { return false; }
 void CBasePlayer::SelectPrevItem( int iItem ) { }
 CBaseEntity *FindEntityForward( CBaseEntity *pMe ) { return NULL; }
-BOOL CBasePlayer :: FlashlightIsOn( void ) { return FALSE; }
+bool CBasePlayer :: FlashlightIsOn( void ) const { return false; }
 void CBasePlayer :: FlashlightTurnOn( void ) { }
 void CBasePlayer :: FlashlightTurnOff( void ) { }
 void CBasePlayer :: ForceClientDllUpdate( void ) { }
@@ -363,21 +378,21 @@ bool CBasePlayer :: FBecomeProne ( CBaseEntity *pOther ) { return TRUE; }
 void CBasePlayer :: BarnacleVictimBitten ( entvars_t *pevBarnacle, float flDamage ) { }
 void CBasePlayer :: BarnacleVictimReleased ( void ) { }
 int CBasePlayer :: Illumination( void ) { return 0; }
-void CBasePlayer :: EnableControl(BOOL fControl) { }
+void CBasePlayer :: EnableControl( bool fControl ) { }
 Vector CBasePlayer :: GetAutoaimVector( float flDelta ) { return g_vecZero; }
 Vector CBasePlayer :: AutoaimDeflection( Vector &vecSrc, float flDist, float flDelta  ) { return g_vecZero; }
 void CBasePlayer :: ResetAutoaim( ) { }
 void CBasePlayer :: SetCustomDecalFrames( int nFrames ) { }
 int CBasePlayer :: GetCustomDecalFrames( void ) { return -1; }
-void CBasePlayer::DropPlayerItem ( char *pszItemName ) { }
-BOOL CBasePlayer::HasPlayerItem( CBasePlayerItem *pCheckItem ) { return FALSE; }
-BOOL CBasePlayer :: SwitchWeapon( CBasePlayerItem *pWeapon )  { return FALSE; }
+CBaseEntity *CBasePlayer::DropPlayerItem( char *pszItemName ) { return NULL; }
+bool CBasePlayer::HasPlayerItem( CBasePlayerItem *pCheckItem ) { return false; }
+bool CBasePlayer :: SwitchWeapon( CBasePlayerItem *pWeapon ) { return false; }
 Vector CBasePlayer :: GetGunPosition( void ) { return g_vecZero; }
 const char *CBasePlayer::TeamID( void ) { return ""; }
 int CBasePlayer :: GiveAmmo( int iCount, const char *szName, int iMax, bool fFromWeapon, int *piAmountGiven ) { return 0; }
 void CBasePlayer::AddPoints( int score, bool bAllowNegativeScore ) { }
 void CBasePlayer::AddPointsToTeam( int score, bool bAllowNegativeScore ) { }
-bool CBasePlayer::IsMoving( void ) { return pev->velocity != g_vecZero; }
+int CBasePlayer::IsMoving( void ) const { return pev->velocity != g_vecZero; }
 float CBasePlayer::GetLogFrequency( void ) { return 30.0f; }
 float CBasePlayer::GetPointsForDamage( float flDamage )
 {
@@ -385,10 +400,18 @@ float CBasePlayer::GetPointsForDamage( float flDamage )
 	return 0 * flDamage;
 }
 void CBasePlayer::ResetOverriddenPlayerModel( bool restorePreviousModel, bool forceRestore ) { }
+bool CBasePlayer::IsValidInfoEntity( CBaseEntity *entity ) { return false; }
+void CBasePlayer::LevelEnd( void ) { }
+void CBasePlayer::VoteStarted( VOTETYPE type ) { }
 bool CBasePlayer::CanStartNextVote( VOTETYPE type ) { return true; }
 void CBasePlayer::Vote( VOTEINPUT input, const char *text ) { }
+bool CBasePlayer::HasVoted() { return true; }
+void CBasePlayer::ResetVote() { }
 VOTEINPUT CBasePlayer::LastVoteInput() { return VOTE_YES; }
+void CBasePlayer::InitVote() { }
 float CBasePlayer::TimeToStartNextVote() { return 0.0f; }
+void CBasePlayer::ResetView( void ) { }
+bool CBasePlayer::LogPlayerStats( void ) { return true; }
 
 CToEntityCollision::CToEntityCollision() : m_flNotSolidUntil( 0 ) { }
 CBaseEntity *CToEntityCollision::GetEnt( void ) { return NULL; }

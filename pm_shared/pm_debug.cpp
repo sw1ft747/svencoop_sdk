@@ -37,12 +37,10 @@ typedef float vec_t;
 #pragma warning(disable : 4244)
 #pragma warning(disable : 4305)
 
-extern playermove_t *pmove;
-
 // Expand debugging BBOX particle hulls by this many units.
 #define BOX_GAP 0.0f               
 
-static int PM_boxpnt[6][4] =
+const int PM_boxpnt[6][4] =
 {
 	{ 0, 4, 6, 2 }, // +X
 	{ 0, 1, 5, 4 }, // +Y
@@ -187,6 +185,13 @@ void CPlayerMove::DrawPhysEntBBox( int num, int pcolor, float life )
 			vec3_t	forward, right, up;
 
 			AngleVectorsTranspose(pe->angles, forward, right, up);
+
+			p[0] = Vector( up.y, up.y, up.y );
+			p[1] = Vector( up.z, up.z, up.z );
+			forward.y = forward.z = forward.x;
+			right.y = right.z = right.x;
+			up.y = up.z = up.x;
+
 			for (j = 0; j < 8; j++)
 			{
 				VectorCopy(p[j], tmp);
@@ -290,8 +295,6 @@ void CPlayerMove::ViewEntity( void )
 	vec3_t end;
 	int i;
 	pmtrace_t trace;
-	int pcolor = 77;
-	float fup;
 
 #if 0
 	if (!pm_showclip.value)
@@ -302,10 +305,6 @@ void CPlayerMove::ViewEntity( void )
 
 	VectorCopy(pmove->origin, origin);
 
-	fup = 0.5 * (pmove->player_mins[pmove->usehull][2] + pmove->player_maxs[pmove->usehull][2]);
-	fup += pmove->view_ofs[2];
-	fup -= 4;
-
 	for (i = 0; i < 3; i++)
 	{
 		end[i] = origin[i] + raydist * forward[i];
@@ -313,12 +312,9 @@ void CPlayerMove::ViewEntity( void )
 
 	trace = pmove->PM_PlayerTrace(origin, end, PM_STUDIO_BOX, -1);
 
-	if (trace.ent > 0)  // Not the world
-		pcolor = 111;
-
 	// Draw the hull or bbox.
 	if (trace.ent > 0)
-		DrawPhysEntBBox(trace.ent, pcolor, 0.3f);
+		DrawPhysEntBBox(trace.ent, 111, 0.3f);
 }
 
 #endif

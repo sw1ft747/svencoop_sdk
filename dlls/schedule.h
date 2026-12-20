@@ -19,11 +19,9 @@
 #ifndef	SCHEDULE_H
 #define	SCHEDULE_H
 
-#ifndef CLIENT_DLL
 #include "EntityHandle.h"
 
 class CBaseEntity;
-#endif
 
 #define	TASKSTATUS_NEW				0			// Just started
 #define TASKSTATUS_RUNNING			1			// Running task & movement
@@ -413,7 +411,6 @@ struct Schedule_t
 // !!!LATER- this declaration doesn't belong in this file.
 struct WayPoint_t
 {
-#ifndef CLIENT_DLL
 	WayPoint_t()
 		: vecLocation( 0, 0, 0 ), vecJumpVelocity( 0, 0, 0 ), vecLadderVelocity( 0, 0, 0 ),
 		  flSavedMoveWait( 0 ), iType( 0 )
@@ -426,10 +423,6 @@ struct WayPoint_t
 	EntityHandle<CBaseEntity>	hDoor;
 	float						flSavedMoveWait;
 	int							iType;
-#else
-	Vector	vecLocation;
-	int		iType;
-#endif
 };
 
 // these MoveFlag values are assigned to a WayPoint's TYPE in order to demonstrate the 

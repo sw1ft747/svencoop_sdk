@@ -22,17 +22,37 @@ enum
 
 LINK_ENTITY_TO_CLASS( monster_shockroach, CShockRoach );
 
-static const char *shockRoachIdleSounds[] =
+const char *CShockRoach::pIdleSounds[] =
 {
 	"shockroach/shock_idle1.wav",
 	"shockroach/shock_idle2.wav",
 	"shockroach/shock_idle3.wav"
 };
 
-static const char *shockRoachAttackSounds[] =
+const char *CShockRoach::pAlertSounds[] =
+{
+	"shockroach/shock_walk.wav"
+};
+
+const char *CShockRoach::pPainSounds[] =
+{
+	"shockroach/shock_flinch.wav"
+};
+
+const char *CShockRoach::pAttackSounds[] =
 {
 	"shockroach/shock_jump1.wav",
 	"shockroach/shock_jump2.wav"
+};
+
+const char *CShockRoach::pDeathSounds[] =
+{
+	"shockroach/shock_die.wav"
+};
+
+const char *CShockRoach::pBiteSounds[] =
+{
+	"shockroach/shock_bite.wav"
 };
 
 Task_t tlSRRangeAttack1[] =
@@ -114,7 +134,7 @@ void CShockRoach::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/w_shock_rifle.mdl" );
+		SetModel_Intercept( edict(), "models/w_shock_rifle.mdl" );
 
 	UTIL_SetSize( pev, Vector( -12, -12, 0 ), Vector( 12, 12, 24 ) );
 
@@ -143,22 +163,31 @@ void CShockRoach::Precache( void )
 {
 	CBaseMonster::Precache();
 
+	int i;
+
 	if ( !pev->model )
-		UTIL_PrecacheModel( this, "models/w_shock_rifle.mdl" );
+		PrecacheModel_Intercept( this, "models/w_shock_rifle.mdl" );
 
-	for ( int i = 0; i < ARRAYSIZE( shockRoachIdleSounds ); i++ )
-		PrecacheSound_Intercept( this, shockRoachIdleSounds[i] );
+	for ( i = 0; i < ARRAYSIZE( pIdleSounds ); i++ )
+		PrecacheSound_Intercept( this, pIdleSounds[i] );
 
-	PrecacheSound_Intercept( this, "shockroach/shock_walk.wav" );
-	PrecacheSound_Intercept( this, "shockroach/shock_flinch.wav" );
+	for ( i = 0; i < ARRAYSIZE( pAlertSounds ); i++ )
+		PrecacheSound_Intercept( this, pAlertSounds[i] );
 
-	for ( int i = 0; i < ARRAYSIZE( shockRoachAttackSounds ); i++ )
-		PrecacheSound_Intercept( this, shockRoachAttackSounds[i] );
+	for ( i = 0; i < ARRAYSIZE( pPainSounds ); i++ )
+		PrecacheSound_Intercept( this, pPainSounds[i] );
 
-	PrecacheSound_Intercept( this, "shockroach/shock_die.wav" );
-	PrecacheSound_Intercept( this, "shockroach/shock_bite.wav" );
+	for ( i = 0; i < ARRAYSIZE( pAttackSounds ); i++ )
+		PrecacheSound_Intercept( this, pAttackSounds[i] );
+
+	for ( i = 0; i < ARRAYSIZE( pDeathSounds ); i++ )
+		PrecacheSound_Intercept( this, pDeathSounds[i] );
+
+	for ( i = 0; i < ARRAYSIZE( pBiteSounds ); i++ )
+		PrecacheSound_Intercept( this, pBiteSounds[i] );
+
 	PrecacheSound_Intercept( this, "weapons/shock_discharge.wav" );
-	UTIL_PrecacheModel( this, "sprites/blueflare1.spr" );
+	PrecacheModel_Intercept( this, "sprites/blueflare1.spr" );
 }
 
 int CShockRoach::ObjectCaps( void )
@@ -184,9 +213,7 @@ Vector CShockRoach::BodyTarget( const Vector &source )
 float CShockRoach::GetPointsForDamage( float damage )
 {
 	//ScoreIncrement = (Damage / MonsterCustomHealth) * (MonstersDefaultScore * (MonstersCustomHealth / MonstersDefaultHealth) )
-	float healthScale = pev->max_health / sk_headcrab_health.value;
-
-	return ( damage / pev->max_health ) * healthScale;
+	return pev->max_health / sk_headcrab_health.value * ( damage / pev->max_health );
 }
 
 float CShockRoach::GetDamageAmount( void )
@@ -201,27 +228,22 @@ void CShockRoach::SetYawSpeed( void )
 
 void CShockRoach::IdleSound( void )
 {
-	const char *sound = shockRoachIdleSounds[RANDOM_LONG( 0, ARRAYSIZE( shockRoachIdleSounds ) - 1 )];
-
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sound, 1.0f, 1.5f, 0, PITCH_NORM );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY( pIdleSounds ), 1.0f, 1.5f, 0, PITCH_NORM );
 }
 
 void CShockRoach::AlertSound( void )
 {
-	RANDOM_LONG( 0, 0 );
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "shockroach/shock_walk.wav", 1.0f, 1.5f, 0, PITCH_NORM );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY( pAlertSounds ), 1.0f, 1.5f, 0, PITCH_NORM );
 }
 
 void CShockRoach::PainSound( void )
 {
-	RANDOM_LONG( 0, 0 );
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "shockroach/shock_flinch.wav", 1.0f, 1.5f, 0, PITCH_NORM );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY( pPainSounds ), 1.0f, 1.5f, 0, PITCH_NORM );
 }
 
 void CShockRoach::DeathSound( void )
 {
-	RANDOM_LONG( 0, 0 );
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "shockroach/shock_die.wav", 1.0f, 1.5f, 0, PITCH_NORM );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY( pDeathSounds ), 1.0f, 1.5f, 0, PITCH_NORM );
 }
 
 void CShockRoach::PrescheduleThink( void )
@@ -273,9 +295,7 @@ void CShockRoach::HandleAnimEvent( MonsterEvent_t *event )
 	else
 		jumpVelocity = Vector( gpGlobals->v_forward.x, gpGlobals->v_forward.y, gpGlobals->v_up.z ) * 350.0f;
 
-	const char *sound = shockRoachAttackSounds[RANDOM_LONG( 0, ARRAYSIZE( shockRoachAttackSounds ) - 1 )];
-
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sound, 1.0f, ATTN_IDLE, 0, PITCH_NORM );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY( pAttackSounds ), 1.0f, ATTN_IDLE, 0, PITCH_NORM );
 	pev->velocity = jumpVelocity;
 	m_flNextAttack = gpGlobals->time + 2.0f;
 }
@@ -292,8 +312,7 @@ void CShockRoach::LeapTouch( CBaseEntity *other )
 
 	if ( !( pev->flags & FL_ONGROUND ) )
 	{
-		RANDOM_LONG( 0, 0 );
-		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "shockroach/shock_bite.wav", 1.0f, ATTN_IDLE, 0, PITCH_NORM );
+		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, RANDOM_SOUND_ARRAY( pBiteSounds ), 1.0f, ATTN_IDLE, 0, PITCH_NORM );
 		other->TakeDamage( pev, pev, GetDamageAmount(), DMG_SLASH );
 	}
 
@@ -320,15 +339,15 @@ void CShockRoach::StartTask( Task_t *task )
 	switch ( task->iTask )
 	{
 	case TASK_RANGE_ATTACK1:
-		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, shockRoachAttackSounds[0], 1.0f, ATTN_IDLE, 0, PITCH_NORM );
-		SetTouch( &CShockRoach::LeapTouch );
+		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, pAttackSounds[0], 1.0f, ATTN_IDLE, 0, PITCH_NORM );
 		m_IdealActivity = ACT_RANGE_ATTACK1;
+		SetTouch( &CShockRoach::LeapTouch );
 		break;
 
 	case TASK_SHOCKROACH_DETONATE_JUMP:
-		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, shockRoachAttackSounds[0], 1.0f, ATTN_IDLE, 0, PITCH_NORM );
-		SetTouch( &CShockRoach::DetonateTouch );
+		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, pAttackSounds[0], 1.0f, ATTN_IDLE, 0, PITCH_NORM );
 		m_IdealActivity = ACT_RANGE_ATTACK1;
+		SetTouch( &CShockRoach::DetonateTouch );
 		break;
 
 	case TASK_SHOCKROACH_WAIT_FOR_LAND:
@@ -348,17 +367,14 @@ void CShockRoach::RunTask( Task_t *task )
 	case TASK_RANGE_ATTACK2:
 		if ( m_fSequenceFinished )
 		{
-			if ( !HasConditions( bits_COND_TASK_FAILED ) )
-				TaskComplete();
-
+			TaskComplete();
 			SetTouch( NULL );
 			m_IdealActivity = ACT_IDLE;
 		}
 		break;
 
 	case TASK_SHOCKROACH_WAIT_FOR_LAND:
-		if ( ( pev->groundentity || ( pev->flags & FL_ONGROUND ) )
-		     && !HasConditions( bits_COND_TASK_FAILED ) )
+		if ( pev->groundentity || ( pev->flags & FL_ONGROUND ) )
 			TaskComplete();
 		break;
 

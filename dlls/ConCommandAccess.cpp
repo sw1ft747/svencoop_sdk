@@ -3,10 +3,10 @@
 #include "CCommand.h"
 #include "AdminLevel.h"
 
-static const ConCommandExecuteResult::Type COMMAND_ACCESS_ALLOWED = (ConCommandExecuteResult::Type) 0;
-static const ConCommandExecuteResult::Type COMMAND_NAME_MISMATCH = (ConCommandExecuteResult::Type) 1;
-static const ConCommandExecuteResult::Type COMMAND_KIND_MISMATCH = (ConCommandExecuteResult::Type) 2;
-static const ConCommandExecuteResult::Type COMMAND_ACCESS_DENIED = (ConCommandExecuteResult::Type) 3;
+const ConCommandExecuteResult::Type COMMAND_ACCESS_ALLOWED = (ConCommandExecuteResult::Type) 0;
+const ConCommandExecuteResult::Type COMMAND_NAME_MISMATCH = (ConCommandExecuteResult::Type) 1;
+const ConCommandExecuteResult::Type COMMAND_KIND_MISMATCH = (ConCommandExecuteResult::Type) 2;
+const ConCommandExecuteResult::Type COMMAND_ACCESS_DENIED = (ConCommandExecuteResult::Type) 3;
 
 ConCommandExecuteResult::Type ValidateCommandAccess(const CCommand &command, CBasePlayer *player,
 	bool consoleCommand, const char *name, ConCommandKind::Type kind, ConCommandFlags_t flags)

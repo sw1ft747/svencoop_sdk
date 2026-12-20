@@ -88,7 +88,6 @@ int gmsgVModelPos = 0;
 int gmsgChangeSky = 0;
 int gmsgClServerInfo = 0;
 int gmsgClExtrasInfo = 0;
-int gmsgLogo = 0;
 
 void LinkUserMessages( void )
 {

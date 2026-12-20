@@ -22,10 +22,7 @@
 #define FLYING_AE_FLAP		(8)
 #define FLYING_AE_FLAPSOUND	(9)
 
-
-extern DLL_GLOBAL edict_t		*g_pBodyQueueHead;
-
-int CFlyingMonster :: CheckLocalMove ( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pTarget, float *pflDist, Vector *pvecEndPosition, bool fWalkMoveCheck )
+int CFlyingMonster :: CheckLocalMove ( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pTarget, float *pflDist, Vector *pvecEndPosition )
 {
 	// UNDONE: need to check more than the endpoint
 	if (FBitSet(pev->flags, FL_SWIM) && UTIL_PointContents(vecEnd - Vector( 0, 0, 32 ) ) != CONTENTS_WATER )
@@ -62,9 +59,9 @@ int CFlyingMonster :: CheckLocalMove ( const Vector &vecStart, const Vector &vec
 }
 
 
-BOOL CFlyingMonster :: FTriangulate ( const Vector &vecStart , const Vector &vecEnd, float flDist, CBaseEntity *pTargetEnt, Vector *pApex, Vector *pApex2, bool fNoExtension )
+BOOL CFlyingMonster :: FTriangulate ( const Vector &vecStart , const Vector &vecEnd, float flDist, CBaseEntity *pTargetEnt, Vector *pApex, Vector *pApex2 )
 {
-	return CBaseMonster::FTriangulate( vecStart, vecEnd, flDist, pTargetEnt, pApex, pApex2, fNoExtension );
+	return CBaseMonster::FTriangulate( vecStart, vecEnd, flDist, pTargetEnt, pApex, pApex2 );
 }
 
 
@@ -130,6 +127,7 @@ void CFlyingMonster :: HandleAnimEvent( MonsterEvent_t *pEvent )
 		break;
 
 	case FLYING_AE_FLAPSOUND:
+		m_flightSpeed = 400;
 		if ( m_pFlapSound )
 			EMIT_SOUND( edict(), CHAN_BODY, m_pFlapSound, 1, ATTN_NORM );	
 		break;
@@ -159,29 +157,14 @@ void CFlyingMonster::MoveExecute( CBaseEntity *pTargetEnt, const Vector &vecDir,
 {
 	if ( pev->movetype == MOVETYPE_FLY )
 	{
-		// CBaseMonster::Move no longer turns toward the waypoint
-		MakeIdealYaw ( m_Route[ m_iRouteIndex ].vecLocation );
-		ChangeYaw ( pev->yaw_speed );
-
 		if ( gpGlobals->time - m_stopTime > 1.0 )
 		{
 			if ( m_IdealActivity != m_movementActivity )
-			{
 				m_IdealActivity = m_movementActivity;
-				m_flGroundSpeed = m_flightSpeed = 200;
-			}
 		}
-		Vector vecMove = pev->origin + (( vecDir + (m_vecTravel * m_momentum) ).Normalize() * (m_flGroundSpeed * flInterval));
 
-		if ( m_IdealActivity != m_movementActivity )
-		{
-			m_flightSpeed = UTIL_Approach( 100, m_flightSpeed, 75 * gpGlobals->frametime );
-			if ( m_flightSpeed < 100 )
-				m_stopTime = gpGlobals->time;
-		}
-		else
-			m_flightSpeed = UTIL_Approach( 20, m_flightSpeed, 300 * gpGlobals->frametime );
-		
+		Vector vecMove = pev->origin + ( vecDir.Normalize() * ( m_flGroundSpeed * flInterval ) );
+
 		if ( CheckLocalMove ( pev->origin, vecMove, pTargetEnt, NULL ) )
 		{
 			m_vecTravel = (vecMove - pev->origin);

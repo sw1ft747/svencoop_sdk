@@ -17,10 +17,10 @@ public:
 	int ObjectCaps( void ) { return ( CBaseEntity::ObjectCaps() & ~FCAP_ACROSS_TRANSITION ) | FCAP_DIRECTIONAL_USE; }
 	void OverrideReset( void );
 
-	void EXPORT Next( void );
-	void EXPORT Find( void );
-	void EXPORT NearestPath( void );
-	void EXPORT DeadEnd( void );
+	void DLLEXPORT Next( void );
+	void DLLEXPORT Find( void );
+	void DLLEXPORT NearestPath( void );
+	void DLLEXPORT DeadEnd( void );
 	void Restart( void );
 	void SetControls( entvars_t *controls );
 	CBasePlayer *GetDriver( void );
@@ -76,7 +76,7 @@ class CFuncVehicleControls : public CBaseEntity
 public:
 	void Spawn( void );
 	int ObjectCaps( void ) { return 0; }
-	void EXPORT Find( void );
+	void DLLEXPORT Find( void );
 };
 
 #endif

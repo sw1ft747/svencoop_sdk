@@ -7,7 +7,7 @@
 void CFlame::Precache( void )
 {
 	CBaseEntity::Precache();
-	PRECACHE_MODEL( "sprites/flamethrower/fthrow.spr" );
+	( *g_engfuncs.pfnPrecacheModel )( "sprites/flamethrower/fthrow.spr" );
 }
 
 void CFlame::Spawn( void )
@@ -35,10 +35,8 @@ void CFlame::FlameThink( void )
 
 	while ( ( entity = UTIL_FindEntityInSphere( entity, pev->origin, 8 ) ) != NULL )
 	{
-		if ( m_flLastDamageTime + 0.1 > gpGlobals->time )
+		if ( DoDamage( entity ) )
 			break;
-
-		DoDamage( entity );
 	}
 
 	pev->nextthink = gpGlobals->time;

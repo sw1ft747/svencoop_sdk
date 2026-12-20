@@ -15,6 +15,8 @@ class CBasePickupObject : public CBasePhysicsObject
 	friend void RegisterSCScriptBasePlayerItem( CASDocumentation *documentation, const char *name );
 
 public:
+	CBasePickupObject();
+
 	void OnCreate( void );
 	void KeyValue( KeyValueData *data );
 	int ObjectCaps( void );
@@ -25,7 +27,6 @@ public:
 	virtual void Collected( CBaseEntity *other, COLLECT_TYPE collectType );
 	virtual void EXPORT DefaultUse( CBaseEntity *activator, CBaseEntity *caller,
 	                                USE_TYPE useType, float value );
-	void EXPORT CallDefaultUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value ) { DefaultUse( activator, caller, useType, value ); }
 	virtual void Dropped( CBaseEntity *dropper );
 	virtual float GetFadeDelay( void );
 
@@ -35,7 +36,7 @@ public:
 
 protected:
 	float               m_flCollectTime;
-	int                 m_iUnknown180;
+	int                 m_dropType;
 	Vector              m_vecMinHullSize;
 	Vector              m_vecMaxHullSize;
 

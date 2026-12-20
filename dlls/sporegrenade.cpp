@@ -21,7 +21,7 @@ void CSporeGrenade::Spawn( void )
 	pev->solid = SOLID_SLIDEBOX;
 	pev->dmg = 100;
 
-	UTIL_SetModel( this, "models/spore.mdl" );
+	SetModel_Intercept( edict(), "models/spore.mdl" );
 	UTIL_SetSize( pev, Vector( -3, -3, 0 ), Vector( 3, 3, 3 ) );
 
 	m_fRegisteredSound = false;
@@ -30,11 +30,11 @@ void CSporeGrenade::Spawn( void )
 
 void CSporeGrenade::Precache( void )
 {
-	UTIL_PrecacheModel( this, "models/spore.mdl" );
-	UTIL_PrecacheModel( this, "sprites/glow01.spr" );
-	UTIL_PrecacheModel( this, "sprites/spore_exp_01.spr" );
-	UTIL_PrecacheModel( this, "sprites/spore_exp_c_01.spr" );
-	m_iSporeSprite = UTIL_PrecacheModel( this, "sprites/pitdronespit.spr" );
+	PrecacheModel_Intercept( this, "models/spore.mdl" );
+	PrecacheModel_Intercept( this, "sprites/glow01.spr" );
+	PrecacheModel_Intercept( this, "sprites/spore_exp_01.spr" );
+	PrecacheModel_Intercept( this, "sprites/spore_exp_c_01.spr" );
+	m_iSporeSprite = PrecacheModel_Intercept( this, "sprites/pitdronespit.spr" );
 	PrecacheSound_Intercept( this, "weapons/splauncher_impact.wav" );
 	PrecacheSound_Intercept( this, "weapons/spore_hit1.wav" );
 }
@@ -73,7 +73,22 @@ void CSporeGrenade::Explode( TraceResult *trace, int damageType )
 	entvars_t *attacker = pev->owner ? VARS( pev->owner ) : NULL;
 
 	pev->owner = NULL;
-	UTIL_DecalTrace( trace, DECAL_SPORESPLAT1 + RANDOM_LONG( 0, 2 ) );
+
+	switch ( RANDOM_LONG( 0, 2 ) )
+	{
+		case 0:
+			UTIL_DecalTrace( trace, DECAL_SPORESPLAT1 );
+			break;
+
+		case 1:
+			UTIL_DecalTrace( trace, DECAL_SPORESPLAT2 );
+			break;
+
+		case 2:
+			UTIL_DecalTrace( trace, DECAL_SPORESPLAT3 );
+			break;
+	}
+
 	RadiusDamage( pev, attacker, pev->dmg, CLASS_NONE, damageType );
 	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "weapons/splauncher_impact.wav", 1.0f, 0.8f, 0, PITCH_NORM );
 	SetThink( &CSporeGrenade::Smoke );
@@ -86,6 +101,14 @@ void CSporeGrenade::Explode( Vector source, Vector direction )
 
 	UTIL_TraceLine( pev->origin, pev->origin + Vector( 0, 0, -32 ), ignore_monsters, edict(), &trace );
 	Explode( &trace, DMG_ACID | DMG_POISON );
+}
+
+void CSporeGrenade::PreDetonate( void )
+{
+	CSoundEnt::InsertSound( bits_SOUND_DANGER, pev->origin, 400, 0.3f, this );
+
+	SetThink( &CSporeGrenade::Detonate );
+	pev->nextthink = gpGlobals->time + 1;
 }
 
 void CSporeGrenade::Detonate( void )

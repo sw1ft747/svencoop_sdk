@@ -1104,11 +1104,6 @@ int UTIL_MonstersInSphere( CBaseEntity **pList, int listMax, const Vector &cente
 }
 
 
-CBaseEntity *UTIL_FindEntityInSphere( CBaseEntity *pStartEntity, const Vector &vecCenter, float flRadius )
-{
-	return UTIL_FindEntityInSphere( pStartEntity, vecCenter, flRadius, NULL, NULL );
-}
-
 CBaseEntity *UTIL_FindEntityInSphere( CBaseEntity *start, const Vector &center, float radius,
 	const char *value, const char *key )
 {
@@ -1547,43 +1542,6 @@ char *UTIL_dtos4( int d )
 	static char buf[8];
 	sprintf( buf, "%d", d );
 	return buf;
-}
-
-extern int gmsgShowMenu;
-
-void UTIL_SendTextMenu( entvars_t *const *entityVars, int validSlots, int displayTime,
-	char *text, unsigned int textLength )
-{
-	enum
-	{
-		MAX_TEXT_MENU_FRAGMENT = 507
-	};
-
-	unsigned int remaining = textLength;
-
-	while ( remaining )
-	{
-		unsigned int fragmentLength = remaining > MAX_TEXT_MENU_FRAGMENT ? MAX_TEXT_MENU_FRAGMENT : remaining;
-		char *end = text + fragmentLength;
-		char next = *end;
-
-		remaining -= fragmentLength;
-		*end = 0;
-
-		entvars_t *vars = *entityVars;
-		int messageType = gmsgShowMenu;
-		edict_t *client = vars ? vars->pContainingEntity : NULL;
-
-		MESSAGE_BEGIN( MSG_ONE, messageType, NULL, client );
-		WRITE_SHORT( validSlots );
-		WRITE_CHAR( displayTime );
-		WRITE_BYTE( 128 + ( next != 0 ) );
-		WRITE_STRING( text );
-		MESSAGE_END();
-
-		*end = next;
-		text = end;
-	}
 }
 
 void UTIL_ShowMessage( const char *pString, CBaseEntity *pEntity )
@@ -3294,6 +3252,9 @@ int CSave :: WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *p
 		break;
 
 		case FIELD_BOOLEAN:
+			WriteData( pTest->fieldName, sizeof(int) * pTest->fieldSize, (const char *)pOutputData );
+		break;
+
 		case FIELD_INTEGER:
 			WriteInt( pTest->fieldName, (int *)pOutputData, pTest->fieldSize );
 		break;
@@ -3515,6 +3476,9 @@ int CRestore::ReadField( void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCou
 					break;
 
 					case FIELD_BOOLEAN:
+						memcpy( pOutputData, pInputData, sizeof(int) );
+					break;
+
 					case FIELD_INTEGER:
 						*((int *)pOutputData) = *( int *)pInputData;
 					break;

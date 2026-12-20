@@ -96,7 +96,7 @@ void CGenericMonster :: SetYawSpeed ( void )
 //=========================================================
 void CGenericMonster :: HandleAnimEvent( MonsterEvent_t *pEvent )
 {
-	if ( pEvent->event == SCRIPT_EVENT_SOUND_VOICE && FClassnameIs( pev, "monster_op4loader" ) )
+	if ( pEvent->event == SCRIPT_EVENT_SOUND_VOICE && FClassnameIs( edict(), "monster_op4loader" ) )
 	{
 		EMIT_SOUND( ENT(pev), CHAN_BODY, pEvent->options, 1, 1.25 );
 		return;
@@ -173,7 +173,7 @@ void CGenericMonster :: Spawn()
 
 	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -185,11 +185,11 @@ void CGenericMonster :: Precache()
 {
 	if ( FClassnameIs( pev, "monster_op4loader" ) && !SetupModel() )
 	{
-		PRECACHE_MODEL( "models/loader.mdl" );
+		PrecacheModel_Intercept( this, "models/loader.mdl" );
 		return;
 	}
 
-	PRECACHE_MODEL( (char *)STRING(pev->model) );
+	PrecacheModel_Intercept( this, STRING( pev->model ) );
 }	
 
 //=========================================================

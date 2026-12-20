@@ -4,18 +4,11 @@
 #include "CCustomRespawnDelay.h"
 #include <limits.h>
 
-const float CCustomRespawnDelay::DEFAULT_RESPAWN_DELAY = -1.0f;
-
 namespace
 {
 const float USE_DEFAULT_RESPAWN_TIME = -2.0f;
 const float NO_RESPAWN_TIME = (float)INT_MAX;
 } // namespace
-
-CCustomRespawnDelay::CCustomRespawnDelay()
-	: m_pszCVarName(NULL), m_flCustomRespawnTime(DEFAULT_RESPAWN_DELAY)
-{
-}
 
 void CCustomRespawnDelay::OnCreate(const char *cvarName)
 {

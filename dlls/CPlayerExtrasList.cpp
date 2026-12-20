@@ -120,6 +120,20 @@ bool CPlayerExtrasList::LoadCSV( const char *text, size_t length )
 	if ( !text || !length || length == (size_t) -1 )
 		return false;
 
+	const char *end = (const char *) memchr( text, 0, length );
+
+	if ( end )
+		length = end - text;
+
+	if ( length >= 3 && !memcmp( text, "\xEF\xBB\xBF", 3 ) )
+	{
+		text += 3;
+		length -= 3;
+	}
+
+	if ( !length )
+		return false;
+
 	char *field = new char[length + 1];
 	size_t position = 0;
 	Entry *last = NULL;
@@ -129,60 +143,60 @@ bool CPlayerExtrasList::LoadCSV( const char *text, size_t length )
 	{
 		extrasinfo_s info = { 0 };
 		unsigned int column = 0;
+		bool firstRow = position == 0;
 		bool endOfRow = false;
 
 		while ( !endOfRow )
 		{
 			size_t fieldLength = 0;
-			bool quoted = position < length && text[position] == '"';
-			bool closed = !quoted;
-
-			if ( quoted )
-				position++;
+			bool quoted = false;
+			endOfRow = true;
 
 			while ( position < length )
 			{
 				char character = text[position++];
 
-				if ( quoted && character == '"' )
-				{
-					if ( position < length && text[position] == '"' )
-					{
-						field[fieldLength++] = '"';
-						position++;
-						continue;
-					}
+				if ( character == '\r' )
+					continue;
 
-					closed = true;
+				if ( character == '\n' )
+					break;
+
+				if ( character == ',' && !quoted )
+				{
+					endOfRow = false;
 					break;
 				}
 
-				if ( !quoted && ( character == ',' || character == '\r' || character == '\n' ) )
-				{
-					position--;
-					break;
-				}
+				if ( character == '"' && ( !fieldLength || field[0] == '"' ) )
+					quoted = !quoted;
 
 				field[fieldLength++] = character;
 			}
 
-			field[fieldLength] = 0;
-
-			if ( !closed || column >= 4 )
+			if ( fieldLength >= 2 && field[0] == '"' && field[fieldLength - 1] == '"' )
 			{
-				valid = false;
-				break;
+				size_t output = 0;
+
+				for ( size_t i = 1; i < fieldLength - 1; i++ )
+				{
+					if ( field[i] == '"' && i + 1 < fieldLength - 1 && field[i + 1] == '"' )
+						i++;
+
+					field[output++] = field[i];
+				}
+
+				fieldLength = output;
 			}
 
-			char *destination = column == 0 ? info.szAuthId : column == 1 ? info.szName
-			                                                              : info.szDescription;
-			size_t capacity = column == 0 ? sizeof( info.szAuthId ) : column == 1 ? sizeof( info.szName )
-			                                                                      : sizeof( info.szDescription );
+			field[fieldLength] = 0;
 
 			if ( column == 3 )
 				info.iLevel = atoi( field );
-			else
+			else if ( column < 3 )
 			{
+				char *destination = column == 0 ? info.szAuthId : column == 1 ? info.szName : info.szDescription;
+				size_t capacity = column == 0 ? sizeof( info.szAuthId ) : column == 1 ? sizeof( info.szName ) : sizeof( info.szDescription );
 				size_t copyLength = fieldLength < capacity - 1 ? fieldLength : capacity - 1;
 
 				memcpy( destination, field, copyLength );
@@ -190,24 +204,9 @@ bool CPlayerExtrasList::LoadCSV( const char *text, size_t length )
 			}
 
 			column++;
-
-			if ( position < length && text[position] == ',' )
-				position++;
-			else
-			{
-				if ( position < length && text[position] == '\r' )
-					position++;
-
-				if ( position < length && text[position] == '\n' )
-					position++;
-				else if ( position < length )
-					valid = false;
-
-				endOfRow = true;
-			}
 		}
 
-		if ( !valid || column != 4 )
+		if ( ( firstRow && column != 4 ) || ( info.szAuthId[0] && column < 4 ) )
 		{
 			valid = false;
 			break;

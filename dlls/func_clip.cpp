@@ -23,7 +23,7 @@ LINK_ENTITY_TO_CLASS( func_monsterclip, CFuncClip );
 
 float ClipAngle( const Vector &first, const Vector &second )
 {
-	float radians = (float) acos( (double) ( DotProduct( first, second ) / ( first.Length() * second.Length() ) ) );
+	float radians = acosf( DotProduct( first, second ) / ( first.Length() * second.Length() ) );
 
 	return (float) ( (double) radians * 180.0 / M_PI );
 }
@@ -158,7 +158,7 @@ void CFuncClip::Touch( CBaseEntity *other )
 
 		AngleVectors( pev->angles, &direction, NULL, NULL );
 
-		if ( pev->max_health > ClipAngle( direction, other->pev->velocity.Normalize() ) )
+		if ( pev->frags > ClipAngle( direction, other->pev->velocity.Normalize() ) )
 			return;
 	}
 
@@ -188,7 +188,7 @@ void CFuncClip::Touch( CBaseEntity *other )
 
 	if ( !vertical )
 	{
-		if ( pev->max_health > ClipAngle( other->pev->velocity, normal ) )
+		if ( pev->frags > ClipAngle( other->pev->velocity, normal ) )
 			return;
 
 		velocity = CrossProduct( normal, CrossProduct( other->pev->velocity, normal ) );

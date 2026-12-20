@@ -34,14 +34,11 @@ enum { SVEN_ENGINE_FUNCTIONS_SIZE = offsetof(enginefuncs_t, pfnPEntityOfEntIndex
 enginefuncs_t g_engfuncs;
 globalvars_t  *gpGlobals;
 
-#undef DLLEXPORT
 #ifdef _WIN32
-#define DLLEXPORT __stdcall
-#else
-#define DLLEXPORT __attribute__ ((visibility("default")))
-#endif
+DLLEXPORT char *serverModDLLID = "1922051403151516";
 
-#ifdef _WIN32
+#undef DLLEXPORT
+#define DLLEXPORT __stdcall
 
 // Required DLL entry point
 BOOL WINAPI DllMain(

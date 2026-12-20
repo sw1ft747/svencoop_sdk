@@ -67,7 +67,7 @@ void CRat :: Spawn()
 
 	if ( !SetupModel() )
 		SET_MODEL(ENT(pev), "models/bigrat.mdl");
-	UTIL_SetSize( pev, Vector( 0, 0, 0 ), Vector( 0, 0, 0 ) );
+	UTIL_SetSize( pev, Vector( -4, -4, 0 ), Vector( 4, 4, 4 ) );
 
 	pev->solid			= SOLID_SLIDEBOX;
 	pev->movetype		= MOVETYPE_STEP;
@@ -85,7 +85,7 @@ void CRat :: Spawn()
 
 	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -95,7 +95,7 @@ void CRat :: Spawn()
 //=========================================================
 void CRat :: Precache()
 {
-	PRECACHE_MODEL("models/bigrat.mdl");
+	PrecacheModel_Intercept( this, "models/bigrat.mdl" );
 }	
 
 //=========================================================

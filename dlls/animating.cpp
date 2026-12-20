@@ -30,11 +30,11 @@
 
 TYPEDESCRIPTION	CBaseAnimating::m_SaveData[] = 
 {
-	DEFINE_FIELD( CBaseMonster, m_flFrameRate, FIELD_FLOAT ),
-	DEFINE_FIELD( CBaseMonster, m_flGroundSpeed, FIELD_FLOAT ),
-	DEFINE_FIELD( CBaseMonster, m_flLastEventCheck, FIELD_TIME ),
-	DEFINE_FIELD( CBaseMonster, m_fSequenceFinished, FIELD_BOOLEAN ),
-	DEFINE_FIELD( CBaseMonster, m_fSequenceLoops, FIELD_BOOLEAN ),
+	DEFINE_FIELD( CBaseAnimating, m_flFrameRate, FIELD_FLOAT ),
+	DEFINE_FIELD( CBaseAnimating, m_flGroundSpeed, FIELD_FLOAT ),
+	DEFINE_FIELD( CBaseAnimating, m_flLastEventCheck, FIELD_TIME ),
+	DEFINE_FIELD( CBaseAnimating, m_fSequenceFinished, FIELD_BOOLEAN ),
+	DEFINE_FIELD( CBaseAnimating, m_fSequenceLoops, FIELD_BOOLEAN ),
 };
 
 IMPLEMENT_SAVERESTORE( CBaseAnimating, CBaseDelay );
@@ -67,7 +67,7 @@ float CBaseAnimating :: StudioFrameAdvance ( float flInterval )
 			pev->frame -= (int)(pev->frame / 256.0) * 256.0;
 		else
 			pev->frame = (pev->frame < 0.0) ? 0 : 255;
-		m_fSequenceFinished = TRUE;	// just in case it wasn't caught in GetEvents
+		m_fSequenceFinished = true;
 	}
 
 	return flInterval;
@@ -133,7 +133,7 @@ void CBaseAnimating :: ResetSequenceInfo ( )
 
 	m_fSequenceLoops = ((GetSequenceFlags() & STUDIO_LOOPING) != 0);
 	pev->animtime = gpGlobals->time;
-	m_fSequenceFinished = FALSE;
+	m_fSequenceFinished = false;
 	m_flLastEventCheck = gpGlobals->time;
 
 	if ( !FClassnameIs( pev, "monster_furniture" ) )
@@ -143,6 +143,11 @@ void CBaseAnimating :: ResetSequenceInfo ( )
 int CBaseAnimating :: GetSequenceActivityName( int iSequence )
 {
 	return ::GetSequenceActivityName( GET_MODEL_PTR( ENT( pev ) ), iSequence );
+}
+
+int CBaseAnimating :: GetSequenceEventFrame( void *pmodel, int sequence, int eventNumber )
+{
+	return ::GetSequenceEventFrame( GET_MODEL_PTR( ENT( pev ) ), sequence, eventNumber );
 }
 
 // Update gait speed and reset the animation clock in fuser2
@@ -204,9 +209,9 @@ void CBaseAnimating :: DispatchAnimEvents ( float flInterval )
 	float flEnd = pev->frame + flInterval * m_flFrameRate * pev->framerate;
 	m_flLastEventCheck = pev->animtime + flInterval;
 
-	m_fSequenceFinished = FALSE;
+	m_fSequenceFinished = false;
 	if (flEnd >= 256 || flEnd <= 0.0) 
-		m_fSequenceFinished = TRUE;
+		m_fSequenceFinished = true;
 
 	int index = 0;
 
@@ -263,9 +268,7 @@ void CBaseAnimating :: GetAttachment ( int iAttachment, Vector &origin, Vector &
 
 int CBaseAnimating::GetAttachmentCount( void )
 {
-	void *pmodel = GET_MODEL_PTR( ENT(pev) );
-
-	return ( (studiohdr_t *) pmodel )->numattachments;
+	return ::GetAttachmentCount( GET_MODEL_PTR( ENT( pev ) ) );
 }
 
 //=========================================================
@@ -296,21 +299,17 @@ void CBaseAnimating :: GetAutomovement( Vector &origin, Vector &angles, float fl
 
 void CBaseAnimating :: SetBodygroup( int iGroup, int iValue )
 {
-	void *pmodel = GET_MODEL_PTR( ENT(pev) );
-
-	pev->body = SetBodygroupInt( pmodel, pev->body, iGroup, iValue );
+	::SetBodygroup( GET_MODEL_PTR( ENT( pev ) ), pev, iGroup, iValue );
 }
 
 int CBaseAnimating::GetBodygroupSubmodelCount( int iGroup )
 {
-	return GetBodygroupSubmodelCountInt( GET_MODEL_PTR( ENT( pev ) ), iGroup );
+	return ::GetBodygroupSubmodelCount( GET_MODEL_PTR( ENT( pev ) ), pev, iGroup );
 }
 
 int CBaseAnimating :: GetBodygroup( int iGroup )
 {
-	void *pmodel = GET_MODEL_PTR( ENT(pev) );
-
-	return GetBodygroupInt( pmodel, pev->body, iGroup );
+	return ::GetBodygroup( GET_MODEL_PTR( ENT( pev ) ), pev, iGroup );
 }
 
 
@@ -324,7 +323,7 @@ int CBaseAnimating :: ExtractBbox( int sequence, float *mins, float *maxs )
 
 void CBaseAnimating :: SetSequenceBox( void )
 {
-	Vector mins, maxs;
+	Vector mins( 0, 0, 0 ), maxs( 0, 0, 0 );
 
 	// Get sequence bbox
 	if ( ExtractBbox( pev->sequence, mins, maxs ) )
@@ -334,10 +333,10 @@ void CBaseAnimating :: SetSequenceBox( void )
 		float yaw = pev->angles.y * (M_PI / 180.0);
 		
 		Vector xvector, yvector;
-		xvector.x = cos(yaw);
-		xvector.y = sin(yaw);
-		yvector.x = -sin(yaw);
-		yvector.y = cos(yaw);
+		xvector.x = cosf( yaw );
+		xvector.y = sinf( yaw );
+		yvector.x = -sinf( yaw );
+		yvector.y = cosf( yaw );
 		Vector bounds[2];
 
 		bounds[0] = mins;

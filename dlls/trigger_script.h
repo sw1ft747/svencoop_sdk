@@ -8,7 +8,7 @@ class CASFunction;
 class CTriggerScript : public CBaseDelay
 {
 public:
-	enum Mode_t
+	enum Mode_t : int
 	{
 		MODE_TRIGGER = 1,
 		MODE_CYCLIC = 2

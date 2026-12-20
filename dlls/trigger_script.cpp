@@ -19,13 +19,10 @@ LINK_ENTITY_TO_CLASS( trigger_script, CTriggerScript );
 const float CTriggerScript::DEFAULT_THINK_TIME = 0.1f;
 
 CTriggerScript::CTriggerScript()
-    : m_iszScriptFunctionName( 0 ), m_iMode( MODE_TRIGGER ),
+    : m_hActivator(), m_iszScriptFunctionName( 0 ), m_iMode( MODE_TRIGGER ),
       m_flThinkDelta( DEFAULT_THINK_TIME ), m_bActive( false ),
-      m_iszScriptFunctionDeclaration( 0 ), m_pFunction( NULL )
+      m_iszScriptFunctionDeclaration( 0 )
 {
-	m_flDelay = 0;
-	m_iszKillTarget = 0;
-	m_hActivator = NULL;
 }
 
 void CTriggerScript::OnDestroy( void )

@@ -53,6 +53,7 @@ struct hudnumdisplayparams_t
 };
 
 void UTIL_PrintKeyBindingString( CBasePlayer *player, const char *text );
+void UTIL_PrintKeyBindingString( const char *text );
 void UTIL_PrintKeyBindingStringAll( const char *text );
 void UTIL_ConcussionEffect( CBaseEntity *entity, float amplitude, float frequency, float fadeTime );
 void UTIL_HudToggleElement( CBaseEntity *entity, int group, unsigned char channel, bool visible );

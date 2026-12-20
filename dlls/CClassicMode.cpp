@@ -6,7 +6,6 @@
 #include "weapons.h"
 #include "CClassicMode.h"
 #include "CCommand.h"
-#include "CConCommand.h"
 #include "CServer.h"
 #include "CASLog.h"
 #include "../external/angelscript/sdk/add_on/scriptarray/scriptarray.h"
@@ -20,47 +19,28 @@ public:
 
 	void Initialize( CBasePlayer *player );
 	void RestoreActiveItem( void );
-	bool HasPlayer( void )
-	{
-		edict_t *player = m_hPlayer.Get();
-
-		return player && !player->free && GET_PRIVATE( player ) != NULL;
-	}
+	bool HasPlayer( void ) { return m_hPlayer != NULL; }
 
 private:
-	EHANDLE m_hPlayer;
+	CEntityHandle<CBasePlayer> m_hPlayer;
 	CString m_szMappedActiveItem;
 	float   m_flClipRatio;
 };
 
 void CClassicMode::CPlayerItemInfo::Initialize( CBasePlayer *player )
 {
-	m_hPlayer = NULL;
-
-	if ( !player || !player->pev )
-		return;
-
-	edict_t *playerEdict = player->edict();
-
-	if ( !playerEdict || playerEdict->free )
-		return;
-
-	m_hPlayer.Set( playerEdict );
+	m_hPlayer = player;
 
 	if ( !HasPlayer() )
 		return;
 
-	player = (CBasePlayer *) (CBaseEntity *) m_hPlayer;
+	CBasePlayerItem *item = m_hPlayer->m_pActiveItem;
 
-	if ( !player->m_pActiveItem )
+	if ( !item )
 		return;
 
-	CBasePlayerItem *item = player->m_pActiveItem;
-
-	if ( item->edict()->free || CBaseEntity::Instance( item->edict() ) != item )
-		return;
-
-	m_szMappedActiveItem = CClassicMode::GetInstance()->FindMappedItem( STRING( item->pev->classname ) );
+	const char *name = item->pev ? STRING( item->pev->classname ) : "";
+	m_szMappedActiveItem = CClassicMode::GetInstance()->FindMappedItem( name );
 
 	if ( m_szMappedActiveItem.IsEmpty() )
 		return;
@@ -76,16 +56,16 @@ void CClassicMode::CPlayerItemInfo::RestoreActiveItem( void )
 	if ( !HasPlayer() || m_szMappedActiveItem.IsEmpty() )
 		return;
 
-	CBasePlayer *player = (CBasePlayer *) (CBaseEntity *) m_hPlayer;
+	m_hPlayer->SelectItem( m_szMappedActiveItem.Data() );
 
-	player->SelectItem( m_szMappedActiveItem.Data() );
+	CBasePlayer *player = m_hPlayer;
+
+	if ( !player )
+		return;
 
 	CBasePlayerItem *item = player->m_pActiveItem;
 
-	if ( !item || item->edict()->free || CBaseEntity::Instance( item->edict() ) != item )
-		return;
-
-	if ( m_szMappedActiveItem != STRING( item->pev->classname ) )
+	if ( !item || !item->pev || m_szMappedActiveItem != STRING( item->pev->classname ) )
 		return;
 
 	CBasePlayerWeapon *weapon = (CBasePlayerWeapon *) item->GetWeaponPtr();
@@ -403,5 +383,3 @@ void toggle_classic_mode_Callback( const CCommand &command )
 {
 	CClassicMode::GetInstance()->Toggle();
 }
-
-CConCommand toggle_classic_mode( "toggle_classic_mode", toggle_classic_mode_Callback, ConCommandFlag::AdminOnly, "Toggles Classic Mode" );

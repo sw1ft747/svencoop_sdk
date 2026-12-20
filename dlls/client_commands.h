@@ -6,10 +6,20 @@ class CBasePlayer;
 typedef struct edict_s edict_t;
 
 void Host_Say( edict_s *sender, int teamOnly );
+void Host_Say( edict_s *sender, int teamOnly, const char *message );
 void Host_Say( edict_s *sender, int teamOnly, int argumentCount,
                const char **arguments, const char *command );
 bool PerformDebugCommands( CBasePlayer *player );
-bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logCommand );
+
+enum PlayerCommandResult
+{
+	PLAYER_COMMAND_UNKNOWN,
+	PLAYER_COMMAND_HANDLED,
+	PLAYER_COMMAND_NO_LOG,
+	PLAYER_COMMAND_RETURN
+};
+
+PlayerCommandResult PerformPlayerCommands( CBasePlayer *player, const char *command );
 void LogClientCommand( CBasePlayer *player, const char *command );
 bool FixPlayerStuck( edict_t *entity );
 int XtraLevel( CBasePlayer *player, bool force );

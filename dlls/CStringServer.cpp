@@ -484,9 +484,7 @@ void CString::SetCharAt(unsigned int index, char value)
 
 int CString::Compare(const char *text) const
 {
-	int result = strcmp(m_pszString, text);
-
-	return result < 0 ? -1 : result > 0 ? 1 : 0;
+	return strcmp(m_pszString, text);
 }
 
 int CString::Compare(const CString &text) const

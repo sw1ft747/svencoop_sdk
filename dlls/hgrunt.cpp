@@ -2924,7 +2924,7 @@ public:
 
 	void KeyValue( KeyValueData *pkvd );
 
-	int	m_iPose;// which sequence to display	-- temporary, don't need to save
+	int	m_iPose = 0;// which sequence to display	-- temporary, don't need to save
 	static const char *m_szPoses[3];
 };
 
@@ -2936,10 +2936,11 @@ void CDeadHGrunt::KeyValue( KeyValueData *pkvd )
 	{
 		m_iPose = atoi(pkvd->szValue);
 
+		if ( m_iPose > 2 )
+			m_iPose = 2;
+
 		if ( m_iPose < 0 )
 			m_iPose = 0;
-		else if ( m_iPose > 2 )
-			m_iPose = 2;
 
 		pkvd->fHandled = TRUE;
 	}
@@ -2952,9 +2953,48 @@ LINK_ENTITY_TO_CLASS( monster_hgrunt_dead, CDeadHGrunt );
 //=========================================================
 // ********** DeadHGrunt SPAWN **********
 //=========================================================
-void SpawnDeadHumanGrunt( CBaseMonster *corpse, int &pose );
-
 void CDeadHGrunt :: Spawn( void )
 {
-	SpawnDeadHumanGrunt( this, m_iPose );
+	const char *model;
+
+	if ( FStringNull( pev->model ) )
+		model = CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/hgrunt.mdl" : "models/hgrunt.mdl";
+	else
+		model = STRING( pev->model );
+
+	PrecacheModel_Intercept( this, model );
+	SetModel_Intercept( ENT( pev ), model );
+
+	m_bloodColor = BLOOD_COLOR_RED;
+	pev->health = 8;
+	pev->skin = 0;
+	pev->effects = 0;
+	pev->yaw_speed = 8;
+
+	if ( m_iPose > 2 )
+		m_iPose = 2;
+
+	if ( m_iPose < 0 )
+		m_iPose = 0;
+
+	pev->sequence = LookupSequence( m_szPoses[m_iPose] );
+
+	if ( pev->sequence == -1 )
+	{
+		ALERT( at_console, "Dead \"%s\" with bad pose %d at (X%f Y%f Z%f)\n",
+		       STRING( pev->classname ), m_iPose,
+		       pev->origin.x, pev->origin.y, pev->origin.z );
+		UTIL_Remove( this );
+		return;
 	}
+
+	if ( pev->body >= 0 && pev->body <= 3 )
+	{
+		int body = pev->body;
+
+		SetBodygroup( 1, body & 1 );
+		SetBodygroup( 2, body < 2 ? 4 : 2 );
+	}
+
+	MonsterInitDead();
+}

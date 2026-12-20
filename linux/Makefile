@@ -44,6 +44,9 @@ endif
 	CC="$(GCC_BIN) -m32"
 	CPLUS="$(GXX_BIN) -m32"
 	CPP_LIB:=-static-libgcc -Wl,-Bstatic -lstdc++ -Wl,-Bdynamic -ldl -lpthread
+
+hl: BASE_CFLAGS += -fvisibility=hidden
+hl: CPP_LIB += -Wl,--exclude-libs,libstdc++.a:libgcc.a:libgcc_eh.a
 endif
 
 ifeq ($(OS),Darwin)

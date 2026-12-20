@@ -76,9 +76,9 @@ public:
 	float  m_flSpawnTime;
 	float  m_flLastBounceSound;
 	bool   m_bExploded;
+	bool   m_fRegisteredSound;
 	float  m_flNextFriction;
 	Vector m_vecLastBounceOrigin;
-	BOOL m_fRegisteredSound;// whether or not this grenade has issued its DANGER sound to the world sound list yet.
 };
 
 
@@ -323,7 +323,7 @@ enum AddPlayerItemResult
 class CBasePlayerItem : public CBasePickupObject
 {
 public:
-	CBasePlayerItem() : m_bIsBeingRemoved( false ), m_bIsNotAmmoItem( false ), m_bExclusiveHold( false ), m_iszCustomSpriteDir( 0 ) {}
+	CBasePlayerItem() : m_bIsBeingRemoved( false ), m_iszCustomSpriteDir( 0 ), m_bIsNotAmmoItem( false ), m_bExclusiveHold( false ) {}
 
 #ifndef CLIENT_DLL
 	int ObjectCaps( void );
@@ -337,9 +337,6 @@ public:
 	void Collect( CBaseEntity *other );
 	void Collect( CBaseEntity *other, COLLECT_TYPE collectType );
 	void ItemUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
-	virtual const char *GetPickupSound( void );
-	virtual BOOL AddAmmoFromItem( CBasePlayerItem *pItem ) { return FALSE; }
-	virtual bool CanHaveDuplicates( void ) { return false; }
 	void UpdateCustomSpriteDir( CBasePlayer *player );
 	void LoadSprites( CBasePlayer *player, const char *name );
 
@@ -352,6 +349,8 @@ public:
 
 	virtual bool AddToPlayer( CBasePlayer *pPlayer );	// return TRUE if the item you want the item added to the player inventory
 	virtual bool AddDuplicate( CBasePlayerItem *pItem ) { return FALSE; }	// return TRUE if you want your duplicate removed from world
+	virtual BOOL AddAmmoFromItem( CBasePlayerItem *pItem ) { return FALSE; }
+	virtual const char *GetPickupSound( void );
 	void EXPORT DestroyItem( void );
 	void EXPORT FallThink ( void );// when an item is first spawned, this think is run to determine when the object has hit the ground.
 	void EXPORT Materialize( void );// make a weapon visible and tangible
@@ -359,7 +358,6 @@ public:
 	CBaseEntity* Respawn ( void );// copy a weapon
 	void FallInit( void );
 	void CheckRespawn( void );
-	virtual float GetRespawnTime( void ) { return 20; }
 	virtual bool GetItemInfo(ItemInfo *p) { return 0; };	// returns 0 if struct not filled out
 	virtual bool CanDeploy( void ) { return TRUE; };
 	virtual bool Deploy( )								// returns is deploy was successful
@@ -374,8 +372,7 @@ public:
 	virtual void InactiveItemPreFrame( void ) {}
 	virtual void InactiveItemPostFrame( void ) {}
 
-	virtual void Drop( void );
-	virtual CBasePlayerItem *DropItem( void );
+	void Drop( void );
 	virtual void Kill( void );
 	virtual void AttachToPlayer ( CBasePlayer *pPlayer );
 	bool Unhook( void );
@@ -403,16 +400,18 @@ public:
 
 	int             m_iId;												// WEAPON_???
 	bool            m_bIsBeingRemoved;
-	bool            m_bIsNotAmmoItem;
-	bool            m_bExclusiveHold;
+	float           m_flLastBounce;
+	int             m_iUnknown1D0;
 	string_t        m_iszCustomSpriteDir;
 	string_t        m_iszWorldModel;
-
-#ifndef CLIENT_DLL
-	float           m_flLastBounce;
-#endif
+	bool            m_bIsNotAmmoItem;
+	int             m_iBody;
+	bool            m_bExclusiveHold;
 
 	virtual int iItemSlot( void ) { return 0; }			// return 0 to MAX_ITEMS_SLOTS, used in hud
+	virtual float GetRespawnTime( void ) { return 20; }
+	virtual CBasePlayerItem *DropItem( void );
+	virtual bool CanHaveDuplicates( void ) { return false; }
 
 	int			iItemPosition( void ) { return ItemInfoArray[ m_iId ].iPosition; }
 	const char	*pszAmmo1( void )	{ return ItemInfoArray[ m_iId ].pszAmmo1; }
@@ -461,10 +460,8 @@ public:
 
 	virtual void UpdateItemInfo( void ) {};	// updates HUD state
 
-	int  m_iBody;
 	bool m_bPlayEmptySound;
-	int  m_fFireOnEmpty;		// True when the gun is empty and the player is still holding down the
-							// attack key(s)
+	bool m_fFireOnEmpty;
 	virtual bool PlayEmptySound( void );
 	virtual void ResetEmptySound( void );
 
@@ -500,7 +497,6 @@ public:
 	void PrintState( void );
 
 	virtual CBasePlayerItem *GetWeaponPtr( void ) { return (CBasePlayerItem *)this; };
-	float GetNextAttackDelay( float delay );
 
 	virtual const char *GetP_Model( const char *model = NULL );
 	virtual const char *GetW_Model( const char *model = NULL );
@@ -519,8 +515,6 @@ public:
 	virtual void ChangeWeaponSkin( short skin );
 	void AddToPlayerMessage( void );
 
-	float m_flPumpTime;
-	int		m_fInSpecialReload;									// Are we in the middle of a reload for the shotguns
 	float	m_flNextPrimaryAttack;								// soonest time ItemPostFrame will call PrimaryAttack
 	float	m_flNextSecondaryAttack;							// soonest time ItemPostFrame will call SecondaryAttack
 	float	m_flNextTertiaryAttack;
@@ -532,15 +526,7 @@ public:
 	int		m_iClientClip;										// the last version of m_iClip sent to hud dll
 	int		m_iClientClip2;
 	int		m_iClientWeaponState;								// the last version of the weapon state sent to hud dll (is current weapon, is on target)
-	int		m_fInReload;										// Are we in the middle of a reload;
-
-	int m_iDefaultAmmo;// how much ammo you get when you pick up this weapon as placed by a level designer.
-	int m_iDefaultSecAmmo;
-	
-	// hle time creep vars
-	float	m_flPrevPrimaryAttack;
-	float	m_flLastFireTime;			
-
+	bool	m_fInReload;
 	float m_flCustomDmg;
 	bool  m_fIsAkimbo;
 	bool  m_fInZoom;
@@ -551,12 +537,11 @@ public:
 		int m_iGrenadeReloadAnim;
 	};
 
+	float m_flNextBurstRound;
 	unsigned short m_usBurstFire;
 
-#ifndef CLIENT_DLL
-	float m_flNextBurstRound;
-#endif
-
+	int m_iDefaultAmmo;
+	int m_iDefaultSecAmmo;
 };
 
 

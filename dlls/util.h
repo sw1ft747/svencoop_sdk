@@ -96,9 +96,9 @@ typedef int BOOL;
 //
 #ifdef DEBUG
 	extern edict_t *DBG_EntOfVars(const entvars_t *pev);
-	inline edict_t *ENT(const entvars_t *pev)	{ return DBG_EntOfVars(pev); }
+	inline edict_t *ENT(const entvars_t *pev)	{ return pev ? DBG_EntOfVars(pev) : NULL; }
 #else
-	inline edict_t *ENT(const entvars_t *pev)	{ return pev->pContainingEntity; }
+	inline edict_t *ENT(const entvars_t *pev)	{ return pev ? pev->pContainingEntity : NULL; }
 #endif
 inline edict_t *ENT(edict_t *pent)		{ return pent; }
 inline edict_t *ENT(EOFFSET eoffset)			{ return (*g_engfuncs.pfnPEntityOfEntOffset)(eoffset); }
@@ -203,9 +203,8 @@ extern Vector		UTIL_VecToAngles		(const Vector &vec);
 extern float		UTIL_AngleMod			(float a);
 extern float		UTIL_AngleDiff			( float destAngle, float srcAngle );
 
-extern CBaseEntity	*UTIL_FindEntityInSphere(CBaseEntity *pStartEntity, const Vector &vecCenter, float flRadius);
 extern CBaseEntity *UTIL_FindEntityInSphere( CBaseEntity *start, const Vector &center, float radius,
-	const char *value, const char *key );
+	const char *value = NULL, const char *key = "targetname" );
 extern CBaseEntity	*UTIL_FindEntityByString(CBaseEntity *pStartEntity, const char *szKeyword, const char *szValue );
 extern CBaseEntity	*UTIL_FindEntityByClassname(CBaseEntity *pStartEntity, const char *szName );
 extern CBaseEntity	*UTIL_FindEntityByTargetname(CBaseEntity *pStartEntity, const char *szName );
@@ -239,11 +238,6 @@ extern void			UTIL_EmitAmbientSound	( edict_t *entity, const Vector &vecOrigin, 
 extern void			UTIL_ParticleEffect		( const Vector &vecOrigin, const Vector &vecDirection, ULONG ulColor, ULONG ulCount );
 extern void			UTIL_ScreenShake		( const Vector &center, float amplitude, float frequency, float duration, float radius );
 extern void			UTIL_ScreenShakeAll		( const Vector &center, float amplitude, float frequency, float duration );
-
-#ifndef CLIENT_DLL
-extern void UTIL_SendTextMenu( entvars_t *const *entityVars, int validSlots, int displayTime,
-	char *text, unsigned int textLength );
-#endif
 
 extern void			UTIL_ShowMessage		( const char *pString, CBaseEntity *pPlayer );
 extern void			UTIL_ShowMessageAll		( const char *pString );
@@ -568,11 +562,8 @@ float TEXTURETYPE_PlaySound(TraceResult *ptr,  Vector vecSrc, Vector vecEnd, int
 // EMIT_SOUND_DYN with pitch != 100 should be used sparingly, as it's not quite as
 // fast as EMIT_SOUND (the pitchshift mixer is not native coded).
 
-void EMIT_SOUND_DYN(edict_t *entity, int channel, const char *sample, float volume, float attenuation,
-						   int flags, int pitch);
-
 void EMIT_SOUND_DYN( edict_t *entity, int channel, const char *sample, float volume, float attenuation,
-	int flags, int pitch, int targetPlayer, bool useOrigin, const Vector &origin );
+	int flags, int pitch, int targetPlayer = 0, bool useOrigin = false, const Vector &origin = g_vecZero );
 
 
 inline void EMIT_SOUND(edict_t *entity, int channel, const char *sample, float volume, float attenuation)

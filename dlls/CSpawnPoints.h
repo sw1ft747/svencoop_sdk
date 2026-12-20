@@ -30,15 +30,6 @@ public:
 	static const char *const m_DeathmatchClassNames[2];
 	static const char *const m_CoopClassNames[2];
 
-	// ScriptedSnark: TODO:
-	/*
-// Secondary player spawn point entities. Only used if no primary types are found, as these are generic points without special spawn point functionality (kept for legacy purposes)
-static const char *pSecondaryValidSpawnNames[] = 
-{
-    "info_player_coop",
-    "info_player_start",
-};
-	*/
 private:
 	struct SpawnPoint
 	{

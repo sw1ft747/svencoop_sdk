@@ -180,7 +180,7 @@ int CAGrunt::IRelationship ( CBaseEntity *pTarget, bool ignoreNoTarget )
 		return R_NM;
 	}
 
-	return CSquadMonster :: IRelationship( pTarget, ignoreNoTarget );
+	return CSquadMonster :: IRelationship( pTarget, false );
 }
 
 //=========================================================
@@ -635,7 +635,7 @@ void CAGrunt :: Spawn( void )
 	m_flNextGrenadeCheck = gpGlobals->time + 1;
 
 	if ( !m_FormattedName )
-		m_FormattedName = AllocStringLocal( "Alien Grunt" );
+		m_FormattedName = MAKE_STRING( "Alien Grunt" );
 
 	MonsterInit();
 
@@ -973,9 +973,11 @@ BOOL CAGrunt :: CheckRangeAttack1 ( float flDot, float flDist )
 		// !!!LATER - we may wish to do something different for projectile weapons as opposed to instant-hit
 		UTIL_MakeVectors( pev->angles );
 		GetAttachment( 0, vecArmPos, angles );
+
+		Vector start = Vector( 0, vecArmPos.x, vecArmPos.y ) - gpGlobals->v_forward * 24;
+
 //		UTIL_TraceLine( vecArmPos, vecArmPos + gpGlobals->v_forward * 256, ignore_monsters, ENT(pev), &tr);
-		UTIL_TraceLine( vecArmPos - gpGlobals->v_forward * 24, enemy->BodyTarget( vecArmPos ),
-		                dont_ignore_monsters, edict(), &tr );
+		UTIL_TraceLine( start, enemy->BodyTarget( vecArmPos ), dont_ignore_monsters, edict(), &tr );
 
 		if ( tr.flFraction != 1.0f && tr.pHit != enemy->edict() )
 			return TRUE;
@@ -996,7 +998,10 @@ BOOL CAGrunt :: CheckRangeAttack1 ( float flDot, float flDist )
 
 		UTIL_MakeVectors( pev->angles );
 		GetAttachment( 0, vecArmPos, angles );
-		UTIL_TraceLine( vecArmPos - gpGlobals->v_forward * 24, m_hEnemy->BodyTarget(vecArmPos), dont_ignore_monsters, edict(), &tr);
+
+		Vector start = Vector( 0, vecArmPos.x, vecArmPos.y ) - gpGlobals->v_forward * 24;
+
+		UTIL_TraceLine( start, m_hEnemy->BodyTarget( vecArmPos ), dont_ignore_monsters, edict(), &tr );
 
 		if ( tr.flFraction == 1.0 || tr.pHit == m_hEnemy->edict() )
 		{
@@ -1025,7 +1030,6 @@ BOOL CAGrunt::CheckRangeAttack1_Move( float flDot, float flDist )
 	UTIL_MakeVectors( pev->angles );
 	GetAttachment( 0, position, angles );
 
-	// The moving check shifts the attachment components by one float
 	Vector start = Vector( 0, position.x, position.y ) - gpGlobals->v_forward * 24;
 
 	UTIL_TraceLine( start, m_hEnemy->BodyTarget( position ), dont_ignore_monsters, edict(), &trace );
@@ -1060,8 +1064,8 @@ BOOL CAGrunt::CheckRangeAttack2( float flDot, float flDist )
 	{
 		if ( m_hEnemy->IsBSPModel() )
 		{
-			target.x = m_hEnemy->Center().x;
 			target.y = m_hEnemy->Center().y;
+			target.x = m_hEnemy->Center().x;
 		}
 		else
 		{
@@ -1142,27 +1146,27 @@ void CAGrunt :: StartTask ( Task_t *pTask )
 			}
 
 			UTIL_TraceLine( center - gpGlobals->v_forward * 64, m_vecEnemyLKP, ignore_monsters, edict(), &tr);
-				if ( tr.flFraction == 1.0 )
-				{
-					MakeIdealYaw ( pev->origin - gpGlobals->v_right * 128 );
+			if ( tr.flFraction == 1.0 )
+			{
+				MakeIdealYaw ( pev->origin - gpGlobals->v_right * 128 );
 				TaskComplete();
 				break;
 			}
 
 			UTIL_TraceLine( center + gpGlobals->v_forward * 128, m_vecEnemyLKP, ignore_monsters, edict(), &tr);
-				if ( tr.flFraction == 1.0 )
-				{
-					MakeIdealYaw ( pev->origin + gpGlobals->v_right * 256 );
+			if ( tr.flFraction == 1.0 )
+			{
+				MakeIdealYaw ( pev->origin + gpGlobals->v_right * 256 );
 				TaskComplete();
 				break;
 			}
 
 			UTIL_TraceLine( center - gpGlobals->v_forward * 128, m_vecEnemyLKP, ignore_monsters, edict(), &tr);
-				if ( tr.flFraction == 1.0 )
-				{
-					MakeIdealYaw ( pev->origin - gpGlobals->v_right * 256 );
+			if ( tr.flFraction == 1.0 )
+			{
+				MakeIdealYaw ( pev->origin - gpGlobals->v_right * 256 );
 				TaskComplete();
-				}
+			}
 			else
 				TaskFail();
 
@@ -1256,7 +1260,7 @@ Schedule_t *CAGrunt :: GetSchedule ( void )
 		CSound *pSound = PBestSound();
 		if ( pSound && (pSound->m_iType & bits_SOUND_DANGER) )
 			return GetScheduleOfType( SCHED_TAKE_COVER_FROM_BEST_SOUND );
-		}
+	}
 
 	if ( m_MonsterState != MONSTERSTATE_COMBAT )
 		return CSquadMonster::GetSchedule();
@@ -1275,11 +1279,9 @@ Schedule_t *CAGrunt :: GetSchedule ( void )
 				if ( m_hEnemy == NULL )
 					return GetScheduleOfType( SCHED_TARGET_PLAYERCHASE_FORCE );
 
-				CBaseMonster *target = m_hTargetEnt->MyMonsterPointer();
-
-				if ( target )
+				if ( m_hTargetEnt->MyMonsterPointer() )
 				{
-					CBaseEntity *enemy = target->m_hEnemy;
+					CBaseEntity *enemy = m_hTargetEnt->MyMonsterPointer()->m_hEnemy;
 
 					if ( enemy )
 					{
@@ -1310,12 +1312,12 @@ Schedule_t *CAGrunt :: GetSchedule ( void )
 		return GetScheduleOfType( SCHED_WAKE_ANGRY );
 
 	if ( HasConditions ( bits_COND_CAN_MELEE_ATTACK1 ) )
-			{
-				AttackSound();// this is a total hack. Should be parto f the schedule
-				return GetScheduleOfType ( SCHED_MELEE_ATTACK1 );
-			}
+	{
+		AttackSound();// this is a total hack. Should be parto f the schedule
+		return GetScheduleOfType ( SCHED_MELEE_ATTACK1 );
+	}
 
-			if ( pev->weapons == 0 )
+	if ( pev->weapons == 0 )
 	{
 		if ( HasConditions ( bits_COND_CAN_RANGE_ATTACK1 ) && OccupySlot ( bits_SLOTS_AGRUNT_HORNET ) )
 			return GetScheduleOfType ( HasConditions( bits_COND_HEAVY_DAMAGE )
@@ -1326,7 +1328,7 @@ Schedule_t *CAGrunt :: GetSchedule ( void )
 	}
 
 	return GetScheduleOfType ( SCHED_CHASE_ENEMY );
-			}
+}
 
 //=========================================================
 //=========================================================
@@ -1349,9 +1351,7 @@ Schedule_t* CAGrunt :: GetScheduleOfType ( int Type )
 			UTIL_MakeVectors( pev->angles );
 			GetAttachment( 0, position, angles );
 
-			Vector start( 0, position.x, position.y );
-
-			UTIL_TraceLine( start, m_hEnemy->BodyTarget( position ), dont_ignore_monsters, edict(), &trace );
+			UTIL_TraceLine( position, m_hEnemy->BodyTarget( position ), dont_ignore_monsters, edict(), &trace );
 
 			if ( trace.flFraction == 1.0f || trace.pHit == m_hEnemy->edict() )
 			{
@@ -1390,19 +1390,35 @@ Schedule_t* CAGrunt :: GetScheduleOfType ( int Type )
 
 	default:
 		return CSquadMonster :: GetScheduleOfType( Type );
-}
+	}
 }
 
 void CAGrunt::SetupFriendly( void )
 {
-	const char *model;
-
 	if ( CClassicMode::GetInstance()->IsEnabled() )
-		model = "models/hlclassic/agrunt.mdl";
+		SetModel_Intercept( edict(), "models/hlclassic/agrunt.mdl" );
+	else if ( IsPlayerAlly() )
+		SetModel_Intercept( edict(), "models/agruntf.mdl" );
 	else
-		model = IsPlayerAlly() ? "models/agruntf.mdl" : "models/agrunt.mdl";
+		SetModel_Intercept( edict(), "models/agrunt.mdl" );
+}
 
-	UTIL_SetModel( this, model );
+void CAGrunt::SetObjectCollisionBox( void )
+{
+	if ( m_fCustomModel && !( pev->spawnflags & SF_MONSTER_NO_MODEL_BOX ) )
+	{
+		Vector mins, maxs;
+
+		ExtractBbox( 1, mins, maxs );
+		mins.z = 0;
+		pev->absmin = pev->origin + mins;
+		pev->absmax = pev->origin + maxs;
+	}
+	else
+	{
+		pev->absmin = pev->origin + Vector( -24, -24, 0 );
+		pev->absmax = pev->origin + Vector( 24, 24, 96 );
+	}
 }
 
 int CAGrunt::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float damage, int damageType )

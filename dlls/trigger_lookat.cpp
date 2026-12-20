@@ -24,7 +24,7 @@ void LookatSetHandle( EHANDLE &handle, CBaseEntity *entity )
 }
 
 CTriggerLookat::CTriggerLookat()
-    : m_bActive( false ), m_flLastSearch( 0 ), m_pTargets( NULL ), m_hLookTarget()
+    : m_hLookTarget()
 {
 }
 
@@ -86,8 +86,6 @@ void CTriggerLookat::FindTargets( void )
 		node->next = targets;
 		targets = node;
 	}
-
-	// Both original versions build this local chain without assigning m_pTargets
 }
 
 void CTriggerLookat::Think( void )
@@ -96,7 +94,7 @@ void CTriggerLookat::Think( void )
 
 	if ( !lookTarget )
 	{
-		LookatSetHandle( m_hLookTarget, UTIL_FindEntityByTargetname( NULL, STRING( pev->netname ) ) );
+		LookatSetHandle( m_hLookTarget, UTIL_FindEntityByTargetname( NULL, STRING( pev->message ) ) );
 		lookTarget = LookatHandleEntity( m_hLookTarget );
 	}
 
@@ -113,7 +111,14 @@ void CTriggerLookat::Think( void )
 			CBaseEntity *target = LookatHandleEntity( node->entity );
 
 			if ( target )
+			{
+				lookTarget = LookatHandleEntity( m_hLookTarget );
+
+				if ( !lookTarget )
+					break;
+
 				target->pev->angles = UTIL_VecToAngles( lookTarget->pev->origin - target->pev->origin ) + pev->angles;
+			}
 			else
 				m_flLastSearch = 0;
 		}

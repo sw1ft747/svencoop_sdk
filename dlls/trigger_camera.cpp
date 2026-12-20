@@ -1,6 +1,7 @@
 #include "extdll.h"
 #include "util.h"
 #include "server_support.h"
+#include "entvars_types.h"
 #include "portal_trace.h"
 #include "cbase.h"
 #include "player.h"
@@ -60,79 +61,6 @@ extern int gmsgCameraMouse;
 LINK_ENTITY_TO_CLASS( trigger_camera, CTriggerCamera );
 LINK_ENTITY_TO_CLASS( trigger_cameratarget, CTriggerCameraTarget );
 
-void ParseCameraIntegers( int *values, int count, const char *text, char separator,
-                                 char *remainder = NULL, int remainderSize = 0 )
-{
-	char buffer[128 + 1];
-
-	strncpy( buffer, text, sizeof( buffer ) );
-	buffer[sizeof( buffer ) - 1] = '\0';
-
-	char *cursor = buffer;
-	char *value = buffer;
-	int index = 0;
-
-	for ( ; index < count; index++ )
-	{
-		values[index] = atoi( value );
-
-		while ( *cursor )
-		{
-			char character = *cursor++;
-
-			if ( character == separator )
-			{
-				value = cursor;
-				break;
-			}
-		}
-
-		if ( cursor != value )
-		{
-			index++;
-			break;
-		}
-	}
-
-	for ( ; index < count; index++ )
-		values[index] = 0;
-
-	if ( remainder )
-	{
-		strncpy( remainder, value, remainderSize );
-		remainder[remainderSize - 1] = '\0';
-	}
-}
-
-void ParseCameraFloats( float *values, int count, const char *text, char separator )
-{
-	char buffer[128];
-
-	strncpy( buffer, text, sizeof( buffer ) );
-	buffer[sizeof( buffer ) - 1] = '\0';
-
-	char *cursor = buffer;
-	int index = 0;
-
-	for ( ; index < count; index++ )
-	{
-		values[index] = atof( cursor );
-
-		while ( *cursor && *cursor++ != separator )
-		{
-		}
-
-		if ( !*cursor )
-		{
-			index++;
-			break;
-		}
-	}
-
-	for ( ; index < count; index++ )
-		values[index] = 0;
-}
-
 bool CameraMouseKey( KeyValueData *data, int actions[3][2], string_t parameters[3][2],
                             bool blockDrag[3][2], string_t ( *targets )[2] = NULL )
 {
@@ -165,7 +93,7 @@ bool CameraMouseKey( KeyValueData *data, int actions[3][2], string_t parameters[
 		return false;
 	}
 
-	ParseCameraIntegers( indices, 2, data->szKeyName + prefixLength, '_' );
+	UTIL_StringToIntArray( indices, 2, data->szKeyName + prefixLength, '_' );
 
 	if ( (unsigned int) indices[0] <= 2 && (unsigned int) indices[1] <= 1 )
 	{
@@ -592,7 +520,7 @@ void CTriggerCamera::Use( CBaseEntity *activator, CBaseEntity *pCaller, USE_TYPE
 
 	if ( m_sPath )
 	{
-		m_hPath = UTIL_FindEntityByTargetname( NULL, STRING(m_sPath));
+		m_hPath = CBaseEntity::Instance( FIND_ENTITY_BY_TARGETNAME( NULL, STRING( m_sPath ) ) );
 		UTIL_SetOrigin( pev, ( (CBaseEntity *) m_hPath )->Center() );
 	}
 	else
@@ -879,7 +807,7 @@ void CTriggerCamera::MouseClicked( CBasePlayer *player, unsigned int event, unsi
 
 	CBaseEntity *hit = NULL;
 
-	if ( trace.pHit && !trace.pHit->free && GET_PRIVATE( trace.pHit ) )
+	if ( trace.pHit && !trace.pHit->free && !FNullEnt( trace.pHit ) )
 		hit = CBaseEntity::Instance( trace.pHit );
 
 	ResolveCameraCallback( this, m_pMouseEventCallback, m_iszASMouseEventCallbackName, "bool",
@@ -1026,7 +954,7 @@ void CTriggerCamera::MouseClicked( CBasePlayer *player, unsigned int event, unsi
 			if ( destination )
 				origin = destination->pev->origin;
 			else
-				ParseCameraFloats( &origin.x, 3, STRING( m_iszMouseParameters[button][state] ), ' ' );
+				UTIL_StringToVector( &origin.x, STRING( m_iszMouseParameters[button][state] ), ' ' );
 
 			hit->pev->origin = origin;
 			hit->pev->velocity = g_vecZero;
@@ -1149,8 +1077,8 @@ bool HandleCameraCommand( CBasePlayer *player, const char *command )
 			float coordinates[5];
 			char remainder[128];
 
-			ParseCameraIntegers( values, 2, command + 10, '_', remainder, sizeof( remainder ) );
-			ParseCameraFloats( coordinates, 5, remainder, '_' );
+			UTIL_StringToIntArray( values, 2, command + 10, '_', remainder, sizeof( remainder ) );
+			UTIL_StringToVectorND( coordinates, 5, remainder, '_' );
 			player->m_hCamera->MouseClicked( player, values[0], values[1],
 			                                 Vector2D( coordinates[0], coordinates[1] ),
 			                                 Vector( coordinates[2], coordinates[3], coordinates[4] ) );

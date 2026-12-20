@@ -19,8 +19,8 @@
 // Plane
 //=========================================================
 CPlane :: CPlane ( void )
+	: m_vecNormal( 0, 0, 0 ), m_fInitialized( false )
 {
-	m_fInitialized = FALSE;
 }
 
 //=========================================================
@@ -31,7 +31,7 @@ void CPlane :: InitializePlane ( const Vector &vecNormal, const Vector &vecPoint
 {
 	m_vecNormal = vecNormal;
 	m_flDist = DotProduct ( m_vecNormal, vecPoint );
-	m_fInitialized = TRUE;
+	m_fInitialized = true;
 }
 
 
@@ -39,22 +39,11 @@ void CPlane :: InitializePlane ( const Vector &vecNormal, const Vector &vecPoint
 // PointInFront - determines whether the given vector is 
 // in front of the plane. 
 //=========================================================
-BOOL CPlane :: PointInFront ( const Vector &vecPoint )
+bool CPlane :: PointInFront ( const Vector &vecPoint )
 {
-	float flFace;
-
 	if ( !m_fInitialized )
-	{
-		return FALSE;
-	}
+		return false;
 
-	flFace = DotProduct ( m_vecNormal, vecPoint ) - m_flDist;
-
-	if ( flFace >= 0 )
-	{
-		return TRUE;
-	}
-
-	return FALSE;
+	return DotProduct ( m_vecNormal, vecPoint ) - m_flDist >= 0;
 }
 

@@ -46,11 +46,11 @@ void CTriggerNumericDisplay::Clear( void )
 
 	while ( digit )
 	{
-		EntityList_t *entity = digit->entities;
+		CBaseEntityList *entity = digit->entities;
 
 		while ( entity )
 		{
-			EntityList_t *next = entity->next;
+			CBaseEntityList *next = entity->next;
 
 			delete entity;
 			entity = next;
@@ -86,7 +86,6 @@ int CTriggerNumericDisplay::GetUpdatedValue( void )
 		case VAR_INVALID:
 			return 0;
 		case VAR_STRING:
-			// Parses the returned field address directly
 			return atoi( (const char *) field );
 		case VAR_FLOAT:
 			return (int) *(float *) field;
@@ -99,7 +98,7 @@ int CTriggerNumericDisplay::GetUpdatedValue( void )
 	}
 }
 
-void CTriggerNumericDisplay::RemoveDigit( Digit_t *digit, Digit_t *previous )
+void CTriggerNumericDisplay::RemoveDigit( Digit_t *previous, Digit_t *digit )
 {
 	if ( previous )
 		previous->next = digit->next;
@@ -109,7 +108,7 @@ void CTriggerNumericDisplay::RemoveDigit( Digit_t *digit, Digit_t *previous )
 	delete digit;
 }
 
-void CTriggerNumericDisplay::RemoveEntityFromDigit( Digit_t *digit, EntityList_t *entity, EntityList_t *previous )
+void CTriggerNumericDisplay::RemoveEntityFromDigit( Digit_t *digit, CBaseEntityList *previous, CBaseEntityList *entity )
 {
 	if ( previous )
 		previous->next = entity->next;
@@ -123,19 +122,18 @@ void CTriggerNumericDisplay::Update( int value )
 {
 	unsigned int magnitude = value < 0 ? 0u - (unsigned int) value : (unsigned int) value;
 	Digit_t *previousDigit = NULL;
-	EntityList_t *previousEntity = NULL;
+	CBaseEntityList *previousEntity = NULL;
 	Digit_t *digit = m_pDigits;
 
 	while ( digit )
 	{
-		EntityList_t *entry = digit->entities;
+		CBaseEntityList *entry = digit->entities;
 
 		if ( entry )
 		{
 			while ( entry )
 			{
-				edict_t *actor = entry->entity.Get();
-				CBaseEntity *entity = actor && !actor->free ? (CBaseEntity *) actor->pvPrivateData : NULL;
+				CBaseEntity *entity = entry->entity;
 
 				if ( entity )
 				{
@@ -163,18 +161,17 @@ void CTriggerNumericDisplay::Update( int value )
 				}
 				else
 				{
-					RemoveEntityFromDigit( digit, entry, previousEntity );
+					RemoveEntityFromDigit( digit, previousEntity, entry );
 					entry = previousEntity;
 				}
 
-				// Keep the previous entity when moving to the next digit
 				previousEntity = entry;
 				entry = entry ? entry->next : digit->entities;
 			}
 		}
 		else
 		{
-			RemoveDigit( digit, previousDigit );
+			RemoveDigit( previousDigit, digit );
 			digit = previousDigit;
 		}
 
@@ -238,7 +235,7 @@ void CTriggerNumericDisplay::FindDigits( void )
 	for ( unsigned int position = 1; position <= digitCount; position++ )
 	{
 		char targetname[256];
-		EntityList_t *entities = NULL;
+		CBaseEntityList *entities = NULL;
 		CBaseEntity *entity = NULL;
 
 		UTIL_FormatString( targetname, sizeof( targetname ), "%s%u", STRING( pev->message ), position );
@@ -250,14 +247,9 @@ void CTriggerNumericDisplay::FindDigits( void )
 			else
 				entity->pev->effects |= NUMERICDISPLAY_EFFECTS;
 
-			EntityList_t *entry = new EntityList_t;
+			CBaseEntityList *entry = new CBaseEntityList();
 
-			entry->entity = EHANDLE();
-			edict_t *edict = entity->edict();
-
-			if ( edict && !edict->free )
-				entry->entity.Set( edict );
-
+			entry->entity = entity;
 			entry->next = entities;
 			entities = entry;
 		}

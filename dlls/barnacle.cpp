@@ -28,6 +28,7 @@ extern cvar_t sk_barnacle_bite;
 
 #define	BARNACLE_BODY_HEIGHT	44 // how 'tall' the barnacle's model is.
 #define BARNACLE_PULL_SPEED		8
+#define BARNACLE_TONGUE_LENGTH	1024
 
 //=========================================================
 // Monster's Anim Events Go Here
@@ -109,7 +110,7 @@ IMPLEMENT_SAVERESTORE( CBarnacle, CBaseMonster );
 //=========================================================
 int	CBarnacle :: Classify ( void )
 {
-	return	CLASS_ALIEN_MONSTER;
+	return GetClassification( CLASS_ALIEN_PREDATOR );
 }
 
 //=========================================================
@@ -152,20 +153,27 @@ void CBarnacle :: Spawn()
 	pev->takedamage		= DAMAGE_AIM;
 	m_bloodColor		= BLOOD_COLOR_RED;
 	pev->effects		= EF_INVLIGHT; // take light from the ceiling 
+	if ( !pev->scale )
+		pev->scale = 1;
 	if ( !pev->health )
 		pev->health			= sk_barnacle_health.value;
+	pev->max_health = pev->health;
+	pev->view_ofs = Vector( 0, 0, -32 );
 	m_flFieldOfView		= 0.5;// indicates the width of this monster's forward view cone ( as a dotproduct result )
 	m_MonsterState		= MONSTERSTATE_NONE;
-	m_flNextAttack		= 0;
+	m_afMoveShootCap = 0;
 	m_flVictimStartHealth = 0;
+	m_flNextAttack		= 0;
 	m_cGibs				= 0;
-	m_fTongueExtended	= false;
 	m_fLiftingPrey		= FALSE;
 	m_flTongueAdj		= -100;
 
 	InitBoneControllers();
 
 	SetActivity ( ACT_IDLE );
+
+	if ( !m_FormattedName )
+		m_FormattedName = MAKE_STRING( "Barnacle" );
 
 	SetThink ( &CBarnacle::BarnacleThink );
 	pev->nextthink = gpGlobals->time + 0.1;
@@ -189,15 +197,25 @@ void CBarnacle :: BarnacleThink ( void )
 	CBaseMonster *pVictim;
 	float flLength;
 
+	if ( m_fShockGlow && gpGlobals->time > m_flShockGlowTime )
+		ShockGlowEffect( false );
+
 	pev->nextthink = gpGlobals->time + 0.1;
 
 	if ( m_hEnemy != NULL )
 	{
-// barnacle has prey.
+		pVictim = m_hEnemy->MyMonsterPointer();
+		pev->flags |= FL_MONSTER;
 
-		if ( !m_hEnemy->IsAlive() )
+		Vector origin = m_hEnemy->pev->origin;
+		bool outOfReach = origin.x < pev->origin.x - 32 || origin.x > pev->origin.x + 32 ||
+		                  origin.y < pev->origin.y - 32 || origin.y > pev->origin.y + 32;
+
+		if ( !m_hEnemy->IsAlive() || outOfReach || m_hEnemy->pev->solid == SOLID_NOT || IRelationship( m_hEnemy ) <= R_NO )
 		{
-			// someone (maybe even the barnacle) killed the prey. Reset barnacle.
+			if ( m_hEnemy->IsAlive() && pVictim )
+				pVictim->BarnacleVictimReleased();
+
 			m_fLiftingPrey = FALSE;// indicate that we're not lifting prey.
 			m_hEnemy = NULL;
 			return;
@@ -213,34 +231,34 @@ void CBarnacle :: BarnacleThink ( void )
 				return;
 			}
 
-	// still pulling prey.
 			Vector vecNewEnemyOrigin = m_hEnemy->pev->origin;
-			vecNewEnemyOrigin.x = pev->origin.x;
-			vecNewEnemyOrigin.y = pev->origin.y;
+			float neckOffset = m_hEnemy->pev->view_ofs.z - 8;
+			float neckHeight = vecNewEnemyOrigin.z + neckOffset;
+			float mouthHeight = pev->origin.z - BARNACLE_BODY_HEIGHT + 0.01;
 
-			// guess as to where their neck is
-			vecNewEnemyOrigin.x -= 6 * cos(m_hEnemy->pev->angles.y * M_PI/180.0);	
-			vecNewEnemyOrigin.y -= 6 * sin(m_hEnemy->pev->angles.y * M_PI/180.0);
-
-			m_flAltitude -= BARNACLE_PULL_SPEED;
+			vecNewEnemyOrigin.x = pev->origin.x - 6 * cos( m_hEnemy->pev->angles.y * M_PI / 180.0 );
+			vecNewEnemyOrigin.y = pev->origin.y - 6 * sin( m_hEnemy->pev->angles.y * M_PI / 180.0 );
 			vecNewEnemyOrigin.z += BARNACLE_PULL_SPEED;
 
-			if ( fabs( pev->origin.z - ( vecNewEnemyOrigin.z + m_hEnemy->pev->view_ofs.z - 8 ) ) < BARNACLE_BODY_HEIGHT )
+			m_flAltitude = mouthHeight - neckHeight + 24;
+
+			if ( neckHeight > mouthHeight )
+				vecNewEnemyOrigin = Vector( pev->origin.x, pev->origin.y, mouthHeight - neckOffset );
+
+			if ( fabs( pev->origin.z - neckHeight ) < BARNACLE_BODY_HEIGHT )
 			{
-		// prey has just been lifted into position ( if the victim origin + eye height + 8 is higher than the bottom of the barnacle, it is assumed that the head is within barnacle's body )
 				m_fLiftingPrey = FALSE;
+				m_flAltitude = 0;
 
 				EMIT_SOUND( ENT(pev), CHAN_WEAPON, "barnacle/bcl_bite3.wav", 1, ATTN_NORM );	
 
-				pVictim = m_hEnemy->MyMonsterPointer();
-
-				m_flNextAttack = gpGlobals->time + RANDOM_LONG( 1, 1 );// now that the victim is in place, the killing bite will be administered in 10 seconds.
+				m_flNextAttack = gpGlobals->time + RANDOM_LONG( 1, 1 );
 
 				if ( pVictim )
 				{
 					m_flVictimStartHealth = pVictim->pev->health + pVictim->pev->armorvalue;
 
-					float damage = V_max( sk_barnacle_bite.value, m_flVictimStartHealth / 9.0f );
+					float damage = V_max( m_flVictimStartHealth / 9.0f, sk_barnacle_bite.value );
 
 					pVictim->BarnacleVictimBitten( pev, damage );
 					SetActivity ( ACT_EAT );
@@ -251,46 +269,39 @@ void CBarnacle :: BarnacleThink ( void )
 		}
 		else
 		{
-	// prey is lifted fully into feeding position and is dangling there.
-
-			pVictim = m_hEnemy->MyMonsterPointer();
-
 			if ( pVictim )
 			{
-				float damage = V_max( sk_barnacle_bite.value, m_flVictimStartHealth / 9.0f );
-				float health = pVictim->pev->health + pVictim->pev->armorvalue;
-
-				if ( health - damage < 0 )
+				float damage = V_max( m_flVictimStartHealth / 9.0f, sk_barnacle_bite.value );
+				if ( m_hEnemy->pev->health + pVictim->pev->armorvalue - damage < 0 )
 				{
-					pVictim->TakeDamage ( pev, pev, health * 100.0f, DMG_SLASH | DMG_ALWAYSGIB );
+					float health = pVictim->pev->health + pVictim->pev->armorvalue;
+					pVictim->TakeDamage( pev, pev, health * 100.0f, DMG_SLASH | DMG_ALWAYSGIB );
 					m_cGibs = 3;
 					return;
-			}
+				}
 
-			// bite prey every once in a while
-			if ( m_flNextAttack != -1 && gpGlobals->time >= m_flNextAttack )
+				if ( gpGlobals->time >= m_flNextAttack && m_flNextAttack != -1 )
 				{
 					pVictim->BarnacleVictimBitten( pev, damage );
 					m_flNextAttack = gpGlobals->time + RANDOM_LONG( 1, 1 );
 
 					switch ( RANDOM_LONG(0,2) )
-				{
-				case 0:	EMIT_SOUND( ENT(pev), CHAN_WEAPON, "barnacle/bcl_chew1.wav", 1, ATTN_NORM );	break;
-				case 1:	EMIT_SOUND( ENT(pev), CHAN_WEAPON, "barnacle/bcl_chew2.wav", 1, ATTN_NORM );	break;
-				case 2:	EMIT_SOUND( ENT(pev), CHAN_WEAPON, "barnacle/bcl_chew3.wav", 1, ATTN_NORM );	break;
-				}
+					{
+					case 0:	EMIT_SOUND( ENT(pev), CHAN_WEAPON, "barnacle/bcl_chew1.wav", 1, ATTN_NORM );	break;
+					case 1:	EMIT_SOUND( ENT(pev), CHAN_WEAPON, "barnacle/bcl_chew2.wav", 1, ATTN_NORM );	break;
+					case 2:	EMIT_SOUND( ENT(pev), CHAN_WEAPON, "barnacle/bcl_chew3.wav", 1, ATTN_NORM );	break;
+					}
 				}
 			}
-
 		}
 	}
 	else
 	{
-// barnacle has no prey right now, so just idle and check to see if anything is touching the tongue.
+		pev->flags &= ~FL_MONSTER;
 
-		// If idle and no nearby client, don't think so often
-		if ( FNullEnt( FIND_CLIENT_IN_PVS( edict() ) ) )
-			pev->nextthink = gpGlobals->time + RANDOM_FLOAT(1,1.5);	// Stagger a bit to keep barnacles from thinking on the same frame
+		edict_t *pClient = FIND_CLIENT_IN_PVS( edict() );
+		if ( !pClient || pClient->free || !OFFSET( pClient ) )
+			pev->nextthink = gpGlobals->time + RANDOM_FLOAT( 0.2f, 0.4f );
 
 		if ( m_fSequenceFinished )
 		{// this is done so barnacle will fidget.
@@ -300,7 +311,7 @@ void CBarnacle :: BarnacleThink ( void )
 
 		if ( m_cGibs && RANDOM_LONG(0,99) == 1 )
 		{
-			// cough up a gib.
+			TakeHealth( pev->max_health / 5.0f, DMG_MEDKITHEAL );
 			CGib::SpawnRandomGibs( pev, 1, 1 );
 			m_cGibs--;
 
@@ -331,10 +342,12 @@ void CBarnacle :: BarnacleThink ( void )
 				pTouchEnt->pev->basevelocity = g_vecZero;
 				pTouchEnt->pev->origin.x = pev->origin.x;
 				pTouchEnt->pev->origin.y = pev->origin.y;
+				pTouchEnt->pev->punchangle.z = -20;
+				pTouchEnt->pev->punchangle.x = 20;
 
 				m_fLiftingPrey = TRUE;// indicate that we should be lifting prey.
 				m_flNextAttack = -1;// set this to a bogus time while the victim is lifted.
-				m_flVictimStartHealth = pTouchEnt->pev->health + pTouchEnt->pev->armorvalue;// set this to a bogus time while the victim is lifted.
+				m_flVictimStartHealth = pTouchEnt->pev->health + pTouchEnt->pev->armorvalue;
 
 				m_flAltitude = (pev->origin.z - pTouchEnt->EyePosition().z);
 			}
@@ -342,10 +355,10 @@ void CBarnacle :: BarnacleThink ( void )
 		else
 		{
 			// calculate a new length for the tongue to be clear of anything else that moves under it. 
-			if ( m_flAltitude < flLength )
+			if ( m_flAltitude < flLength && m_flAltitude <= BARNACLE_TONGUE_LENGTH )
 			{
 				// if tongue is higher than is should be, lower it kind of slowly.
-				m_flAltitude += BARNACLE_PULL_SPEED;
+				m_flAltitude += 12;
 				m_fTongueExtended = FALSE;
 			}
 			else
@@ -370,6 +383,8 @@ void CBarnacle :: Killed( entvars_t *pevAttacker, int iGib )
 {
 	CBaseMonster *pVictim;
 
+	pev->flags &= ~FL_MONSTER;
+	pev->deadflag = DEAD_DEAD;
 	pev->solid = SOLID_NOT;
 	pev->takedamage = DAMAGE_NO;
 
@@ -428,18 +443,21 @@ void CBarnacle :: Precache()
 {
 	CBaseEntity::Precache();
 
-	if ( CClassicMode::GetInstance()->IsEnabled() )
-		PRECACHE_MODEL( "models/hlclassic/barnacle.mdl" );
-	else
-		PRECACHE_MODEL( "models/barnacle.mdl" );
+	if ( !pev->model )
+	{
+		if ( CClassicMode::GetInstance()->IsEnabled() )
+			UTIL_PrecacheModel( this, "models/hlclassic/barnacle.mdl" );
+		else
+			UTIL_PrecacheModel( this, "models/barnacle.mdl" );
+	}
 
-	PRECACHE_SOUND("barnacle/bcl_alert2.wav");//happy, lifting food up
-	PRECACHE_SOUND("barnacle/bcl_bite3.wav");//just got food to mouth
-	PRECACHE_SOUND("barnacle/bcl_chew1.wav");
-	PRECACHE_SOUND("barnacle/bcl_chew2.wav");
-	PRECACHE_SOUND("barnacle/bcl_chew3.wav");
-	PRECACHE_SOUND("barnacle/bcl_die1.wav" );
-	PRECACHE_SOUND("barnacle/bcl_die3.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_alert2.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_bite3.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_chew1.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_chew2.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_chew3.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_die1.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_die3.wav" );
 }	
 
 //=========================================================
@@ -453,8 +471,11 @@ CBaseEntity *CBarnacle :: TongueTouchEnt ( float *pflLength )
 	TraceResult	tr;
 	float		length;
 
+	tr.vecEndPos = g_vecZero;
+	tr.vecPlaneNormal = g_vecZero;
+
 	// trace once to hit architecture and see if the tongue needs to change position.
-	UTIL_TraceLine ( pev->origin, pev->origin - Vector ( 0 , 0 , 2048 ), ignore_monsters, ENT(pev), &tr );
+	UTIL_TraceLine ( pev->origin, Vector( pev->origin.x, pev->origin.y, pev->origin.z - BARNACLE_TONGUE_LENGTH ), ignore_monsters, ENT(pev), &tr );
 	length = fabs( pev->origin.z - tr.vecEndPos.z );
 	if ( pflLength )
 	{
@@ -464,7 +485,7 @@ CBaseEntity *CBarnacle :: TongueTouchEnt ( float *pflLength )
 	Vector delta = Vector( BARNACLE_CHECK_SPACING, BARNACLE_CHECK_SPACING, 0 );
 	Vector mins = pev->origin - delta;
 	Vector maxs = pev->origin + delta;
-	maxs.z = pev->origin.z;
+	maxs.z = pev->origin.z - BARNACLE_MAX_FOOD_HEIGHT;
 	mins.z -= length;
 
 	CBaseEntity *pList[10];
@@ -473,8 +494,8 @@ CBaseEntity *CBarnacle :: TongueTouchEnt ( float *pflLength )
 	{
 		for ( int i = 0; i < count; i++ )
 		{
-			// only clients and monsters
-			if ( pList[i] != this && IRelationship( pList[i] ) > R_NO && pList[ i ]->pev->deadflag == DEAD_NO )	// this ent is one of our enemies. Barnacle tries to eat it.
+			if ( pList[i] != this && IRelationship( pList[i] ) > R_NO &&
+			     pList[i]->pev->deadflag == DEAD_NO && pList[i]->pev->solid != SOLID_NOT )
 			{
 				return pList[i];
 			}

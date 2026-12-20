@@ -58,7 +58,7 @@ CBasePlayerItem *PlayerEntity_DropPlayerAmmo( const CString &name, CBasePlayer *
 
 CBasePlayerItem *PlayerEntity_HasNamedPlayerItem( const CString &name, CBasePlayer *player )
 {
-	return player->FindItem( name.Data() );
+	return player->HasNamedPlayerItem( name.Data() );
 }
 
 void PlayerEntity_SelectItem( const CString &name, CBasePlayer *player )

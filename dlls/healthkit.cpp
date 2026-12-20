@@ -74,7 +74,7 @@ void CHealthKit::Precache( void )
 	const char *model = pev->model ? STRING( pev->model )
 	    : ( CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/w_medkit.mdl" : "models/w_medkit.mdl");
 
-	UTIL_PrecacheModel( this, model );
+	PrecacheModel_Intercept( this, model );
 	PrecacheSound_Intercept( this, "items/smallmedkit1.wav");
 }
 

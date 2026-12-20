@@ -53,6 +53,8 @@ private:
 	float		m_flEndSpriteScale;
 	float		m_flEndSpriteFramerate;
 	int			m_iEndSpriteAlpha;
+
+	unsigned char	m_unusedTailStorage[4];
 };
 
 #endif

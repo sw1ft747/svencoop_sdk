@@ -7,11 +7,7 @@
 
 void CBasePlayer::VoteStarted( VOTETYPE type )
 {
-	// Keep this SSE operand order for when both inputs are NaNs
-	volatile float deadline = mp_playervotedelay.value;
-
-	deadline += gpGlobals->time;
-	m_flNextVoteTime = deadline;
+	m_flNextVoteTime = gpGlobals->time + mp_playervotedelay.value;
 }
 
 bool CBasePlayer::CanStartNextVote( VOTETYPE type )

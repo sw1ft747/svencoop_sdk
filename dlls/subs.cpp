@@ -72,7 +72,7 @@ public:
 	BOOL		IsAlive( void ) { return m_fEnabled; }
 	void		Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
 	Vector		GetSpawnSpot( void );
-	void		PlayerSpawns( CBasePlayer *player );
+	void		PlayerSpawns( edict_t *pPlayer );
 
 private:
 	bool		m_fEnabled;
@@ -84,7 +84,6 @@ LINK_ENTITY_TO_CLASS(info_player_deathmatch,CBaseDMStart);
 LINK_ENTITY_TO_CLASS(info_player_dm2,CBaseDMStart);
 LINK_ENTITY_TO_CLASS(info_player_start,CPointEntity);
 LINK_ENTITY_TO_CLASS(info_player_coop,CPointEntity);
-LINK_ENTITY_TO_CLASS(info_landmark,CPointEntity);
 
 void CBaseDMStart::Spawn( void )
 {
@@ -153,10 +152,10 @@ Vector CBaseDMStart::GetSpawnSpot( void )
 
 	float angle = 0;
 
-	do
+	for ( int attempt = 0; attempt < 9; attempt++ )
 	{
-		Vector position( (float) sin( (double) angle ) * 40 + pev->origin.x,
-			(float) cos( (double) angle ) * 40 + pev->origin.y, pev->origin.z + 0.0f );
+		Vector position( sinf( angle ) * 40 + pev->origin.x,
+			cosf( angle ) * 40 + pev->origin.y, pev->origin.z + 0.0f );
 		TraceResult trace = {};
 
 		mins = position - Vector( 16, 16, 36 );
@@ -173,13 +172,22 @@ Vector CBaseDMStart::GetSpawnSpot( void )
 
 		angle = (float) ( (double) angle + 0.7853981633974483 );
 	}
-	while ( (double) angle < 6.283185307179586 );
 
 	return pev->origin;
 }
 
-void CBaseDMStart::PlayerSpawns( CBasePlayer *player )
+void CBaseDMStart::PlayerSpawns( edict_t *pPlayer )
 {
+	if ( !pPlayer || pPlayer->free || FNullEnt( pPlayer ) )
+		return;
+
+	CBaseEntity *entity = CBaseEntity::Instance( pPlayer );
+
+	if ( !entity || !entity->IsPlayer() )
+		return;
+
+	CBasePlayer *player = (CBasePlayer *) entity;
+
 	if ( pev->netname )
 		player->pev->targetname = pev->netname;
 
@@ -207,7 +215,7 @@ Vector GetSpawnSpotPlace( CBaseEntity *point )
 
 void PlayerSpawns( edict_t *point, edict_t *player )
 {
-	if ( !point || point->free || !GET_PRIVATE( point ) || !player || player->free || !GET_PRIVATE( player ) )
+	if ( !point || point->free || FNullEnt( point ) || !player || player->free || FNullEnt( player ) )
 		return;
 
 	if ( !FStrEq( STRING( point->v.classname ), "info_player_deathmatch" )
@@ -223,13 +231,8 @@ void PlayerSpawns( edict_t *point, edict_t *player )
 
 	CBaseDMStart *spawn = dynamic_cast<CBaseDMStart *>( CBaseEntity::Instance( point ) );
 
-	if ( !spawn || player->free || !GET_PRIVATE( player ) )
-		return;
-
-	entity = CBaseEntity::Instance( player );
-
-	if ( entity && entity->IsPlayer() )
-		spawn->PlayerSpawns( (CBasePlayer *) entity );
+	if ( spawn )
+		spawn->PlayerSpawns( player );
 }
 
 BOOL CBaseDMStart::IsTriggered( CBaseEntity *pEntity )
@@ -415,14 +418,14 @@ void FireTargets( const char *targetName, CBaseEntity *pActivator, CBaseEntity *
 
 	for (;;)
 	{
-		pentTarget = FIND_ENTITY_BY_TARGETNAME(pentTarget, targetName);
-		if (FNullEnt(pentTarget))
+		pentTarget = FIND_ENTITY_BY_TARGETNAME( pentTarget, targetName );
+		if ( !pentTarget || pentTarget->free || FNullEnt( pentTarget ) )
 			break;
 
-		CBaseEntity *pTarget = (CBaseEntity *) GET_PRIVATE( pentTarget );
+		CBaseEntity *pTarget = CBaseEntity::Instance( pentTarget );
 		if ( pTarget && !(pTarget->pev->flags & FL_KILLME) )
 			FireTarget( pTarget, pActivator, pCaller, useType, value );
-		}
+	}
 
 	giTargetRecursionLevel = 0;
 }
@@ -449,7 +452,7 @@ void CBaseDelay :: SUB_UseTargets( CBaseEntity *pActivator, USE_TYPE useType, fl
 
 		pTemp->pev->nextthink = gpGlobals->time + m_flDelay;
 
-		pTemp->SetThink( &CBaseDelay::CallDelayThink );
+		pTemp->SetThink( &CBaseDelay::DelayThink );
 		
 		// Save the useType
 		pTemp->pev->button = (int)useType;
@@ -459,30 +462,8 @@ void CBaseDelay :: SUB_UseTargets( CBaseEntity *pActivator, USE_TYPE useType, fl
 		pTemp->m_flDelay = 0; // prevent "recursion"
 		pTemp->pev->target = pev->target;
 
-		// HACKHACK
-		// This wasn't in the release build of Half-Life.  We should have moved m_hActivator into this class
-		// but changing member variable hierarchy would break save/restore without some ugly code.
-		// This code is not as ugly as that code
-		if ( pActivator && pActivator->IsPlayer() )		// If a player activates, then save it
-		{
-			pTemp->pev->owner = pActivator->edict();
-		}
-		else
-		{
-			pTemp->pev->owner = NULL;
-		}
-
-		edict_t *activator;
-
-		if ( pActivator && pActivator->pev )
-			activator = pActivator->pev->pContainingEntity;
-		else
-			activator = NULL;
-
-		if ( activator && !activator->free )
-			pTemp->m_hDelayActivator = pActivator;
-		else
-			pTemp->m_hDelayActivator = NULL;
+		pTemp->pev->owner = pActivator && pActivator->IsPlayer() ? pActivator->edict() : NULL;
+		pTemp->m_hDelayActivator = pActivator;
 
 		return;
 	}
@@ -589,6 +570,13 @@ TYPEDESCRIPTION	CBaseToggle::m_SaveData[] =
 	DEFINE_FIELD( CBaseToggle, m_bitsDamageInflict, FIELD_INTEGER ),	// damage type inflicted
 };
 IMPLEMENT_SAVERESTORE( CBaseToggle, CBaseAnimating );
+
+CBaseToggle::CBaseToggle()
+	: m_vecPosition1( 0, 0, 0 ), m_vecPosition2( 0, 0, 0 ),
+	  m_vecAngle1( 0, 0, 0 ), m_vecAngle2( 0, 0, 0 ),
+	  m_hActivator(), m_vecFinalDest( 0, 0, 0 ), m_vecFinalAngle( 0, 0, 0 )
+{
+}
 
 void CBaseToggle::OnCreate( void )
 {
@@ -796,7 +784,7 @@ FEntIsVisible(
 	{
 	Vector vecSpot1 = pev->origin + pev->view_ofs;
 	Vector vecSpot2 = pevTarget->origin + pevTarget->view_ofs;
-	TraceResult tr;
+	TraceResult tr = {};
 
 	UTIL_TraceLine(vecSpot1, vecSpot2, ignore_monsters, ENT(pev), &tr);
 	

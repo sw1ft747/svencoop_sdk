@@ -4,6 +4,7 @@
 #include "EntityHandle.h"
 
 class CBaseMonster;
+class CPathCondition;
 class CASDocumentation;
 class CPathWaypoint;
 struct PathConditionPair_t;
@@ -14,7 +15,7 @@ struct PathConditionGroup_t
 	PathConditionGroup_t *m_pNext;
 };
 
-class CPathCondition : public CBaseEntity
+class CPathCondition : public CPointEntity
 {
 public:
 	void Spawn( void ) { }
@@ -27,13 +28,15 @@ public:
 
 	CPathWaypoint *GetStartingPoint( void );
 
+	BYTE m_Unknown154;
 	bool m_fEnabled;
+	BYTE m_Unknown156[10];
 	float m_flMinDistance;
 	float m_flMaxDistance;
 	PathConditionPair_t *m_pConditions;
 };
 
-class CPathConditionController : public CBaseEntity
+class CPathConditionController : public CPointEntity
 {
 public:
 	void Spawn( void );
@@ -44,6 +47,7 @@ public:
 	void EXPORT Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
 
 	bool m_fEnabled;
+	BYTE m_Unknown155[7];
 	PathConditionGroup_t *m_pGroups;
 };
 

@@ -25,6 +25,8 @@
 #include "../ev_hldm.h"
 #include "CClassicModeWrapper.h"
 #include "weapon_iteminfo.h"
+#include "CCustomRespawnDelay.h"
+#include "PickupUtils.h"
 
 class CBasePlayer;
 class CBasePlayerItem;
@@ -241,13 +243,6 @@ struct weapon_data_s;
 #define WEAPONCUSTOM_SND_SPLAUNCHER_FIRE		23
 #define WEAPONCUSTOM_SND_SPLAUNCHER_ALTFIRE		24
 
-// Pickup collection modes
-typedef enum
-{
-	COLLECT_TOUCH = 0,
-	COLLECT_USE
-} COLLECT_TYPE;
-
 // CBasePhysicsObject::m_iBounceMaterial, picks the bounce sound on the server
 #define BOUNCE_MATERIAL_NONE	0
 #define BOUNCE_MATERIAL_METAL	1
@@ -262,10 +257,19 @@ typedef enum
 class CBasePhysicsObject : public CBaseAnimating
 {
 public:
+	virtual void	Spawn( void ) { }
+	virtual void	OnCreate( void ) { }
+	virtual void	WorldInit( void ) { }
 	virtual void	Materialize( void ) { }
 	virtual void	TouchedWorld( bool fFirstTouch ) { }
+	virtual void	Kill( void ) { }
 	virtual const char	*GetBounceSound( void ) { return NULL; }
+	virtual void	FallInit( void ) { }
 
+	float			m_flNextBounce;
+	int				m_iBounceCount;
+	bool			m_fTouchedWorld;
+	float			m_flWaterSpeed;
 	int				m_iBounceMaterial;
 };
 
@@ -274,12 +278,28 @@ public:
 class CBasePickupObject : public CBasePhysicsObject
 {
 public:
+	CBasePickupObject()
+		: m_vecMinHullSize( 0, 0, 0 ), m_vecMaxHullSize( 0, 0, 0 )
+	{
+	}
+
 	virtual int		ObjectCaps( void );
 	virtual void	OnCreate( void ) { }
-	virtual void	Dropped( CBaseEntity *pDropper ) { }
-	virtual bool	CanCollect( CBaseEntity *pOther, COLLECT_TYPE collectType ) { return true; }
-	virtual void	Collect( CBaseEntity *pOther, COLLECT_TYPE collectType ) { }
+	virtual bool	CanCollect( CBaseEntity *pOther, COLLECT_TYPE collectType ) { return false; }
+	virtual void	Collect( CBaseEntity *pOther, COLLECT_TYPE collectType ) = 0;
 	virtual void	Collected( CBaseEntity *pOther, COLLECT_TYPE collectType ) { }
+	virtual void	DefaultUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value ) { }
+	virtual void	Dropped( CBaseEntity *pDropper ) { }
+	virtual float	GetFadeDelay( void ) { return 0; }
+
+protected:
+	float			m_flCollectTime;
+	int				m_dropType;
+	Vector			m_vecMinHullSize;
+	Vector			m_vecMaxHullSize;
+
+public:
+	CCustomRespawnDelay m_RespawnDelay;
 };
 
 inline int CBasePickupObject::ObjectCaps( void )
@@ -297,6 +317,8 @@ inline int CBasePickupObject::ObjectCaps( void )
 class CBasePlayerItem : public CBasePickupObject
 {
 public:
+	CBasePlayerItem() : m_hPlayer(), m_pNext() { }
+
 	virtual bool	AddToPlayer( CBasePlayer *pPlayer ) { return false; }	// return TRUE if the item you want the item added to the player inventory
 	virtual bool	AddDuplicate( CBasePlayerItem *pItem ) { return false; }	// return TRUE if you want your duplicate removed from world
 	virtual bool	AddAmmoFromItem( CBasePlayerItem *pItem ) { return false; }
@@ -312,6 +334,9 @@ public:
 	virtual void	ItemPostFrame( void ) { }			// called each frame by the player PostThink
 	virtual void	InactiveItemPreFrame( void ) { }
 	virtual void	InactiveItemPostFrame( void ) { }
+
+	virtual void	AttachToPlayer( CBasePlayer *pPlayer ) { }
+	virtual void	DetachFromPlayer( void ) { }
 
 	virtual int		PrimaryAmmoIndex( void ) { return -1; }
 	virtual int		SecondaryAmmoIndex( void ) { return -1; }
@@ -337,11 +362,16 @@ public:
 	static ItemInfo	ItemInfoArray[ MAX_WEAPONS ];
 	static AmmoInfo	AmmoInfoArray[ MAX_AMMO_SLOTS ];
 
-	CBasePlayer		*m_hPlayer;
-	CBasePlayerItem	*m_pNext;
+	CEntityHandle<CBasePlayer>		m_hPlayer;
+	CEntityHandle<CBasePlayerItem>	m_pNext;
 	int				m_iId;					// WEAPON_???
+	bool			m_bIsBeingRemoved;
 	float			m_flLastBounce;
+	int				m_iUnknown1D0;
+	string_t		m_iszCustomSpriteDir;
 	string_t		m_iszWorldModel;
+	bool			m_bIsNotAmmoItem;
+	int				m_iBody;
 	bool			m_bExclusiveHold;		// the player must keep this weapon selected while carrying it
 
 	int			iItemPosition( void ) { return ItemInfoArray[ m_iId ].iPosition; }
@@ -366,6 +396,7 @@ public:
 
 	virtual CBasePlayerItem *GetWeaponPtr( void ) { return (CBasePlayerItem *)this; }
 
+	virtual bool	ExtractAmmoFromItem( CBasePlayerItem *pItem ) { return false; }
 	virtual bool	ExtractAmmo( CBasePlayerWeapon *pWeapon ) { return false; }		// Return TRUE if you can add ammo to yourself when picked up
 	virtual bool	ExtractClipAmmo( CBasePlayerWeapon *pWeapon ) { return false; }	// Return TRUE if you can add ammo to yourself when picked up
 	virtual bool	AddWeapon( void ) { ExtractAmmo( this ); return true; }		// Return TRUE if you want to add yourself to the player
@@ -430,10 +461,14 @@ public:
 	int				m_iClip;					// number of shots left in the primary weapon clip, -1 it not used
 	int				m_iClip2;					// number of shots left in the secondary weapon clip, -1 it not used
 
+	int				m_iClientClip;
+	int				m_iClientClip2;
+	int				m_iClientWeaponState;
 	bool			m_fInReload;				// Are we in the middle of a reload
 	float			m_flCustomDmg;				// Per-entity weapon damage
 	bool			m_fIsAkimbo;				// Weapon is in 'akimbo' mode
 	bool			m_fInZoom;					// Weapon is zoomed in
+	int				m_iSpecialState;
 	float			m_flNextBurstRound;			// When the next burst round is to be fired
 	unsigned short	m_usBurstFire;
 

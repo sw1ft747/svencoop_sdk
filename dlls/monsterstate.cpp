@@ -32,26 +32,8 @@
 //=========================================================
 void CBaseMonster :: SetState ( MONSTERSTATE State )
 {
-/*
-	if ( State != m_MonsterState )
-	{
-		ALERT ( at_aiconsole, "State Changed to %d\n", State );
-	}
-*/
-	
-	switch( State )
-	{
-	
-	// Drop enemy pointers when going to idle
-	case MONSTERSTATE_IDLE:
-
-		if ( m_hEnemy != NULL )
-		{
-			m_hEnemy = NULL;// not allowed to have an enemy anymore.
-			ALERT ( at_aiconsole, "Stripped\n" );
-		}
-		break;
-	}
+	if ( State == MONSTERSTATE_IDLE && m_hEnemy != NULL )
+		m_hEnemy = NULL;
 
 	m_MonsterState = State;
 	m_IdealMonsterState = State;
@@ -93,18 +75,17 @@ void CBaseMonster :: RunAI ( void )
 			StartPlayerFollowing( m_hGuardEnt, false );
 	}
 
+	if ( m_MonsterState == MONSTERSTATE_DEAD
+		&& ( ( pev->flags & FL_ONGROUND ) || pev->velocity.Length() <= CORPSE_ALIGN_MAX_SPEED ) )
+	{
+		AlignToGround();
+	}
+
 	// IDLE sound permitted in ALERT state is because monsters were silent in ALERT state. Only play IDLE sound in IDLE state
 	// once we have sounds for that state.
 	if ( ( m_MonsterState == MONSTERSTATE_IDLE || m_MonsterState == MONSTERSTATE_ALERT ) && RANDOM_LONG(0,99) == 0 && !(pev->spawnflags & SF_MONSTER_GAG) )
 	{
 		IdleSound();
-	}
-
-	// a resting corpse follows the ground
-	if ( m_MonsterState == MONSTERSTATE_DEAD
-		&& ( ( pev->flags & FL_ONGROUND ) || pev->velocity.Length() <= CORPSE_ALIGN_MAX_SPEED ) )
-	{
-		AlignToGround();
 	}
 
 	if ( m_MonsterState != MONSTERSTATE_NONE	&& 
@@ -118,8 +99,15 @@ void CBaseMonster :: RunAI ( void )
 		// an area where monsters are fighting, and the fight will continue.
 		Listen();// check for audible sounds.
 
-		if ( sv_ai_enemy_detection_mode.value > 0 || ( m_MonsterState == MONSTERSTATE_COMBAT ) || ( m_MonsterState == MONSTERSTATE_SCRIPT )
-			|| !FNullEnt( FIND_CLIENT_IN_PVS( edict() ) ) )
+		bool fLook = sv_ai_enemy_detection_mode.value > 0 || m_MonsterState == MONSTERSTATE_COMBAT || m_MonsterState == MONSTERSTATE_SCRIPT;
+
+		if ( !fLook )
+		{
+			edict_t *pClient = FIND_CLIENT_IN_PVS( edict() );
+			fLook = pClient && !pClient->free && !FNullEnt( pClient );
+		}
+
+		if ( fLook )
 		{
 			Look( m_flDistLook );
 
@@ -213,7 +201,10 @@ MONSTERSTATE CBaseMonster :: GetIdealState ( void )
 				if ( !pSound )
 					break;
 
-				FaceSound( pSound, gpGlobals->time >= m_useTime );
+				if ( !( pev->spawnflags & SF_MONSTER_PRISONER ) && gpGlobals->time >= m_useTime )
+					FaceSound( pSound, true );
+				else
+					MakeIdealYaw( pSound->m_vecOrigin );
 
 				if ( pSound->m_iType & (bits_SOUND_COMBAT|bits_SOUND_DANGER) )
 					m_IdealMonsterState = MONSTERSTATE_ALERT;

@@ -105,3 +105,13 @@ unsigned int CString::Length(void) const
 {
 	return m_uiLength;
 }
+
+bool operator==(const char *left, const CString &right)
+{
+	return !strcmp(right.Data(), left);
+}
+
+bool operator!=(const char *left, const CString &right)
+{
+	return strcmp(right.Data(), left) != 0;
+}

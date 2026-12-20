@@ -1,6 +1,12 @@
 #include "extdll.h"
 #include "util.h"
+#ifdef CLIENT_DLL
+#include "client_filesystem.h"
+#include "client_support.h"
+#else
 #include "server_filesystem.h"
+#include "server_support.h"
+#endif
 #include "CStringMap.h"
 #include "CReplacementMap.h"
 
@@ -13,6 +19,8 @@ CReplacementMap::~CReplacementMap()
 {
 	for (std::unordered_map<std::string, CStringMap *>::iterator it = m_Maps.begin(); it != m_Maps.end(); it++)
 		delete it->second;
+
+	m_Maps.clear();
 }
 
 unsigned int CReplacementMap::GetReplacementCount(void) const
@@ -28,8 +36,8 @@ CStringMap *CReplacementMap::GetOrLoadReplacementMap(const char *name, bool repo
 	char directory[MAX_PATH_LENGTH];
 	char path[MAX_PATH_LENGTH];
 
-	snprintf(directory, sizeof(directory), "%s/%s", m_Settings.m_pszDirectory, STRING(gpGlobals->mapname));
-	snprintf(path, sizeof(path), "%s/%s", directory, name);
+	UTIL_FormatString(directory, sizeof(directory), "%s/%s", m_Settings.m_pszDirectory, STRING(gpGlobals->mapname));
+	UTIL_FormatString(path, sizeof(path), "%s/%s", directory, name);
 
 	std::unordered_map<std::string, CStringMap *>::iterator it = m_Maps.find(path);
 
@@ -59,8 +67,8 @@ bool LoadReplacementMap(const char *name, bool reportErrors,
 	char directory[CReplacementMap::MAX_PATH_LENGTH];
 	char path[CReplacementMap::MAX_PATH_LENGTH];
 
-	snprintf(directory, sizeof(directory), "%s/%s", settings.m_pszDirectory, STRING(gpGlobals->mapname));
-	snprintf(path, sizeof(path), "%s/%s", directory, name);
+	UTIL_FormatString(directory, sizeof(directory), "%s/%s", settings.m_pszDirectory, STRING(gpGlobals->mapname));
+	UTIL_FormatString(path, sizeof(path), "%s/%s", directory, name);
 
 	if (g_pFileSystem->IsDirectory(path))
 	{
@@ -87,7 +95,7 @@ bool LoadReplacementMap(const char *name, bool reportErrors,
 
 	while (!g_pFileSystem->EndOfFile(file))
 	{
-		if (!g_pFileSystem->ReadLine(line, sizeof(line), file) || !strlen(line) ||
+		if (!g_pFileSystem->ReadLine(line, sizeof(line), file) || !line[0] ||
 			(line[0] == '/' ? line[1] == '/' : line[0] == '#'))
 			continue;
 

@@ -52,12 +52,12 @@ public:
 	void		Link( void );
 	void		Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 
-	CPathTrack	*ValidPath( CPathTrack *ppath, int testFlag );		// Returns ppath if enabled, NULL otherwise
+	CPathTrack	*ValidPath( CPathTrack *ppath, bool testFlag );
 	void		Project( CPathTrack *pstart, CPathTrack *pend, Vector *origin, float dist );
 
 	static CPathTrack *Instance( edict_t *pent );
 
-	CPathTrack	*LookAhead( Vector *origin, float dist, int move );
+	CPathTrack	*LookAhead( Vector *origin, float dist, bool move );
 	CPathTrack	*Nearest( Vector origin );
 
 	CPathTrack	*GetNext( void );
@@ -89,7 +89,8 @@ public:
 class CFuncTrackTrain : public CBaseEntity
 {
 public:
-	CFuncTrackTrain() : m_hPath(), m_Unresolved150( 0 ), m_Unresolved154( 0 ), m_hDeadEndPath() {}
+	CFuncTrackTrain() : m_hPath(), m_Unresolved150( 0 ), m_Unresolved154( 0 ), m_hDeadEndPath(),
+		m_controlMins( 0, 0, 0 ), m_controlMaxs( 0, 0, 0 ) {}
 
 	void Spawn( void );
 	void Precache( void );
@@ -105,7 +106,7 @@ public:
 	CPathTrack *FindDeadEnd();
 	void SetMaxSpeed( float speed );
 
-	void		NextThink( float thinkTime, BOOL alwaysThink );
+	void		NextThink( float thinkTime, bool alwaysThink );
 
 	void SetTrack( CPathTrack *track ) { m_hPath = track->Nearest( pev->origin ); }
 	void SetControls( entvars_t *pevControls );

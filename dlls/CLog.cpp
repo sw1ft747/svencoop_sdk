@@ -1,7 +1,10 @@
 #include "extdll.h"
-#include "util.h"
-#include "server_filesystem.h"
+#include "enginecallback.h"
+#ifdef CLIENT_DLL
+#include "client_support.h"
+#else
 #include "server_support.h"
+#endif
 #include "CLog.h"
 #include <algorithm>
 #include <string>
@@ -88,7 +91,7 @@ bool CLog::CreateFilename(char *buffer, unsigned int size, tm *time)
 	if (!strftime(date, sizeof(date), "%Y-%m-%d", time))
 		return false;
 
-	int length = snprintf(buffer, size, "%s/%s_%s.%s", m_szDirectory, m_szFileName, date, "log");
+	int length = UTIL_FormatString(buffer, size, "%s/%s_%s.%s", m_szDirectory, m_szFileName, date, "log");
 
 	return length >= 0 && (unsigned int)length < size;
 }
@@ -110,7 +113,7 @@ unsigned int CLog::LimitToAmount(unsigned int count)
 	std::vector<std::string> files;
 	FileFindHandle_t handle = FILESYSTEM_INVALID_FIND_HANDLE;
 
-	snprintf(pattern, sizeof(pattern), "%s/%s*.log", m_szDirectory, m_szFileName);
+	UTIL_FormatString(pattern, sizeof(pattern), "%s/%s*.log", m_szDirectory, m_szFileName);
 
 	const char *fileName = g_pFileSystem->FindFirst(pattern, &handle, "GAMECONFIG");
 
@@ -140,7 +143,7 @@ unsigned int CLog::LimitToAmount(unsigned int count)
 
 			unsigned int index = removeCount;
 			char path[MAX_DIRECTORY_LENGTH];
-			int length = snprintf(path, sizeof(path), "%s/%s", m_szDirectory, files[index].c_str());
+			int length = UTIL_FormatString(path, sizeof(path), "%s/%s", m_szDirectory, files[index].c_str());
 
 			if (length >= 0 && (unsigned int)length < sizeof(path))
 				g_pFileSystem->RemoveFile(path, "GAMECONFIG");

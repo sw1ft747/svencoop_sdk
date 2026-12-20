@@ -4,24 +4,6 @@
 #include "player.h"
 #include "trigger_entity_iterator.h"
 
-CBaseEntity *IteratorHandleEntity( EHANDLE &handle )
-{
-	edict_t *entity = handle.Get();
-
-	if ( !entity || entity->free )
-		return NULL;
-
-	return (CBaseEntity *) GET_PRIVATE( entity );
-}
-
-void IteratorSetHandle( EHANDLE &handle, CBaseEntity *entity )
-{
-	handle = EHANDLE();
-
-	if ( entity && entity->pev && entity->pev->pContainingEntity && !entity->pev->pContainingEntity->free )
-		handle.Set( entity->pev->pContainingEntity );
-}
-
 bool IteratorEntityValid( CBaseEntity *entity )
 {
 	return entity && entity->pev && entity->pev->pContainingEntity &&
@@ -34,6 +16,11 @@ bool IteratorPlayerConnected( CBaseEntity *entity )
 }
 
 LINK_ENTITY_TO_CLASS( trigger_entity_iterator, CTriggerEntityIterator );
+
+CTriggerEntityIterator::CTriggerEntityIterator()
+	: m_hTarget(), m_hActivator()
+{
+}
 
 void CTriggerEntityIterator::KeyValue( KeyValueData *pkvd )
 {
@@ -53,13 +40,13 @@ void CTriggerEntityIterator::KeyValue( KeyValueData *pkvd )
 	{
 		double delay = atof( pkvd->szValue );
 
-		m_flDelayBetweenTriggers = (float) ( delay < 0 ? 0 : delay );
+		m_flDelayBetweenTriggers = delay > 0 ? (float) delay : 0;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "delay_between_runs" ) )
 	{
 		double delay = atof( pkvd->szValue );
 
-		m_flDelayBetweenRuns = (float) ( delay < 0 ? 0 : delay );
+		m_flDelayBetweenRuns = delay > 0 ? (float) delay : 0;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "name_filter" ) )
 		m_iszNameFilter = AllocStringLocal( pkvd->szValue );
@@ -224,7 +211,7 @@ void CTriggerEntityIterator::Use( CBaseEntity *activator, CBaseEntity *caller, U
 		}
 	}
 
-	IteratorSetHandle( m_hActivator, activator );
+	m_hActivator = activator;
 
 	if ( m_iRunMode == 1 )
 	{
@@ -232,7 +219,7 @@ void CTriggerEntityIterator::Use( CBaseEntity *activator, CBaseEntity *caller, U
 
 		if ( clone )
 		{
-			clone->Use( IteratorHandleEntity( m_hActivator ), this, USE_ON, 0 );
+			clone->Use( m_hActivator, this, USE_ON, 0 );
 			m_iRunCount++;
 
 			if ( m_iMaximumRuns > 0 && m_iRunCount >= m_iMaximumRuns )
@@ -278,8 +265,10 @@ CBaseEntity *CTriggerEntityIterator::FindNext( bool useName, bool useClassname )
 {
 	for (;;)
 	{
-		m_pSearchCursor = UTIL_FindEntityByString( m_pSearchCursor, useName ? "targetname" : "classname",
-		                                         useName ? NameFilter() : ClassnameFilter() );
+		if ( useName )
+			m_pSearchCursor = UTIL_FindEntityByTargetname( m_pSearchCursor, NameFilter() );
+		else
+			m_pSearchCursor = UTIL_FindEntityByClassname( m_pSearchCursor, ClassnameFilter() );
 
 		if ( !m_pSearchCursor || !useName || !useClassname ||
 		     FStrEq( ClassnameFilter(), STRING( m_pSearchCursor->pev->classname ) ) )
@@ -309,7 +298,7 @@ void CTriggerEntityIterator::AddEntity( CBaseEntity *entity )
 		m_pEntities = entities;
 	}
 
-	IteratorSetHandle( m_pEntities[m_iEntityCount], entity );
+	m_pEntities[m_iEntityCount] = entity;
 	m_iEntityCount++;
 }
 
@@ -325,7 +314,12 @@ bool CTriggerEntityIterator::BuildEntityList( void )
 	bool useClassname = ClassnameFilter() != NULL;
 
 	while ( FindNext( useName, useClassname ) )
+	{
 		AddEntity( m_pSearchCursor );
+
+		if ( !m_pSearchCursor )
+			break;
+	}
 
 	return true;
 }
@@ -348,7 +342,7 @@ void CTriggerEntityIterator::TriggerEntity( CBaseEntity *entity )
 	else if ( m_iStatusFilter != 0 )
 		return;
 
-	IteratorHandleEntity( m_hTarget )->Use( entity, this, m_triggerState, 0 );
+	m_hTarget->Use( entity, this, m_triggerState, 0 );
 }
 
 void CTriggerEntityIterator::IterateAll( void )
@@ -362,7 +356,12 @@ void CTriggerEntityIterator::IterateAll( void )
 	bool useClassname = ClassnameFilter() != NULL;
 
 	while ( FindNext( useName, useClassname ) )
+	{
 		TriggerEntity( m_pSearchCursor );
+
+		if ( !m_pSearchCursor )
+			break;
+	}
 }
 
 void CTriggerEntityIterator::FinishRun( bool triggerAfterRun )
@@ -371,7 +370,7 @@ void CTriggerEntityIterator::FinishRun( bool triggerAfterRun )
 
 	if ( triggerAfterRun && m_iszTriggerAfterRun && STRING( m_iszTriggerAfterRun ) )
 	{
-		CBaseEntity *activator = IteratorHandleEntity( m_hActivator );
+		CBaseEntity *activator = m_hActivator;
 
 		FireTargets( STRING( m_iszTriggerAfterRun ), activator ? activator : this, this, USE_TOGGLE, 0 );
 	}
@@ -393,12 +392,12 @@ void CTriggerEntityIterator::ProcessIteration( void )
 		return;
 	}
 
-	CBaseEntity *target = IteratorHandleEntity( m_hTarget );
+	CBaseEntity *target = m_hTarget;
 
 	if ( !IteratorEntityValid( target ) || !FStrEq( STRING( target->pev->targetname ), STRING( pev->target ) ) )
 	{
-		IteratorSetHandle( m_hTarget, UTIL_FindEntityByString( NULL, "targetname", STRING( pev->target ) ) );
-		target = IteratorHandleEntity( m_hTarget );
+		m_hTarget = UTIL_FindEntityByTargetname( NULL, STRING( pev->target ) );
+		target = m_hTarget;
 	}
 
 	if ( !IteratorEntityValid( target ) )
@@ -430,7 +429,7 @@ void CTriggerEntityIterator::ProcessIteration( void )
 				Stop();
 			else
 			{
-				CBaseEntity *entity = IteratorHandleEntity( m_pEntities[m_iCurrentEntity] );
+				CBaseEntity *entity = m_pEntities[m_iCurrentEntity];
 
 				if ( entity )
 					TriggerEntity( entity );

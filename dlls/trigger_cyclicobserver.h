@@ -4,9 +4,6 @@
 class CTriggerCyclicObserver : public CBaseEntity
 {
 public:
-	CTriggerCyclicObserver();
-	~CTriggerCyclicObserver() override;
-
 	void KeyValue( KeyValueData *data ) override;
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value ) override;
 

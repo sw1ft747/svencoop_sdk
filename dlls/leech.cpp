@@ -97,8 +97,20 @@ public:
 
 	void SetObjectCollisionBox( void )
 	{
-		pev->absmin = pev->origin + Vector(-8,-8,0);
-		pev->absmax = pev->origin + Vector(8,8,2);
+		if ( ( pev->spawnflags & SF_MONSTER_NO_MODEL_BOX ) || !m_fCustomModel )
+		{
+			pev->absmin = pev->origin + Vector(-8,-8,0);
+			pev->absmax = pev->origin + Vector(8,8,2);
+			return;
+		}
+
+		Vector mins = g_vecZero;
+		Vector maxs = g_vecZero;
+
+		ExtractBbox( 1, mins, maxs );
+		mins.z = 0;
+		pev->absmin = pev->origin + mins;
+		pev->absmax = pev->origin + maxs;
 	}
 
 	void AttackSound( void );
@@ -232,6 +244,8 @@ void CLeech::RecalculateWaterlevel( void )
 	Vector vecTest = pev->origin - Vector(0,0,400);
 
 	TraceResult tr;
+	tr.vecEndPos = g_vecZero;
+	tr.vecPlaneNormal = g_vecZero;
 
 	UTIL_TraceLine(pev->origin, vecTest, missile, edict(), &tr);
 	if ( tr.flFraction != 1.0 )
@@ -252,7 +266,7 @@ void CLeech::RecalculateWaterlevel( void )
 
 void CLeech::SwitchLeechState( void )
 {
-	m_stateTime = gpGlobals->time + RANDOM_FLOAT( 3, 6 );
+	m_stateTime = gpGlobals->time + RANDOM_FLOAT( 15, 25 );
 	if ( m_MonsterState == MONSTERSTATE_COMBAT )
 	{
 		m_hEnemy = NULL;
@@ -310,12 +324,12 @@ void CLeech::Precache( void )
 	int i;
 
 	//PRECACHE_MODEL("models/icky.mdl");
-	PRECACHE_MODEL("models/leech.mdl");
+	PrecacheModel_Intercept( this, "models/leech.mdl" );
 
 	for ( i = 0; i < ARRAYSIZE( pAttackSounds ); i++ )
-		PRECACHE_SOUND((char *)pAttackSounds[i]);
+		PrecacheSound_Intercept( this, pAttackSounds[i] );
 	for ( i = 0; i < ARRAYSIZE( pAlertSounds ); i++ )
-		PRECACHE_SOUND((char *)pAlertSounds[i]);
+		PrecacheSound_Intercept( this, pAlertSounds[i] );
 }
 
 
@@ -344,7 +358,7 @@ void CLeech::HandleAnimEvent( MonsterEvent_t *pEvent )
 		pEnemy = m_hEnemy;
 		if ( pEnemy != NULL )
 		{
-			Vector dir, face;
+			Vector dir, face = g_vecZero;
 
 			UTIL_MakeVectorsPrivate( pev->angles, face, NULL, NULL );
 			face.z = 0;
@@ -386,6 +400,9 @@ float CLeech::ObstacleDistance( CBaseEntity *pTarget )
 {
 	TraceResult		tr;
 	Vector			vecTest;
+
+	tr.vecEndPos = g_vecZero;
+	tr.vecPlaneNormal = g_vecZero;
 
 	// use VELOCITY, not angles, not all boids point the direction they are flying
 	//Vector vecDir = UTIL_VecToAngles( pev->velocity );
@@ -458,6 +475,8 @@ void CLeech::DeadThink( void )
 	if ( pev->velocity.x != 0 || pev->velocity.y != 0 )
 	{
 		TraceResult tr;
+		tr.vecEndPos = g_vecZero;
+		tr.vecPlaneNormal = g_vecZero;
 
 		// Look 0.5 seconds ahead
 		UTIL_TraceLine(pev->origin, pev->origin + pev->velocity * 0.5, missile, edict(), &tr);
@@ -578,14 +597,21 @@ void CLeech::SwimThink( void )
 	float			targetYaw = 0;
 	CBaseEntity		*pTarget;
 
-	if ( FNullEnt( FIND_CLIENT_IN_PVS( edict() ) ) )
+	tr.vecEndPos = g_vecZero;
+	tr.vecPlaneNormal = g_vecZero;
+
+	if ( !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		pev->nextthink = gpGlobals->time + RANDOM_FLOAT(1,1.5);
-		pev->velocity = g_vecZero;
-		return;
+		edict_t *pClient = FIND_CLIENT_IN_PVS( edict() );
+		if ( !pClient || pClient->free || FNullEnt( pClient ) )
+		{
+			pev->nextthink = gpGlobals->time + RANDOM_FLOAT(1,1.5);
+			pev->velocity = g_vecZero;
+			return;
+		}
 	}
-	else
-		pev->nextthink = gpGlobals->time + 0.1;
+
+	pev->nextthink = gpGlobals->time + 0.1;
 
 	targetSpeed = LEECH_SWIM_SPEED;
 

@@ -54,7 +54,11 @@ CBaseEntity
 
 // C functions for external declarations that call the appropriate C++ methods
 
+#ifdef CLIENT_DLL
 #define EXPORT DLLEXPORT
+#else
+#define EXPORT
+#endif
 
 extern "C" DLLEXPORT int GetEntityAPI( DLL_FUNCTIONS *pFunctionTable, int interfaceVersion );
 extern "C" DLLEXPORT int GetEntityAPI2( DLL_FUNCTIONS *pFunctionTable, int *interfaceVersion );
@@ -85,6 +89,8 @@ typedef enum
 	USE_KILL = 4,
 } USE_TYPE;
 
+const char *UseTypeStr( USE_TYPE useType );
+
 extern void FireTargets( const char *targetName, CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 
 typedef void (CBaseEntity::*BASEPTR)(void);
@@ -94,9 +100,7 @@ typedef void (CBaseEntity::*USEPTR)( CBaseEntity *pActivator, CBaseEntity *pCall
 // For CLASSIFY
 #include "EntityClassification.h"
 #include "CCustomKeyvalues.h"
-#ifndef CLIENT_DLL
 #include "CStringMap.h"
-#endif
 
 int AllocStringLocal( const char *text );
 
@@ -161,42 +165,39 @@ public:
 	// pointers to engine data
 	entvars_t *pev;		// Don't need to save/restore this pointer, the engine resets it
 
+	int					m_iExtraSpawnFlags;
+	float				m_flCreationTime;
+
 	// path corners
 	CEntityHandle<CBaseEntity> m_hGoalEnt; // path corner we are heading towards
 
-#ifndef CLIENT_DLL
 	EHANDLE				m_pLink;// used for temporary link-list operations.
-#else
-	CBaseEntity			*m_pLink;// used for temporary link-list operations.
-#endif
+	EHANDLE				m_pSightLink;
+	EHANDLE				m_hHealer;
 
 	CCustomKeyvalues	*m_pCustomKeyvalues;
 
-#ifndef CLIENT_DLL
-	float				m_flCreationTime;
-	int					m_iExtraSpawnFlags;
 	string_t			m_iszOnDestroy;
-	CScriptDictionary	*m_pUserData;
-	CStringMap			*m_pSoundReplacementMap;
-	bool				m_fCustomModel;
+
+	bool				m_fOverrideClass;
+	int					m_iClassSelection;
+
+	BASEPTR				m_pfnThink;
+	ENTITYFUNCPTR		m_pfnTouch;
+	USEPTR				m_pfnUse;
+	ENTITYFUNCPTR		m_pfnBlocked;
+
+	bool				m_fPlayerAlly;
 
 	float				m_flMaximumFadeWait;
 	float				m_flMaximumFadeWaitB;
 	bool				m_fCanFadeStart;
-
-	unsigned int		m_uiEntityFlags;
-	Vector				m_vecLastOrigin;
-	unsigned int		m_uiPortalVisibilityGeneration[32 + 1];	// one per client, indexed by entity index
-
-	EHANDLE				m_pSightLink;	// Look's list of everything seen, corpses included
-	EHANDLE				m_hHealer;		// medic reserving this entity for healing or revival
-#endif
-
-	bool				m_fOverrideClass;
-	int					m_iClassSelection;
-	bool				m_fPlayerAlly;
+	CStringMap			*m_pSoundReplacementMap;
 
 	string_t			m_iszSoundList;
+
+	bool				m_fCustomModel;
+	Vector				m_vecLastOrigin;
 
 	int					targetnameOutFilterType;
 	int					classnameOutFilterType;
@@ -212,8 +213,14 @@ public:
 	float				m_flOriginalRenderAmount;
 	Vector				m_vecOriginalRenderColor;
 
+	CScriptDictionary	*m_pUserData;
+	unsigned int		m_uiPortalVisibilityGeneration[32];
+
 	int					m_iTopColor;
 	int					m_iBottomColor;
+
+	string_t			m_iszAuthId;
+	unsigned int		m_uiEntityFlags;
 
 	CBaseEntity();
 
@@ -225,10 +232,11 @@ public:
 	bool SetupModel( void );
 #ifndef CLIENT_DLL
 	const char *SOUNDREPLACEMENT_Find( const char *sample );
-	void AddEntityFlag( int mask );
-	void RemoveEntityFlag( int mask );
-	bool HasEntityFlag( int mask ) const;
-	void ClearEntityFlags( void );
+	void AddEntityFlag( int mask ) { m_uiEntityFlags |= (unsigned int) mask; }
+	// Deliberately multiplies rather than masks
+	void RemoveEntityFlag( int mask ) { m_uiEntityFlags *= (unsigned int) ~mask; }
+	bool HasEntityFlag( int mask ) const { return ( m_uiEntityFlags & (unsigned int) mask ) != 0; }
+	void ClearEntityFlags( void ) { m_uiEntityFlags = 0; }
 	CScriptDictionary *GetUserData( void );
 	CScriptDictValue &GetUserData( const CString &key );
 	void ClearUserData( void );
@@ -238,8 +246,13 @@ public:
 	                      const char *name, const char *parameters, bool warn ) const;
 #endif
 	virtual void	KeyValue( KeyValueData* pkvd);
+#ifdef CLIENT_DLL
+	void	*GetKeyValue( const char *szKeyName, entvartype_s &type );
+	void	OnKeyValueUpdate( const char *szKeyName );
+#else
 	virtual void	*GetKeyValue( const char *szKeyName, entvartype_s &type );
 	virtual void	OnKeyValueUpdate( const char *szKeyName );
+#endif
 
 	entvartype_s GetEntvar( const char *szKeyName, void **value, int &index );
 
@@ -317,12 +330,6 @@ public:
 //	virtual void	SetActivator( CBaseEntity *pActivator ) {}
 	virtual CBaseEntity *GetNextTarget( void );
 	
-	// fundamental callbacks
-	void (CBaseEntity ::*m_pfnThink)(void);
-	void (CBaseEntity ::*m_pfnTouch)( CBaseEntity *pOther );
-	void (CBaseEntity ::*m_pfnUse)( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
-	void (CBaseEntity ::*m_pfnBlocked)( CBaseEntity *pOther );
-
 	virtual void Think( void ) { if (m_pfnThink) (this->*m_pfnThink)(); };
 	virtual void Touch( CBaseEntity *pOther ) { if (m_pfnTouch) (this->*m_pfnTouch)( pOther ); };
 	virtual void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value ) 
@@ -354,7 +361,11 @@ public:
 	void EXPORT SUB_StartFadeOut ( void );
 	void EXPORT SUB_FadeOut ( void );
 	void EXPORT SUB_CallUseToggle( void ) { this->Use( this, this, USE_TOGGLE, 0 ); }
+#ifdef CLIENT_DLL
 	int			ShouldToggle( USE_TYPE useType, BOOL currentState );
+#else
+	bool			ShouldToggle( USE_TYPE useType, bool currentState );
+#endif
 	void FireBullets( ULONG cShots, Vector vecSrc, Vector vecDirShooting, Vector vecSpread,
 		float flDistance, int iBulletType, int iTracerFreq = 4, int iDamage = 0,
 		entvars_t *pevAttacker = NULL, FireBulletsDrawMode fDraw = FBDM_DRAW );
@@ -370,11 +381,14 @@ public:
 	virtual BOOL IsLockedByMaster( void ) { return FALSE; }
 
 	static CBaseEntity *Instance( edict_t *pent )
-	{ 
+	{
 		if ( !pent )
 			pent = ENT(0);
-		CBaseEntity *pEnt = (CBaseEntity *)GET_PRIVATE(pent); 
-		return pEnt; 
+#ifndef CLIENT_DLL
+		if ( pent && pent->free )
+			return NULL;
+#endif
+		return (CBaseEntity *)GET_PRIVATE( pent );
 	}
 
 	static CBaseEntity *Instance( entvars_t *pev ) { return Instance( ENT( pev ) ); }
@@ -500,26 +514,11 @@ public:
 	bool			HasCustomKeyvalue( const char *szKeyName );
 	void			*InitializeCustomKeyvalueWithDefault( const char *szKeyName, entvartype_s &type );
 
-	//We use this variables to store each ammo count.
-	int ammo_9mm;
-	int ammo_357;
-	int ammo_bolts;
-	int ammo_buckshot;
-	int ammo_rockets;
-	int ammo_uranium;
-	int ammo_hornets;
-	int ammo_argrens;
-	//Special stuff for grenades and satchels.
-	float m_flStartThrow;
-	float m_flReleaseThrow;
-	int m_chargeReady;
-	int m_fInAttack;
-
 	enum EGON_FIRESTATE { FIRE_OFF, FIRE_CHARGE };
-	int m_fireState;
 
 #ifndef CLIENT_DLL
 private:
+	void *GetPlayerKeyValue( CBasePlayer *pPlayer, const char *szKeyName, entvartype_s &type );
 	void CreateUserData( void );
 	bool MandatoryKeyValue( KeyValueData *pkvd );
 #endif
@@ -621,6 +620,10 @@ inline void CBaseEntity::KeyValue( KeyValueData *pkvd )
 
 inline void *CBaseEntity::GetKeyValue( const char *szKeyName, entvartype_s &type )
 {
+#ifndef CLIENT_DLL
+	CBasePlayer *pPlayer = MyPlayerPointer();
+#endif
+
 	if ( FStrEq( szKeyName, "soundlist" ) )
 	{
 		type = VAR_STRING;
@@ -692,6 +695,11 @@ inline void *CBaseEntity::GetKeyValue( const char *szKeyName, entvartype_s &type
 		type = VAR_INTEGER;
 		return &m_iBottomColor;
 	}
+
+#ifndef CLIENT_DLL
+	if ( IsPlayer() && pPlayer )
+		return GetPlayerKeyValue( pPlayer, szKeyName, type );
+#endif
 
 	type = VAR_INVALID;
 	return NULL;
@@ -904,9 +912,7 @@ public:
 
 	float	m_flDelay;
 	int		m_iszKillTarget;
-#ifndef CLIENT_DLL
 	EHANDLE	m_hDelayActivator;
-#endif
 
 	virtual void	KeyValue( KeyValueData* pkvd);
 	virtual int		Save( CSave &save );
@@ -919,7 +925,7 @@ public:
 	virtual void EXPORT DelayThink( void );
 	void EXPORT CallDelayThink( void ) { DelayThink(); }
 #else
-	void EXPORT DelayThink( void );
+	virtual void DelayThink( void ) { }
 #endif
 };
 
@@ -941,6 +947,9 @@ public:
 	void ResetSequenceInfo ( );
 	void ResetGaitSequenceInfo( void );
 	int GetSequenceActivityName( int iSequence );
+#ifndef CLIENT_DLL
+	int GetSequenceEventFrame( void *pmodel, int sequence, int eventNumber );
+#endif
 	void DispatchAnimEvents ( float flFutureInterval = 0.1 ); // Handle events that have happend since last time called up until X seconds into the future
 	virtual void HandleAnimEvent( MonsterEvent_t *pEvent ) { return; };
 	float SetBoneController ( int iController, float flValue );
@@ -962,8 +971,8 @@ public:
 	float				m_flGroundSpeed;	// computed linear movement rate for current sequence
 	float				m_flLastEventCheck;	// last time the event list was checked
 	float				m_flLastGaitEventCheck;	// last time the gait event list was checked
-	BOOL				m_fSequenceFinished;// flag set when StudioAdvanceFrame moves across a frame boundry
-	BOOL				m_fSequenceLoops;	// true if the sequence loops
+	bool				m_fSequenceFinished;
+	bool				m_fSequenceLoops;
 };
 
 
@@ -977,18 +986,22 @@ class CInventoryRules;
 class CBaseToggle : public CBaseAnimating
 {
 public:
+#ifndef CLIENT_DLL
+	CBaseToggle();
+#endif
+
 	void				KeyValue( KeyValueData *pkvd );
 
 	void OnCreate( void );
 	void OnDestroy( void );
 
 	TOGGLE_STATE		m_toggle_state;
-	float				m_flActivateFinished;//like attack_finished, but for doors
 	float				m_flMoveDistance;// how far a door should slide or rotate
 	float				m_flWait;
 	float				m_flLip;
 	float				m_flTWidth;// for plats
 	float				m_flTLength;// for plats
+	float				m_flActivateFinished;
 
 	Vector				m_vecPosition1;
 	Vector				m_vecPosition2;
@@ -1031,9 +1044,7 @@ public:
 							// the button will be allowed to operate. Otherwise, it will be
 							// deactivated.
 
-#ifndef CLIENT_DLL
 	CInventoryRules *m_pInventoryRules;
-#endif
 };
 #define SetMoveDone( a ) m_pfnCallWhenMoveDone = static_cast <void (CBaseToggle::*)(void)> (a)
 

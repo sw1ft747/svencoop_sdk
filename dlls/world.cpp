@@ -58,10 +58,8 @@
 extern CGraph WorldGraph;
 extern CSoundEnt *pSoundEnt;
 
-extern CBaseEntity				*g_pLastSpawn;
-DLL_GLOBAL edict_t				*g_pBodyQueueHead;
 CGlobalState					gGlobalState;
-extern DLL_GLOBAL	int			gDisplayTitle;
+extern DLL_GLOBAL bool		gDisplayTitle;
 
 string_t g_szModelReplacement;
 string_t g_szSoundReplacement;
@@ -229,70 +227,6 @@ void CDecal :: KeyValue( KeyValueData *pkvd )
 	}
 	else
 		CBaseEntity::KeyValue( pkvd );
-}
-
-
-// Body queue class here.... It's really just CBaseEntity
-class CCorpse : public CBaseEntity
-{
-	virtual int ObjectCaps( void ) { return FCAP_DONT_SAVE; }	
-};
-
-LINK_ENTITY_TO_CLASS( bodyque, CCorpse );
-
-static void InitBodyQue(void)
-{
-	string_t	istrClassname = MAKE_STRING("bodyque");
-
-	g_pBodyQueueHead = CREATE_NAMED_ENTITY( istrClassname );
-	entvars_t *pev = VARS(g_pBodyQueueHead);
-	
-	// Reserve 3 more slots for dead bodies
-	for ( int i = 0; i < 3; i++ )
-	{
-		pev->owner = CREATE_NAMED_ENTITY( istrClassname );
-		pev = VARS(pev->owner);
-	}
-	
-	pev->owner = g_pBodyQueueHead;
-}
-
-
-//
-// make a body que entry for the given ent so the ent can be respawned elsewhere
-//
-// GLOBALS ASSUMED SET:  g_eoBodyQueueHead
-//
-void CopyToBodyQue(entvars_t *pev) 
-{
-	if (pev->effects & EF_NODRAW)
-		return;
-
-	entvars_t *pevHead	= VARS(g_pBodyQueueHead);
-
-	pevHead->angles		= pev->angles;
-	pevHead->model		= pev->model;
-	pevHead->modelindex	= pev->modelindex;
-	pevHead->frame		= pev->frame;
-	pevHead->colormap	= pev->colormap;
-	pevHead->movetype	= MOVETYPE_TOSS;
-	pevHead->velocity	= pev->velocity;
-	pevHead->flags		= 0;
-	pevHead->deadflag	= pev->deadflag;
-	pevHead->renderfx	= kRenderFxDeadPlayer;
-	pevHead->renderamt	= ENTINDEX( ENT( pev ) );
-
-	pevHead->effects    = pev->effects | EF_NOINTERP;
-	//pevHead->goalstarttime = pev->goalstarttime;
-	//pevHead->goalframe	= pev->goalframe;
-	//pevHead->goalendtime = pev->goalendtime ;
-	
-	pevHead->sequence = pev->sequence;
-	pevHead->animtime = pev->animtime;
-
-	UTIL_SetOrigin(pevHead, pev->origin);
-	UTIL_SetSize(pevHead, pev->mins, pev->maxs);
-	g_pBodyQueueHead = pevHead->owner;
 }
 
 
@@ -492,7 +426,7 @@ void ResetGlobalState( void )
 		gGlobalState.ClearStates();
 	else
 		CVAR_SET_FLOAT("mp_keep_globalstate", 0);
-	gInitHUD = TRUE;	// Init the HUD on a new game / load game
+	gInitHUD = true;
 }
 
 // moved CWorld class definition to cbase.h
@@ -508,7 +442,7 @@ LINK_ENTITY_TO_CLASS( worldspawn, CWorld );
 #define SF_WORLD_TITLE		0x0002		// Display game title at startup
 #define SF_WORLD_FORCETEAM	0x0004		// Force teams
 
-extern DLL_GLOBAL BOOL		g_fGameOver;
+extern DLL_GLOBAL bool		g_fGameOver;
 float g_flWeaponCheat;
 
 CWorld *CWorld::GetInstance( void )
@@ -705,8 +639,6 @@ static const char *g_szMapGenericFiles[] =
 
 void CWorld :: Precache( void )
 {
-	g_pLastSpawn = NULL;
-
 	g_engfuncs.pfnForceUnmodified( force_exactfile, NULL, NULL, "cl_dlls/client.dll" );
 	g_engfuncs.pfnForceUnmodified( force_exactfile, NULL, NULL, "cl_dlls/client.so" );
 	g_engfuncs.pfnForceUnmodified( force_exactfile, NULL, NULL, "cl_dlls/client.dylib" );
@@ -932,8 +864,6 @@ void CWorld :: Precache( void )
 		m_pSoundReplacementMap = CMap::GetInstance()->GetSoundReplacementMap( STRING( g_szSoundReplacement ), true );
 
 	CTalkMonster::g_talkWaitTime = 0;
-
-	InitBodyQue();
 
 	CString mapPath;
 	CMemory<unsigned int> mapData;

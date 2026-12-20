@@ -17,7 +17,7 @@ public:
 	bool IsObserver( void );
 	bool HasCorpse( void );
 	CBaseEntity *GetDeadBody( void ) { return m_hDeadBody; }
-	bool CanControlObserverMode( void );
+	bool CanControlObserverMode( void ) const;
 	void SetObserverModeControlEnabled( bool enabled );
 	bool CanUseObserver( void );
 	bool IsObserverCyclic( void );

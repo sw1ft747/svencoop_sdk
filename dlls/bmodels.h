@@ -19,7 +19,7 @@ public:
 	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	void TurnOff( void );
 	void TurnOn( void );
-	BOOL IsOn( void );
+	bool IsOn( void );
 };
 
 #endif

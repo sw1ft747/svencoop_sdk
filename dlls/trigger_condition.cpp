@@ -395,9 +395,8 @@ void CTriggerCondition::CheckValue( void )
 
 			dot += forward.z * delta.z;
 
-			float radians = (float) acos( (double) dot );
-			float degrees = radians * 180.0f;
-			float angle = (float) ( (double) degrees / 3.141592653589793 );
+			float radians = acosf( dot );
+			float angle = (float) ( (double) radians * 180.0 / M_PI );
 			bool result = target->pev->fov > angle;
 
 			if ( m_iCheckType == CONDITION_SEE_ENTITY || m_iCheckType == CONDITION_SEE_POINT )
@@ -410,7 +409,7 @@ void CTriggerCondition::CheckValue( void )
 					TraceResult trace;
 					target = ConditionHandleEntity( m_hTarget );
 
-					TRACE_LINE( eye, eye + forward, 257, target->edict(), &trace );
+					UTIL_TraceLine( eye, eye + forward, ignore_monsters, ignore_glass, target->edict(), &trace );
 					result = trace.flFraction == 1.0f
 						|| ( lookEntity && trace.pHit == ( lookEntity->edict() ) );
 				}
@@ -505,7 +504,7 @@ float CTriggerCondition::MakeVecLength( Vector *value )
 
 int CTriggerCondition::GetByteCondition( int index )
 {
-	static const int conditions[] = { 2, 4, 8, 16 };
+	const int conditions[] = { 2, 4, 8, 16 };
 
 	return (unsigned int) index < ARRAYSIZE( conditions ) ? conditions[index] : 0;
 }
@@ -556,7 +555,7 @@ bool ConditionCompare( int left, int right, int operation )
 	return false;
 }
 
-static const char *g_ConditionOperations[] = {
+const char *g_ConditionOperations[] = {
 	"equal to", "not equal to", "less than", "greater than",
 	"less than or equal to", "greater than or equal to", "bit-wise AND with"
 };
@@ -652,7 +651,7 @@ void CTriggerCondition::CheckInteger( void )
 
 		if ( *text >= 'A' && *text <= 'Z' )
 		{
-			bool valid;
+			bool valid = false;
 
 			right = ValueForPEVFlag( text, m_iValueIndex, valid );
 

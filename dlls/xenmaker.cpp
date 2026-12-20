@@ -80,11 +80,11 @@ void CXenMaker::Spawn( void )
 void CXenMaker::Precache( void )
 {
 	UTIL_PrecacheOther( STRING( m_iszMonsterClassname ) );
-	UTIL_PrecacheModel( this, "sprites/lgtning.spr" );
+	PrecacheModel_Intercept( this, "sprites/lgtning.spr" );
 	PrecacheSound_Intercept( this, "debris/beamstart7.wav" );
 	PrecacheSound_Intercept( this, "debris/beamstart2.wav" );
-	UTIL_PrecacheModel( this, "sprites/fexplo1.spr" );
-	UTIL_PrecacheModel( this, "sprites/xflare1.spr" );
+	PrecacheModel_Intercept( this, "sprites/fexplo1.spr" );
+	PrecacheModel_Intercept( this, "sprites/xflare1.spr" );
 }
 
 void CXenMaker::KeyValue( KeyValueData *pkvd )

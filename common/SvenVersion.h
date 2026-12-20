@@ -8,6 +8,9 @@
 // Most likely it's based on latest SVN revision (basically, number of latest commit)
 // TODO: generate SvenVersion.h with some script and count latest commit number?
 #define SVEN_BUILD_NUMBER 7913
-#define SVEN_BUILD_STRING "7913 (" __DATE__ " at " __TIME__ ")"
+#define SVEN_STRINGIFY_IMPL(x) #x
+#define SVEN_STRINGIFY(x) SVEN_STRINGIFY_IMPL(x)
+#define SVEN_BUILD_NUMBER_STRING SVEN_STRINGIFY(SVEN_BUILD_NUMBER)
+#define SVEN_BUILD_STRING SVEN_BUILD_NUMBER_STRING " (" __DATE__ " at " __TIME__ ")"
 
 #endif

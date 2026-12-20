@@ -44,14 +44,14 @@ public:
 	virtual const char *GetIndexedTeamName( int teamIndex );
 	virtual BOOL IsValidTeam( const char *pTeamName );
 	const char *SetDefaultPlayerTeam( CBasePlayer *pPlayer );
-	virtual void ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTeamName, BOOL bKill, BOOL bGib );
+	virtual void ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTeamName, bool bKill, bool bGib );
 
 private:
 	void RecountTeams( void );
 	const char *TeamWithFewestPlayers( void );
 
-	BOOL m_DisableDeathMessages;
-	BOOL m_DisableDeathPenalty;
-	BOOL m_teamLimit;				// This means the server set only some teams as valid
+	bool m_DisableDeathMessages;
+	bool m_DisableDeathPenalty;
+	bool m_teamLimit;
 	char m_szTeamList[TEAMPLAY_TEAMLISTLENGTH];
 };

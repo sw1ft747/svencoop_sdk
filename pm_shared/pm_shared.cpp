@@ -53,13 +53,13 @@ float vecNewViewOrigin[3];
 extern "C" void PM_PlaySoundFX_SERVER(int playerIndex, float *origin, int channel,
 	char *sample, float volume, float attenuation, int flags, int pitch);
 extern "C" char PM_FindMaterialType_SERVER(char *name);
+extern bool PM_HACK_GetDisableAutoClimb( void );
 #endif
 
 #pragma warning( disable : 4305 )
 
 //typedef enum {mod_brush, mod_sprite, mod_alias, mod_studio} modtype_t;
 
-playermove_t *pmove = NULL;
 CPlayerMove g_Pmove;
 
 /*typedef struct
@@ -219,37 +219,37 @@ char PM_FindTextureType( char *name )
 
 void CPlayerMove::PlaySoundFX(int playerIndex, float *origin, int channel, char *sample, float volume, float attenuation, int flags, int pitch)
 {
+#ifdef CLIENT_DLL
 	if (!pmove->runfuncs)
 		return;
 
-#ifdef CLIENT_DLL
 	PM_PlaySoundFX_CLIENT(playerIndex, origin, channel, sample, volume, attenuation, flags, pitch);
 #else
 	PM_PlaySoundFX_SERVER(playerIndex + 1, origin, channel, sample, volume, attenuation, flags, pitch);
 #endif
 }
 
+int g_iSkipStep;
+const char *const g_szStepSounds[12][8] =
+{
+	{ "player/pl_step1.wav", "player/pl_step3.wav", "player/pl_step2.wav", "player/pl_step4.wav",
+	  "player/pl_step5.wav", "player/pl_step6.wav", "player/pl_step7.wav", "player/pl_step8.wav" },
+	{ "player/pl_metal1.wav", "player/pl_metal3.wav", "player/pl_metal2.wav", "player/pl_metal4.wav" },
+	{ "player/pl_dirt1.wav", "player/pl_dirt3.wav", "player/pl_dirt2.wav", "player/pl_dirt4.wav" },
+	{ "player/pl_duct1.wav", "player/pl_duct3.wav", "player/pl_duct2.wav", "player/pl_duct4.wav" },
+	{ "player/pl_grate1.wav", "player/pl_grate3.wav", "player/pl_grate2.wav", "player/pl_grate4.wav" },
+	{ "player/pl_tile1.wav", "player/pl_tile3.wav", "player/pl_tile2.wav", "player/pl_tile4.wav", "player/pl_tile5.wav" },
+	{ "player/pl_slosh1.wav", "player/pl_slosh3.wav", "player/pl_slosh2.wav", "player/pl_slosh4.wav" },
+	{ "player/pl_wade1.wav", "player/pl_wade2.wav", "player/pl_wade3.wav", "player/pl_wade4.wav" },
+	{ "player/pl_ladder1.wav", "player/pl_ladder3.wav", "player/pl_ladder2.wav", "player/pl_ladder4.wav" },
+	{ "player/pl_wood1.wav", "player/pl_wood3.wav", "player/pl_wood2.wav", "player/pl_wood4.wav" },
+	{ "player/pl_organic1.wav", "player/pl_organic3.wav", "player/pl_organic2.wav", "player/pl_organic4.wav" },
+	{ "player/pl_snow1.wav", "player/pl_snow3.wav", "player/pl_snow2.wav", "player/pl_snow4.wav",
+	  "player/pl_snow5.wav", "player/pl_snow6.wav", "player/pl_snow7.wav", "player/pl_snow8.wav" }
+};
+
 void CPlayerMove::PlayStepSound(int step, float volume, bool force)
 {
-	static int iSkipStep;
-	static const char *sounds[12][8] =
-	{
-		{ "player/pl_step1.wav", "player/pl_step3.wav", "player/pl_step2.wav", "player/pl_step4.wav",
-		  "player/pl_step5.wav", "player/pl_step6.wav", "player/pl_step7.wav", "player/pl_step8.wav" },
-		{ "player/pl_metal1.wav", "player/pl_metal3.wav", "player/pl_metal2.wav", "player/pl_metal4.wav" },
-		{ "player/pl_dirt1.wav", "player/pl_dirt3.wav", "player/pl_dirt2.wav", "player/pl_dirt4.wav" },
-		{ "player/pl_duct1.wav", "player/pl_duct3.wav", "player/pl_duct2.wav", "player/pl_duct4.wav" },
-		{ "player/pl_grate1.wav", "player/pl_grate3.wav", "player/pl_grate2.wav", "player/pl_grate4.wav" },
-		{ "player/pl_tile1.wav", "player/pl_tile3.wav", "player/pl_tile2.wav", "player/pl_tile4.wav", "player/pl_tile5.wav" },
-		{ "player/pl_slosh1.wav", "player/pl_slosh3.wav", "player/pl_slosh2.wav", "player/pl_slosh4.wav" },
-		{ "player/pl_wade1.wav", "player/pl_wade2.wav", "player/pl_wade3.wav", "player/pl_wade4.wav" },
-		{ "player/pl_ladder1.wav", "player/pl_ladder3.wav", "player/pl_ladder2.wav", "player/pl_ladder4.wav" },
-		{ "player/pl_wood1.wav", "player/pl_wood3.wav", "player/pl_wood2.wav", "player/pl_wood4.wav" },
-		{ "player/pl_organic1.wav", "player/pl_organic3.wav", "player/pl_organic2.wav", "player/pl_organic4.wav" },
-		{ "player/pl_snow1.wav", "player/pl_snow3.wav", "player/pl_snow2.wav", "player/pl_snow4.wav",
-		  "player/pl_snow5.wav", "player/pl_snow6.wav", "player/pl_snow7.wav", "player/pl_snow8.wav" }
-	};
-
 	pmove->iStepLeft = !pmove->iStepLeft;
 
 	if (!pmove->runfuncs)
@@ -277,15 +277,18 @@ void CPlayerMove::PlayStepSound(int step, float volume, bool force)
 		irand = 4;
 	else if (step == STEP_WADE)
 	{
-		if (iSkipStep == 0)
+		if (g_iSkipStep == 0)
 		{
-			iSkipStep = 1;
+			g_iSkipStep = 1;
 			return;
 		}
 
-		if (iSkipStep++ == 3)
-			iSkipStep = 0;
+		if (g_iSkipStep++ == 3)
+			g_iSkipStep = 0;
 	}
+
+	if ( (unsigned int) irand >= 8 || !g_szStepSounds[step][irand] )
+		return;
 
 	int channel = CHAN_BODY;
 
@@ -294,12 +297,12 @@ void CPlayerMove::PlayStepSound(int step, float volume, bool force)
 	else if (step == STEP_WADE)
 		channel = CHAN_ITEM;
 
-	PlaySoundFX(pmove->player_index, pmove->origin, channel, (char *)sounds[step][irand], volume, ATTN_NORM, 0, PITCH_NORM);
+	PlaySoundFX(pmove->player_index, pmove->origin, channel, (char *)g_szStepSounds[step][irand], volume, ATTN_NORM, 0, PITCH_NORM);
 }
 
-#ifdef CLIENT_DLL
 void CPlayerMove::GenericSplashSearch(void)
 {
+#ifdef CLIENT_DLL
 	if (Length(pmove->velocity) > 150 && pmove->waterlevel > 0 && pmove->waterlevel != 3)
 	{
 		vec3_t origin;
@@ -314,8 +317,8 @@ void CPlayerMove::GenericSplashSearch(void)
 
 		MakeWaterSplash(origin, 0);
 	}
-}
 #endif
+}
 
 int CPlayerMove::MapTextureTypeStepType(char chTextureType)
 {
@@ -382,7 +385,6 @@ void CPlayerMove::UpdateStepSound( bool force )
 	float fvol;
 	vec3_t knee;
 	vec3_t feet;
-	vec3_t center;
 	float height;
 	float speed;
 	float velrun;
@@ -428,7 +430,6 @@ void CPlayerMove::UpdateStepSound( bool force )
 	{
 		fWalking = speed < velrun;		
 
-		VectorCopy( pmove->origin, center );
 		VectorCopy( pmove->origin, knee );
 		VectorCopy( pmove->origin, feet );
 
@@ -450,9 +451,7 @@ void CPlayerMove::UpdateStepSound( bool force )
 			fvol = 0.65;
 			pmove->flTimeStepSound = 600;
 
-#ifdef CLIENT_DLL
 			GenericSplashSearch();
-#endif
 		}
 		else if (pmove->PM_PointContents(feet, NULL) == CONTENTS_WATER || pmove->waterlevel)
 		{
@@ -460,9 +459,7 @@ void CPlayerMove::UpdateStepSound( bool force )
 			fvol = fWalking ? 0.2 : 0.5;
 			pmove->flTimeStepSound = fWalking ? 400 : 300;
 
-#ifdef CLIENT_DLL
 			GenericSplashSearch();
-#endif
 		}
 		else
 		{
@@ -544,7 +541,7 @@ qboolean CPlayerMove::AddToTouched(pmtrace_t tr, vec3_t impactvelocity)
 
 	VectorCopy( impactvelocity, tr.deltavelocity );
 
-	if (pmove->numtouch >= MAX_PHYSENTS)
+	if ( pmove->numtouch == MAX_PHYSENTS )
 		pmove->Con_DPrintf("Too many entities were touched!\n");
 
 	pmove->touchindex[pmove->numtouch++] = tr;
@@ -709,7 +706,7 @@ int CPlayerMove::FlyMove (void)
 
 	for (bumpcount=0 ; bumpcount<numbumps ; bumpcount++)
 	{
-		if (Length (pmove->velocity) == 0.0)
+		if ( pmove->velocity.Length() == 0.0f )
 			break;
 
 		// Assume we can move all the way from the current origin to the
@@ -727,7 +724,7 @@ int CPlayerMove::FlyMove (void)
 		// If we started in a solid object, or we were in solid space
 		//  the whole way, zero out our velocity and return that we
 		//  are blocked by floor and wall.
-		if (trace.allsolid)
+		if ( trace.allsolid > 0 )
 		{	// entity is trapped in another solid
 			VectorCopy (vec3_origin, pmove->velocity);
 			//Con_DPrintf("Trapped 4\n");
@@ -798,7 +795,7 @@ int CPlayerMove::FlyMove (void)
 		{
 			for ( i = 0; i < numplanes; i++ )
 			{
-				if ( planes[i][2] > 0.7  )
+				if ( planes[i][2] > 0.7f )
 				{// floor or slope
 					ClipVelocity( original_velocity, planes[i], new_velocity, 1 );
 					VectorCopy( new_velocity, original_velocity );
@@ -817,27 +814,23 @@ int CPlayerMove::FlyMove (void)
 				ClipVelocity (
 					original_velocity,
 					planes[i],
-					pmove->velocity,
+					new_velocity,
 					1);
 				for (j=0 ; j<numplanes ; j++)
 					if (j != i)
 					{
 						// Are we now moving against this plane?
-						if (DotProduct (pmove->velocity, planes[j]) < 0)
+						if ( DotProduct( new_velocity, planes[j] ) < 0 )
 							break;	// not ok
 					}
 				if (j == numplanes)  // Didn't have to clip, so we're ok
 					break;
 			}
 			
-			// Did we go all the way through plane set
-			if (i != numplanes)
-			{	// go along this plane
-				// pmove->velocity is set in clipping call, no need to set again.
-				;  
-			}
-			else
-			{	// go along the crease
+			VectorCopy( new_velocity, pmove->velocity );
+
+			if ( i == numplanes )
+			{
 				if (numplanes != 2)
 				{
 					//Con_Printf ("clip velocity, numplanes == %i\n",numplanes);
@@ -848,7 +841,8 @@ int CPlayerMove::FlyMove (void)
 				}
 				CrossProduct (planes[0], planes[1], dir);
 				d = DotProduct (dir, pmove->velocity);
-				VectorScale (dir, d, pmove->velocity );
+				VectorScale( dir, d, new_velocity );
+				VectorCopy( new_velocity, pmove->velocity );
 			}
 
 	//
@@ -1087,7 +1081,7 @@ Handles both ground friction and water friction
 */
 void CPlayerMove::Friction (void)
 {
-	float	*vel;
+	vec3_t	vel;
 	float	speed, newspeed, control;
 	float	friction;
 	float	drop;
@@ -1098,10 +1092,10 @@ void CPlayerMove::Friction (void)
 		return;
 
 	// Get velocity
-	vel = pmove->velocity;
+	VectorCopy( pmove->velocity, vel );
 	
 	// Calculate speed
-	speed = sqrt(vel[0]*vel[0] +vel[1]*vel[1] + vel[2]*vel[2]);
+	speed = vel.Length();
 	
 	// If too slow, return
 	if (speed < 0.1f)
@@ -1411,7 +1405,7 @@ qboolean CPlayerMove::CheckWater ()
 			 ( truecont >= CONTENTS_CURRENT_DOWN ) )
 		{
 			// The deeper we are, the stronger the current.
-			static vec3_t current_table[] =
+			const vec3_t current_table[] =
 			{
 				{1, 0, 0}, {0, 1, 0}, {-1, 0, 0},
 				{0, -1, 0}, {0, 0, 1}, {0, 0, -1}
@@ -1530,6 +1524,9 @@ int CPlayerMove::CheckStuck (void)
 	int i;
 	pmtrace_t traceresult;
 
+	VectorClear( traceresult.endpos );
+	VectorClear( traceresult.plane.normal );
+	VectorClear( traceresult.deltavelocity );
 
 	// If position is okay, exit
 	hitent = pmove->PM_TestPlayerPositionEx( pmove->origin, &traceresult, pfnPlayerShouldBypassEntity );
@@ -1963,12 +1960,11 @@ void CPlayerMove::Duck( void )
 
 void CPlayerMove::LadderMove( void )
 {
-	physent_t *pLadder = m_pLadder;
 	vec3_t		ladderCenter;
 	trace_t		trace;
 	qboolean	onFloor;
 	vec3_t		floor;
-	vec3_t		modelmins, modelmaxs;
+	vec3_t		modelmins = { 0, 0, 0 }, modelmaxs = { 0, 0, 0 };
 
 	if ( pmove->movetype == MOVETYPE_NOCLIP )
 		return;
@@ -1979,11 +1975,11 @@ void CPlayerMove::LadderMove( void )
 		return;
 #endif
 
-	pmove->PM_GetModelBounds( pLadder->model, modelmins, modelmaxs );
+	pmove->PM_GetModelBounds( m_pLadder->model, modelmins, modelmaxs );
 
 	VectorAdd( modelmins, modelmaxs, ladderCenter );
 	VectorScale( ladderCenter, 0.5, ladderCenter );
-	VectorAdd( ladderCenter, pLadder->origin, ladderCenter );
+	VectorAdd( ladderCenter, m_pLadder->origin, ladderCenter );
 
 	pmove->movetype = MOVETYPE_FLY;
 
@@ -1998,7 +1994,9 @@ void CPlayerMove::LadderMove( void )
 		onFloor = false;
 
 	pmove->gravity = 0;
-	pmove->PM_TraceModel( pLadder, pmove->origin, ladderCenter, &trace );
+	VectorClear( trace.endpos );
+	VectorClear( trace.plane.normal );
+	pmove->PM_TraceModel( m_pLadder, pmove->origin, ladderCenter, &trace );
 	if ( trace.fraction != 1.0 )
 	{
 		float forward = 0, right = 0;
@@ -2113,7 +2111,7 @@ physent_t *CPlayerMove::CheckLadder( void )
 	physent_t	*pe;
 	hull_t		*hull;
 	int			num;
-	vec3_t		test;
+	vec3_t		test = { 0, 0, 0 };
 
 	for ( i = 0; i < pmove->nummoveent; i++ )
 	{
@@ -2561,7 +2559,7 @@ void CPlayerMove::CheckWaterJump (void)
 		if ( tr.fraction == 1.0 )
 		{
 			pmove->waterjumptime = 2000;
-			pmove->velocity[2] = 225;
+			pmove->velocity[2] = 240;
 			pmove->oldbuttons |= IN_JUMP;
 			pmove->flags |= FL_WATERJUMP;
 		}
@@ -2630,7 +2628,7 @@ float CPlayerMove::CalcRoll (vec3_t angles, vec3_t velocity, float rollangle, fl
     
 	value = rollangle;
     
-	if (side < rollspeed)
+	if ( rollspeed != 0.0f && side < rollspeed )
 	{
 		side = side * value / rollspeed;
 	}
@@ -2653,8 +2651,9 @@ void CPlayerMove::DropPunchAngle ( Vector &punchangle )
 	float	len;
 	
 	len = VectorNormalize ( punchangle );
-	len -= (10.0 + len * 0.5) * pmove->frametime;
-	len = max( len, 0.0 );
+	len -= (10.0f + len * 0.5f) * pmove->frametime;
+	if ( len < 0.0f )
+		len = 0.0f;
 	VectorScale ( punchangle, len, punchangle);
 }
 
@@ -2696,11 +2695,11 @@ void CPlayerMove::ScaleInput( float &forwardmove, float &sidemove, float &upmove
 		return;
 	}
 
-	forwardmove = RemapValClamped( forwardmove, -CMD_MOVE_RANGE, CMD_MOVE_RANGE, -maxspeed, maxspeed );
-	sidemove    = RemapValClamped( sidemove, -CMD_MOVE_RANGE, CMD_MOVE_RANGE, -maxspeed, maxspeed );
-	upmove      = RemapValClamped( upmove, -CMD_MOVE_RANGE, CMD_MOVE_RANGE, -maxspeed, maxspeed );
+	forwardmove = RemapValClamped( pmove->cmd.forwardmove, -CMD_MOVE_RANGE, CMD_MOVE_RANGE, -maxspeed, maxspeed );
+	sidemove    = RemapValClamped( pmove->cmd.sidemove, -CMD_MOVE_RANGE, CMD_MOVE_RANGE, -maxspeed, maxspeed );
+	upmove      = RemapValClamped( pmove->cmd.upmove, -CMD_MOVE_RANGE, CMD_MOVE_RANGE, -maxspeed, maxspeed );
 
-	spd = sqrt( ( forwardmove * forwardmove ) + ( sidemove * sidemove ) + ( upmove * upmove ) );
+	spd = sqrtf( ( forwardmove * forwardmove ) + ( sidemove * sidemove ) + ( upmove * upmove ) );
 
 	if ( spd > maxspeed )
 	{
@@ -2808,15 +2807,13 @@ FullWalkMove
 */
 void CPlayerMove::FullWalkMove( void )
 {
-	physent_t *pLadder = m_pLadder;
-
 	if ( pmove->flags & FL_FLY )
 	{
 		CheckWater();
 
 		if ( pmove->cmd.buttons & IN_JUMP )
 		{
-			if ( !pLadder )
+			if ( !m_pLadder )
 			{
 				Jump ();
 			}
@@ -2888,7 +2885,7 @@ void CPlayerMove::FullWalkMove( void )
 		// Was jump button pressed?
 		if ( pmove->cmd.buttons & IN_JUMP )
 		{
-			if ( !pLadder )
+			if ( !m_pLadder )
 			{
 				Jump ();
 			}
@@ -2916,6 +2913,10 @@ void CPlayerMove::FullWalkMove( void )
 		}
 		else
 		{
+#ifndef CLIENT_DLL
+			if ( !PM_HACK_GetDisableAutoClimb() )
+				CheckWaterJump();
+#endif
 			AirMove();  // Take into account movement when in air.
 		}
 
@@ -2963,10 +2964,7 @@ were contacted during the move.
 void CPlayerMove::PlayerMove ( bool server )
 {
 	m_pLadder = NULL;
-
-#ifndef CLIENT_DLL
 	rgOverlappingEntity[pmove->player_index] = 0;
-#endif
 
 	// Are we running server code?
 	pmove->server = server;                
@@ -3014,7 +3012,6 @@ void CPlayerMove::PlayerMove ( bool server )
 	// Now that we are "unstuck", see where we are ( waterlevel and type, pmove->onground ).
 	CategorizePosition();
 
-#ifndef CLIENT_DLL
 	if ( server && rgOverlappingEntity[pmove->player_index] > 0 )
 	{
 		vec3_t direction;
@@ -3025,7 +3022,6 @@ void CPlayerMove::PlayerMove ( bool server )
 		VectorNormalize( direction );
 		Accelerate( direction, 270, 270 );
 	}
-#endif
 
 	// Store off the starting water level
 	pmove->oldwaterlevel = pmove->waterlevel;
@@ -3063,7 +3059,7 @@ void CPlayerMove::PlayerMove ( bool server )
 	switch ( pmove->movetype )
 	{
 	default:
-		pmove->Con_DPrintf("Bogus pmove player movetype %i on (%i) 0=cl 1=sv\n", pmove->movetype, pmove->server);
+		pmove->Con_DPrintf("Bogus pmove player movetype %i on (%i) 0=cl 1=sv\n", pmove->movetype, pmove->server != 0);
 		break;
 
 	case MOVETYPE_NONE:
@@ -3107,6 +3103,11 @@ void CPlayerMove::PlayerMove ( bool server )
 		FullWalkMove();
 		break;
 	}
+}
+
+CPlayerMove *GetPmove( void )
+{
+	return &g_Pmove;
 }
 
 void CPlayerMove::CreateStuckTable( void )
@@ -3285,7 +3286,6 @@ void CPlayerMove::Init( playermove_t *ppmove )
 
 void PM_Move ( playermove_t *ppmove, int server )
 {
-	pmove = ppmove;
 	g_Pmove.Move( ppmove, server != 0 );
 }
 
@@ -3301,6 +3301,5 @@ playermove_t *PM_GetPlayerMove( void )
 
 void PM_Init( playermove_t *ppmove )
 {
-	pmove = ppmove;
 	g_Pmove.Init( ppmove );
 }

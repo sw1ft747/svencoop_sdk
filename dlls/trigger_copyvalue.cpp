@@ -6,12 +6,13 @@
 #include "server_entvars.h"
 #include "server_support.h"
 #include "CCustomKeyvalues.h"
-#include <float.h>
 #include <limits.h>
 
 #define SF_COPYVALUE_CONSTANT 8
 #define SF_COPYVALUE_START_ON 16
 #define SF_COPYVALUE_MULTIPLE_DESTINATIONS 128
+
+char g_szCopyValue[VALUE_MAX_STRING + 1];
 
 CBaseEntity *CopyValueHandleEntity( EHANDLE &handle )
 {
@@ -273,7 +274,7 @@ int CTriggerCopyValue::WriteFloatToString( char *buffer, int size, float value, 
 			return UTIL_FormatString( buffer, size, "%i", (int) ( value + 0.5 ) );
 		case 17:
 		{
-			float rounded = ceil( value );
+			float rounded = ceilf( value );
 
 			return UTIL_FormatString( buffer, size, "%i", (int) ( rounded + 0.5 ) );
 		}
@@ -302,7 +303,7 @@ float CTriggerCopyValue::MakeVecLength( Vector *value )
 
 	float squared = ( value->y * value->y + value->x * value->x ) + value->z * value->z;
 
-	return (float) sqrt( (double) squared );
+	return sqrtf( squared );
 }
 
 void CTriggerCopyValue::SpecialValueByteArray( int *value, const char *source, CBaseEntity *destination )
@@ -310,7 +311,7 @@ void CTriggerCopyValue::SpecialValueByteArray( int *value, const char *source, C
 	const char *previous = STRING( *value );
 	int length = strlen( source );
 	int previousLength = strlen( previous );
-	static char buffer[VALUE_MAX_STRING + 1];
+	char *buffer = g_szCopyValue;
 
 	int total = length + m_iAppendSpaces;
 
@@ -388,8 +389,8 @@ void CTriggerCopyValue::SpecialValueFloat( float *value, float source )
 			*value -= source;
 			break;
 		case VALUE_OP_DIVIDE:
-			if ( fabs( source ) == 0 )
-				*value = ( *value < 0 ? -1.0 : 0.0 ) * FLT_MAX * ( source < 0 ? -1.0 : 0.0 );
+			if ( source == 0.0f )
+				*value = *value < 0 ? -0.0f : 0.0f;
 			else
 				*value /= source;
 			break;
@@ -407,7 +408,7 @@ void CTriggerCopyValue::SpecialValueFloat( float *value, float source )
 			break;
 		case VALUE_OP_MODULO:
 		{
-			float divisor = fabs( source );
+			float divisor = fabsf( source );
 
 			if ( divisor != 0 )
 			{
@@ -426,11 +427,11 @@ void CTriggerCopyValue::SpecialValueFloat( float *value, float source )
 			break;
 		case VALUE_OP_POWER:
 			if ( *value > 0 )
-				*value = (float) pow( (double) *value, (double) source );
+				*value = powf( *value, source );
 			else if ( *value < 0 )
 				*value = (float) pow( (double) *value, (double) (int) floor( (double) source + 0.5 ) );
 			else
-				*value = fabs( source ) == 0 ? 1.0f : 0.0f;
+				*value = source == 0.0f ? 1.0f : 0.0f;
 			break;
 		default:
 			if ( pev->spawnflags & SF_VALUE_INVERT_TARGET )
@@ -441,33 +442,33 @@ void CTriggerCopyValue::SpecialValueFloat( float *value, float source )
 				float unit = m_trigonometricBehaviour == 1 ? 1.0f : 57.29578f;
 
 				if ( operation == VALUE_OP_ARCSINE || operation == VALUE_OP_ARCCOSINE )
-					source = (float) ( (float) fmod( fabs( source ), 1.0 ) * ( source >= 0 ? 1.0 : -1.0 ) );
+					source = fmodf( fabsf( source ), 1.0f ) * ( source >= 0 ? 1.0f : -1.0f );
 
 				switch ( operation )
 				{
 					case VALUE_OP_SINE:
-						*value = (float) sin( (double) ( source / unit ) );
+						*value = sinf( source / unit );
 						break;
 					case VALUE_OP_COSINE:
-						*value = (float) cos( (double) ( source / unit ) );
+						*value = cosf( source / unit );
 						break;
 					case VALUE_OP_TANGENT:
-						*value = (float) tan( (double) ( source / unit ) );
+						*value = tanf( source / unit );
 						break;
 					case VALUE_OP_ARCSINE:
-						*value = (float) asin( (double) source ) * unit;
+						*value = asinf( source ) * unit;
 						break;
 					case VALUE_OP_ARCCOSINE:
-						*value = (float) acos( (double) source ) * unit;
+						*value = acosf( source ) * unit;
 						break;
 					case VALUE_OP_ARCTANGENT:
-						*value = (float) atan( (double) source ) * unit;
+						*value = atanf( source ) * unit;
 						break;
 					case VALUE_OP_COTANGENT:
-						*value = 1.0f / (float) tan( (double) ( source / unit ) );
+						*value = 1.0f / tanf( source / unit );
 						break;
 					case VALUE_OP_ARCCOTANGENT:
-						*value = (float) atan( (double) ( 1.0f / source ) ) * unit;
+						*value = atanf( 1.0f / source ) * unit;
 						break;
 				}
 			}
@@ -608,9 +609,8 @@ void CTriggerCopyValue::CopyValue( void )
 				{
 					if ( m_iszValueType == VALUE_OP_DIR_TO_ANGLES )
 					{
-						Vector angles;
+						Vector angles = UTIL_VecToAngles( *(Vector *) m_pSrcValue );
 
-						VEC_TO_ANGLES( *(Vector *) m_pSrcValue, angles );
 						for ( int index = 0; index < 3; index++ )
 							if ( !( pev->spawnflags & ( 1 << index ) ) )
 								( (float *) m_pDstValue )[index] = angles[index];
@@ -661,7 +661,7 @@ void CTriggerCopyValue::CopyValue( void )
 					if ( sourceType == VAR_INTEGER )
 						SpecialValueInt( (int *) m_pDstValue, *(int *) m_pSrcValue );
 					else if ( m_iFloatConversion == 17 )
-						SpecialValueInt( (int *) m_pDstValue, (int) (float) ceil( value ) );
+						SpecialValueInt( (int *) m_pDstValue, (int) ceilf( value ) );
 					else if ( m_iFloatConversion == 16 )
 						SpecialValueInt( (int *) m_pDstValue, (int) ( value + 0.5 ) );
 					else
@@ -752,7 +752,7 @@ void CTriggerCopyValue::CopyValue( void )
 					{
 						CBaseEntity *entity = UTIL_FindEntityByTargetname( NULL, value );
 
-						*(edict_t **) m_pDstValue = entity ? entity->edict() : NULL;
+						*(edict_t **) m_pDstValue = entity && entity->pev ? entity->edict() : NULL;
 					}
 				}
 				break;
@@ -787,7 +787,7 @@ void CTriggerCopyValue::CopyValue( void )
 					{
 						CBaseEntity *source = CopyValueHandleEntity( m_hSource );
 
-						*(edict_t **) m_pDstValue = source ? source->edict() : NULL;
+						*(edict_t **) m_pDstValue = source && source->pev ? source->edict() : NULL;
 					}
 				}
 				break;

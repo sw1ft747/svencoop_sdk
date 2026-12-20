@@ -173,22 +173,16 @@ bool CMap::LoadMapConfigFile( void )
 
 	char path[MAX_CONFIG_PATH];
 
-	snprintf( path, sizeof( path ), "maps/%s.cfg", mapName );
+	UTIL_FormatString( path, sizeof( path ), "maps/%s.cfg", mapName );
 	return LoadConfigFile( path, true );
 }
 
 bool CMap::LoadSkillFile(const char *fileName)
 {
-	if (!fileName || !*fileName)
-		return false;
-
-	CCfgFile *config = new CCfgFile(fileName);
+	CCfgFile *config = LoadGenericConfigFile(fileName, true);
 
 	if (!config)
 		return false;
-
-	if (config->m_bValid)
-		config->ApplyCfgOnSkill();
 
 	delete config;
 	return true;
@@ -214,9 +208,9 @@ bool CMap::LoadMapSkillFile(void)
 	if (!mapName || !*mapName)
 		return false;
 
-	char path[MAX_CONFIG_PATH] = {};
+	char path[MAX_CONFIG_PATH];
 
-	snprintf(path, sizeof(path), "maps/%s_skl.cfg", mapName);
+	UTIL_FormatString(path, sizeof(path), "maps/%s_skl.cfg", mapName);
 	return LoadSkillFile(path);
 }
 
@@ -224,27 +218,4 @@ void SoundReplacementLoadedCallback(CStringMap &map)
 {
 	for (unsigned int i = 0; i < map.m_uiCount; i++)
 		CServer_SoundEngine::GetSoundEngine()->PrecacheSound(map[i]);
-}
-
-void CMap::LoadMapScriptConfigs( void )
-{
-	{
-		CCfgFile globalConfig( "default_map_settings.cfg" );
-
-		if ( globalConfig.m_bValid )
-			globalConfig.LoadMapScripts();
-	}
-
-	const char *mapName = STRING( gpGlobals->mapname );
-
-	if ( !mapName || !*mapName )
-		return;
-
-	char path[MAX_CONFIG_PATH];
-
-	snprintf( path, sizeof( path ), "maps/%s.cfg", mapName );
-	m_pMapConfigFile = new CCfgFile( path );
-
-	if ( m_pMapConfigFile->m_bValid )
-		m_pMapConfigFile->LoadMapScripts();
 }

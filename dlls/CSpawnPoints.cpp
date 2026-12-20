@@ -158,6 +158,9 @@ bool UTIL_SpawnPointFilterPasses( CBaseEntity *point, CBaseEntity *player )
 	if ( !( point->pev->spawnflags & SF_SPAWNPOINT_FILTER_TARGETNAME ) )
 		return true;
 
+	if ( !point->pev->message && !player->pev->targetname )
+		return true;
+
 	char *filter = (char *) STRING( point->pev->message );
 	const char *name = STRING( player->pev->targetname );
 

@@ -5,6 +5,8 @@
 #include "CServer.h"
 #include "server_commands.h"
 #include "CServerCrypto.h"
+#include "ModelUtils.h"
+#include "iengineserver.h"
 #include "CPlayerDatabase.h"
 #include "CPlayerExtrasList.h"
 #include "server_support.h"
@@ -16,8 +18,6 @@
 #include "CString.h"
 #include <time.h>
 
-#define TE_CUSTOM_GILDED_UZI	3
-#define EXTRAS_GILDED_UZI_LEVEL	2
 #define EXTRAS_REFRESH_MIN_TIME	180.0f
 #define EXTRAS_REFRESH_MAX_TIME	900.0f
 #define EXTRAS_BAN_TIME_SCALE	10.0f
@@ -29,17 +29,11 @@ enum
 
 struct ServerPlayerData
 {
-	extrasinfo_s   info;
-	char           authId[EXTRAS_AUTHID_LENGTH + 1];
-	unsigned char  key[SERVER_CRYPTO_DIGEST_SIZE];
-	unsigned int   generation;
-	int            serial;
-	int            userId;
-	float          nextRefresh;
-	float          lastAttempt;
-	bool           used;
-	bool           keyReady;
-	bool           dirty;
+	unsigned char      key[SERVER_CRYPTO_DIGEST_SIZE];
+	int                serial;
+	int                userId;
+	bool               used;
+	bool               keyReady;
 };
 
 struct ServerPlayerQuery
@@ -50,10 +44,6 @@ struct ServerPlayerQuery
 	}
 
 	CPlayerDatabase    database;
-	unsigned int       slot;
-	unsigned int       generation;
-	int                serial;
-	int                userId;
 	ServerPlayerQuery  *next;
 };
 
@@ -64,14 +54,12 @@ public:
 	CServerState();
 	~CServerState();
 	CBasePlayer *Player( unsigned int slot ) const;
-	bool BindPlayer( unsigned int slot, CBasePlayer *player );
+	bool BindPlayer( unsigned int slot, CBasePlayer *player, bool joining = false );
 	void ResetPlayer( unsigned int slot );
-	void SendIdentity( unsigned int slot );
-	void SendGildedUzis( unsigned int slot );
+	void CreatePlayerKey( unsigned int slot );
 	void SendExtras( unsigned int source, unsigned int recipient );
 	void ApplyExtras( unsigned int slot, const extrasinfo_s &info );
 	void FinishQueries();
-	bool HasQuery( unsigned int slot ) const;
 
 	unsigned int       playerCount;
 	unsigned int       reservedSlots;
@@ -84,15 +72,12 @@ public:
 	char               ipAddress[EXTRAS_IP_ADDRESS_LENGTH + 1];
 };
 
-static CServer *g_pServer;
+CServer *g_pServer;
 
 CServerState::CServerState() : playerCount( 0 ), reservedSlots( 0 ), queries( NULL ), curlReady( false )
 {
 	memset( players, 0, sizeof( players ) );
 	ipAddress[0] = 0;
-
-	for ( unsigned int i = 0; i < SERVER_PLAYER_SLOTS; i++ )
-		ResetPlayer( i );
 
 	if ( !local.Load() )
 		ALERT( at_error, "CServer: Unable to load the embedded player extras list.\n" );
@@ -137,7 +122,7 @@ CBasePlayer *CServerState::Player( unsigned int slot ) const
 	return player && player->IsPlayer() && player->m_fConnected ? player : NULL;
 }
 
-bool CServerState::BindPlayer( unsigned int slot, CBasePlayer *player )
+bool CServerState::BindPlayer( unsigned int slot, CBasePlayer *player, bool joining )
 {
 	if ( !slot || slot >= SERVER_PLAYER_SLOTS || slot > (unsigned int) gpGlobals->maxClients
 	     || !player || !player->pev || !player->IsPlayer() || !player->m_fConnected )
@@ -148,17 +133,22 @@ bool CServerState::BindPlayer( unsigned int slot, CBasePlayer *player )
 	if ( !entity || entity->free || player->edict() != entity || CBaseEntity::Instance( entity ) != player )
 		return false;
 
-	if ( Player( slot ) != player )
+	if ( joining || Player( slot ) != player )
 	{
 		ResetPlayer( slot );
 
 		ServerPlayerData &state = players[slot];
-		const char *authId = GETPLAYERAUTHID( entity );
+
+		player->m_bPlayerExtrasDirty = false;
+		player->m_flNextPlayerExtrasRefresh = -1.0f;
+		player->m_EncryptedExtras.Clear();
+		memset( &player->m_Extras, 0, sizeof( player->m_Extras ) );
+		player->m_Extras.iLevel = EXTRAS_INIT;
+		player->m_Extras.flLastQuery = -1.0f;
 
 		state.used = true;
 		state.serial = entity->serialnumber;
 		state.userId = GETPLAYERUSERID( entity );
-		UTIL_CopyString( state.authId, authId ? authId : "", sizeof( state.authId ) );
 	}
 
 	return true;
@@ -167,112 +157,99 @@ bool CServerState::BindPlayer( unsigned int slot, CBasePlayer *player )
 void CServerState::ResetPlayer( unsigned int slot )
 {
 	ServerPlayerData &state = players[slot];
-	unsigned int generation = state.generation + 1;
 
 	memset( &state, 0, sizeof( state ) );
-	state.generation = generation;
-	state.info.iLevel = EXTRAS_INIT;
-	state.info.flLastQuery = -1.0f;
-	state.nextRefresh = -1.0f;
-	state.lastAttempt = -1.0f;
 }
 
-void CServerState::SendIdentity( unsigned int slot )
+void CServerState::CreatePlayerKey( unsigned int slot )
 {
 	CBasePlayer *player = Player( slot );
 
-	if ( !player || ( player->pev->flags & FL_FAKECLIENT ) )
+	if ( !player )
 		return;
 
 	ServerPlayerData &state = players[slot];
-	const char *authId = GETPLAYERAUTHID( player->edict() );
-	const char *hostname = CVAR_GET_STRING( "hostname" );
+	const char *identity;
+
+	if ( CVAR_GET_POINTER( "sv_lan" )->value != 0.0f )
+		identity = g_pEngineServer->GetAddressOfPlayer( player->edict(), 0 );
+	else
+		identity = GETPLAYERAUTHID( player->edict() );
+
+	int userId = GETPLAYERUSERID( player->edict() );
+	const char *hostname = CVAR_GET_POINTER( "hostname" )->string;
 	const char *map = STRING( gpGlobals->mapname );
 	char plain[2048];
 
-	if ( !authId || !*authId || !hostname || !map || !*map || state.userId < 1 )
+	if ( !identity || !hostname || !map )
 		return;
 
-	UTIL_CopyString( state.authId, authId, sizeof( state.authId ) );
-	snprintf( plain, sizeof( plain ), "%u\n%s\n%u\n%.31s\n%s", slot, hostname,
-	          state.userId, map, authId );
-	crypto.Digest( state.key, (const unsigned char *) plain, (unsigned int) strlen( plain ) );
-	state.keyReady = true;
-
-	MESSAGE_BEGIN( MSG_ONE, gmsgServerName, NULL, player->edict() );
-	WRITE_STRING( hostname );
-	MESSAGE_END();
-	MESSAGE_BEGIN( MSG_ONE, gmsgClServerInfo, NULL, player->edict() );
-	WRITE_BYTE( slot );
-	WRITE_LONG( state.userId );
-	WRITE_STRING( authId );
-	MESSAGE_END();
-}
-
-void CServerState::SendGildedUzis( unsigned int slot )
-{
-	CBasePlayer *player = Player( slot );
-
-	if ( !player || ( player->pev->flags & FL_FAKECLIENT ) )
-		return;
-
-	MESSAGE_BEGIN( MSG_ONE, TE_CUSTOM, NULL, player->edict() );
-	WRITE_BYTE( TE_CUSTOM_GILDED_UZI );
-	WRITE_BYTE( players[slot].info.iLevel >= EXTRAS_GILDED_UZI_LEVEL );
-	MESSAGE_END();
+	UTIL_FormatString( plain, sizeof( plain ), "%u\n%s\n%u\n%s\n%s", slot, hostname, userId, map, identity );
+	state.keyReady = crypto.Digest( state.key, (const unsigned char *) plain, (unsigned int) strlen( plain ) );
 }
 
 void CServerState::SendExtras( unsigned int source, unsigned int recipient )
 {
+	CBasePlayer *player = Player( source );
 	CBasePlayer *target = Player( recipient );
 	const ServerPlayerData &sender = players[source];
 	const ServerPlayerData &receiver = players[recipient];
 
-	if ( !target || !receiver.keyReady || !sender.used || sender.info.iLevel < EXTRAS_BANNED
-	     || !sender.info.szAuthId[0] || ( target->pev->flags & FL_FAKECLIENT ) )
+	if ( !player || !target || !player->m_EncryptedExtras.encryptedData )
 		return;
 
-	char plain[220];
+	if ( !receiver.keyReady )
+		CreatePlayerKey( recipient );
+
+	if ( !receiver.keyReady )
+		return;
+
 	servercryptdata_t data = { 0 };
 
-	snprintf( plain, sizeof( plain ), "%u\n%s\n\"%s\"\n\"%s\"\n%d", source, sender.info.szAuthId,
-	          sender.info.szName[0] ? sender.info.szName : "Player",
-	          sender.info.szDescription[0] ? sender.info.szDescription : "-", sender.info.iLevel );
+	if ( source != recipient && !crypto.Recrypt( player->m_EncryptedExtras, sender.key, sizeof( sender.key ),
+	                                            data, receiver.key, sizeof( receiver.key ) ) )
+		return;
 
-	if ( crypto.Encrypt( data, (const unsigned char *) plain, (unsigned int) strlen( plain ), receiver.key, sizeof( receiver.key ) ) )
-	{
-		MESSAGE_BEGIN( MSG_ONE, gmsgClExtrasInfo, NULL, target->edict() );
-		crypto.WriteCryptData( data );
-		MESSAGE_END();
-	}
+	MESSAGE_BEGIN( MSG_ONE, gmsgClExtrasInfo, NULL, target->edict() );
+		crypto.WriteCryptData( source == recipient ? player->m_EncryptedExtras : data );
+	MESSAGE_END();
 
 	crypto.ClearCryptData( data );
 }
 
 void CServerState::ApplyExtras( unsigned int slot, const extrasinfo_s &info )
 {
-	if ( !info.szAuthId[0] || info.iLevel < EXTRAS_BANNED || !Player( slot ) )
+	if ( !info.szAuthId[0] || info.iLevel < EXTRAS_BANNED )
+		return;
+
+	CBasePlayer *player = Player( slot );
+
+	if ( !player )
 		return;
 
 	ServerPlayerData &state = players[slot];
 
-	state.info = info;
-	state.nextRefresh = gpGlobals->time + RANDOM_FLOAT( EXTRAS_REFRESH_MIN_TIME, EXTRAS_REFRESH_MAX_TIME );
-	state.dirty = true;
+	player->m_EncryptedExtras.Clear();
+	player->m_Extras = info;
+	player->m_flNextPlayerExtrasRefresh = gpGlobals->time + RANDOM_FLOAT( EXTRAS_REFRESH_MIN_TIME, EXTRAS_REFRESH_MAX_TIME );
+	player->m_bPlayerExtrasDirty = true;
 
-	if ( info.iLevel == EXTRAS_BANNED )
-		CServer::GetInstance()->BanPlayer( Player( slot ), state.authId, RANDOM_FLOAT( EXTRAS_REFRESH_MIN_TIME, EXTRAS_REFRESH_MAX_TIME ) * EXTRAS_BAN_TIME_SCALE );
-}
+	char plain[220];
 
-bool CServerState::HasQuery( unsigned int slot ) const
-{
-	for ( const ServerPlayerQuery *query = queries; query; query = query->next )
+	if ( !state.keyReady )
+		CreatePlayerKey( slot );
+
+	if ( state.keyReady )
 	{
-		if ( query->slot == slot && query->generation == players[slot].generation )
-			return true;
+		UTIL_FormatString( plain, sizeof( plain ), "%u\n%s\n\"%s\"\n\"%s\"\n%d", slot, info.szAuthId,
+		                   info.szName[0] ? info.szName : "Player", info.szDescription[0] ? info.szDescription : "-", info.iLevel );
+
+		crypto.Encrypt( player->m_EncryptedExtras, (const unsigned char *) plain, (unsigned int) strlen( plain ),
+		                state.key, sizeof( state.key ) );
 	}
 
-	return false;
+	if ( info.iLevel == EXTRAS_BANNED )
+		CServer::GetInstance()->BanPlayer( Player( slot ), info.szAuthId, RANDOM_FLOAT( EXTRAS_REFRESH_MIN_TIME, EXTRAS_REFRESH_MAX_TIME ) * EXTRAS_BAN_TIME_SCALE );
 }
 
 void CServerState::FinishQueries()
@@ -300,7 +277,7 @@ void CServerState::FinishQueries()
 
 			if ( BindPlayer( slot, player ) )
 			{
-				if ( result.iLevel >= EXTRAS_BANNED && players[slot].info != result )
+				if ( result.iLevel >= EXTRAS_BANNED && player->m_Extras != result )
 					ApplyExtras( slot, result );
 				else if ( query->database.GetError()[0] )
 					ALERT( at_error, "CPlayerDatabase: %s\n", query->database.GetError() );
@@ -341,15 +318,6 @@ void CServer::MapInit()
 	m_pState->votes.MapInit();
 }
 
-void CServer::MapEnd()
-{
-	for ( ServerPlayerQuery *query = m_pState->queries; query; query = query->next )
-		query->database.Cancel();
-
-	for ( unsigned int i = 1; i < SERVER_PLAYER_SLOTS; i++ )
-		m_pState->ResetPlayer( i );
-}
-
 bool CServer::ClientConnected( edict_s *client, const char *name, const char *address, char *rejectReason )
 {
 	if ( !CASServerManager::GetInstance()->IsScriptLifecycleEntered() )
@@ -377,9 +345,9 @@ bool CServer::ClientConnected( edict_s *client, const char *name, const char *ad
 
 void CServer::ClientPutInServer( CBasePlayer *player )
 {
-	unsigned int slot = player ? player->entindex() : NULL;
+	unsigned int slot = player ? player->entindex() : 0;
 
-	if ( !m_pState->BindPlayer( slot, player ) )
+	if ( !m_pState->BindPlayer( slot, player, true ) )
 		return;
 
 	const char *authId = GETPLAYERAUTHID( player->edict() );
@@ -391,17 +359,32 @@ void CServer::ClientPutInServer( CBasePlayer *player )
 	}
 
 	m_pState->playerCount++;
-	m_pState->SendIdentity( slot );
+
+	MESSAGE_BEGIN( MSG_ONE, gmsgServerName, NULL, player->edict() );
+		WRITE_STRING( CVAR_GET_POINTER( "hostname" )->string );
+	MESSAGE_END();
+
+	MESSAGE_BEGIN( MSG_ONE, gmsgClServerInfo, NULL, player->edict() );
+		WRITE_BYTE( player->entindex() );
+		WRITE_LONG( GETPLAYERUSERID( player->edict() ) );
+		WRITE_STRING( CVAR_GET_POINTER( "sv_lan" )->value == 0.0f ? authId : g_pEngineServer->GetAddressOfPlayer( player->edict(), 0 ) );
+	MESSAGE_END();
+
+	m_pState->CreatePlayerKey( slot );
 }
 
-void CServer::ClientDisconnected( edict_t *client )
+void CServer::ClientDisconnected( CBasePlayer *player )
 {
-	unsigned int slot = client ? ENTINDEX( client ) : 0;
-
-	if ( !slot || slot >= SERVER_PLAYER_SLOTS )
+	if ( !player )
 		return;
 
-	m_pState->ResetPlayer( slot );
+	unsigned int slot = player->entindex();
+
+	if ( slot && slot < SERVER_PLAYER_SLOTS )
+	{
+		player->m_EncryptedExtras.Clear();
+		m_pState->ResetPlayer( slot );
+	}
 
 	if ( m_pState->playerCount )
 		m_pState->playerCount--;
@@ -411,16 +394,21 @@ void CServer::ClientDisconnected( edict_t *client )
 
 int CServer::UpdatePlayerExtras( CBasePlayer *player, bool force )
 {
-	unsigned int slot = player ? player->entindex() : NULL;
+	unsigned int slot = player ? player->entindex() : 0;
 
 	if ( !m_pState->BindPlayer( slot, player ) )
 		return EXTRAS_INIT;
 
-	ServerPlayerData &state = m_pState->players[slot];
-	const char *authId = GETPLAYERAUTHID( player->edict() );
+	extrasinfo_s &extras = player->m_Extras;
+	const char *id = GETPLAYERAUTHID( player->edict() );
 
-	if ( !authId || !*authId )
+	if ( !id || !*id )
 		return EXTRAS_INIT;
+
+	char authId[EXTRAS_AUTHID_LENGTH + 1];
+
+	UTIL_CopyString( authId, id, sizeof( authId ) );
+	bool lan = CVAR_GET_POINTER( "sv_lan" )->value != 0.0f;
 
 	if ( !strcmp( authId, "STEAM_ID_PENDING" ) || !strcmp( authId, "VALVE_ID_PENDING" ) )
 	{
@@ -430,30 +418,13 @@ int CServer::UpdatePlayerExtras( CBasePlayer *player, bool force )
 		UTIL_CopyString( info.szName, "Player", sizeof( info.szName ) );
 		info.iLevel = EXTRAS_INIT;
 		info.flLastQuery = -1.0f;
-		state.info = info;
+		extras = info;
 		return EXTRAS_INIT;
 	}
 
-	if ( strcmp( state.authId, authId ) )
-	{
-		for ( ServerPlayerQuery *query = m_pState->queries; query; query = query->next )
-		{
-			if ( query->slot == slot )
-				query->database.Cancel();
-		}
-
-		state.generation++;
-		state.lastAttempt = -1.0f;
-		UTIL_CopyString( state.authId, authId, sizeof( state.authId ) );
-		m_pState->SendIdentity( slot );
-		force = true;
-	}
-
-	bool lan = CVAR_GET_FLOAT( "sv_lan" ) != 0.0f || !strcmp( authId, "4294967295" )
-	           || !strcmp( authId, "VALVE_ID_LAN" ) || !strcmp( authId, "STEAM_ID_LAN" )
-	           || !strcmp( authId, "VALVE_ID_LOOPBACK" ) || !strcmp( authId, "STEAM_ID_LOOPBACK" );
-
-	if ( lan )
+	if ( lan || !strcmp( authId, "4294967295" )
+	     || !strcmp( authId, "VALVE_ID_LOOPBACK" ) || !strcmp( authId, "VALVE_ID_LAN" )
+	     || !strcmp( authId, "STEAM_ID_LOOPBACK" ) || !strcmp( authId, "STEAM_ID_LAN" ) )
 	{
 		extrasinfo_s info = { 0 };
 
@@ -462,45 +433,46 @@ int CServer::UpdatePlayerExtras( CBasePlayer *player, bool force )
 		info.iLevel = EXTRAS_GOLD_UZI;
 		info.flLastQuery = -1.0f;
 
-		if ( state.info.iLevel == EXTRAS_INIT || force )
+		if ( extras.iLevel == EXTRAS_INIT || force )
 			m_pState->ApplyExtras( slot, info );
 		else
-			state.info = info;
+			extras = info;
 
-		return state.info.iLevel;
+		return extras.iLevel;
 	}
 
-	if ( state.info.iLevel == EXTRAS_INIT || force )
-	{
-		float lastQuery = state.info.flLastQuery < 0.0f ? -1.0f : state.info.flLastQuery;
+	if ( extras.iLevel == EXTRAS_ERROR && extras.flLastQuery + 10.0f > gpGlobals->time )
+		return EXTRAS_ERROR;
 
-		state.dirty = false;
-		state.nextRefresh = gpGlobals->time + RANDOM_FLOAT( 10.0f, 30.0f );
+	if ( extras.iLevel == EXTRAS_INIT || extras.iLevel == EXTRAS_ERROR || force )
+	{
+		float lastQuery = extras.flLastQuery < 0.0f ? -1.0f : extras.flLastQuery;
+
+		player->m_bPlayerExtrasDirty = false;
+		player->m_flNextPlayerExtrasRefresh = gpGlobals->time + RANDOM_FLOAT( 10.0f, 30.0f );
 
 		extrasinfo_s info = { 0 };
 
 		info.iLevel = EXTRAS_INIT;
 		info.flLastQuery = lastQuery;
-		state.info = info;
+		extras = info;
 
 		const extrasinfo_s *local = m_pState->local.Find( authId );
 
-		if ( local && state.info != *local )
+		if ( local && extras != *local )
 			m_pState->ApplyExtras( slot, *local );
 
-		if ( state.info.iLevel == EXTRAS_INIT )
+		if ( extras.iLevel == EXTRAS_INIT )
 		{
 			UTIL_CopyString( info.szAuthId, "VALVE_ID_PENDING", sizeof( info.szAuthId ) );
 			UTIL_CopyString( info.szName, "Player", sizeof( info.szName ) );
 			info.iLevel = EXTRAS_NONE;
-			state.info = info;
+			extras = info;
 		}
 
 		CVAR_SET_FLOAT( "sv_disable_online_api", 0.0f );
 
-		if ( m_pState->curlReady && !( player->pev->flags & FL_FAKECLIENT )
-		     && !m_pState->HasQuery( slot )
-		     && ( state.lastAttempt < 0.0f || state.lastAttempt + 10.0f <= gpGlobals->time ) )
+		if ( m_pState->curlReady && ( extras.flLastQuery < 0.0f || extras.flLastQuery + 10.0f <= gpGlobals->time ) )
 		{
 			if ( !m_pState->ipAddress[0] )
 			{
@@ -510,12 +482,6 @@ int CServer::UpdatePlayerExtras( CBasePlayer *player, bool force )
 			}
 
 			ServerPlayerQuery *query = new ServerPlayerQuery( authId, m_pState->ipAddress, gpGlobals->time );
-
-			query->slot = slot;
-			query->generation = state.generation;
-			query->serial = state.serial;
-			query->userId = state.userId;
-			state.lastAttempt = gpGlobals->time;
 
 			if ( query->database.Start() )
 			{
@@ -530,45 +496,46 @@ int CServer::UpdatePlayerExtras( CBasePlayer *player, bool force )
 		}
 	}
 
-	return state.info.iLevel;
+	return extras.iLevel;
 }
 
 const extrasinfo_s *CServer::GetPlayerExtras( const CBasePlayer *player ) const
 {
 	unsigned int slot = player ? ENTINDEX( ENT( player->pev ) ) : 0;
 
-	return slot && slot < SERVER_PLAYER_SLOTS && m_pState->Player( slot ) ? &m_pState->players[slot].info : NULL;
+	return slot && slot < SERVER_PLAYER_SLOTS && m_pState->Player( slot ) == player ? &player->m_Extras : NULL;
 }
 
-void CServer::UpdateClientData( CBasePlayer *player, bool initializeHud )
+void CServer::SendPlayerExtras( CBasePlayer *player, CBasePlayer *recipient )
+{
+	unsigned int source = player->entindex();
+	unsigned int target = recipient->entindex();
+
+	if ( !source || source >= SERVER_PLAYER_SLOTS || !target || target >= SERVER_PLAYER_SLOTS )
+		return;
+
+	if ( player != recipient || player->m_bPlayerExtrasDirty )
+		m_pState->SendExtras( source, target );
+}
+
+void CServer::UpdateClientData( CBasePlayer *player )
 {
 	unsigned int slot = player ? player->entindex() : 0;
 
-	if ( !slot || slot >= SERVER_PLAYER_SLOTS || !m_pState->Player( slot ) )
+	if ( !slot || slot >= SERVER_PLAYER_SLOTS || m_pState->Player( slot ) != player )
 		return;
 
-	ServerPlayerData &state = m_pState->players[slot];
-
-	if ( !state.keyReady || initializeHud )
-	{
-		m_pState->SendIdentity( slot );
-		m_pState->SendGildedUzis( slot );
-
-		for ( unsigned int i = 1; i < SERVER_PLAYER_SLOTS; i++ )
-			m_pState->SendExtras( i, slot );
-	}
-
-	if ( state.nextRefresh >= 0.0f && gpGlobals->time >= state.nextRefresh )
+	if ( player->m_flNextPlayerExtrasRefresh >= 0.0f && gpGlobals->time >= player->m_flNextPlayerExtrasRefresh )
 		UpdatePlayerExtras( player, false );
 
-	if ( state.dirty )
+	if ( player->m_bPlayerExtrasDirty )
 	{
-		m_pState->SendGildedUzis( slot );
+		player->SendGildedUzis();
 
 		for ( unsigned int i = 1; i < SERVER_PLAYER_SLOTS; i++ )
 			m_pState->SendExtras( slot, i );
 
-		state.dirty = false;
+		player->m_bPlayerExtrasDirty = false;
 	}
 }
 
@@ -641,12 +608,12 @@ void CServer::KillPlayer( CBasePlayer *player, float respawnDelay )
 
 bool CServer::KickPlayer( CBasePlayer *player, const char *authId, float minutes )
 {
-	return KickBanPlayer( player, authId, minutes == -1.0f ? mp_kickbantime.value : ( 0.0f > minutes ? 0.0f : minutes ) );
+	return KickBanPlayer( player, authId, minutes == -1.0f ? mp_kickbantime.value : ( minutes > 0.0f ? (int) minutes : 0 ) );
 }
 
 bool CServer::BanPlayer( CBasePlayer *player, const char *authId, float minutes )
 {
-	return KickBanPlayer( player, authId, minutes == -1.0f ? mp_bantime.value : ( 0.0f > minutes ? 0.0f : minutes ) );
+	return KickBanPlayer( player, authId, minutes == -1.0f ? mp_bantime.value : ( minutes > 0.0f ? (int) minutes : 0 ) );
 }
 
 bool CServer::KickBanPlayer( CBasePlayer *player, const char *authId, float minutes )

@@ -35,19 +35,9 @@
 
 extern DLL_GLOBAL Vector		g_vecAttackDir;
 
-CBaseEntity *BreakableAttackerEntity( entvars_t *pev )
-{
-	edict_t *entity = pev ? pev->pContainingEntity : NULL;
-
-	if ( !entity )
-		entity = INDEXENT( 0 );
-
-	return entity && !entity->free ? (CBaseEntity *) GET_PRIVATE( entity ) : NULL;
-}
-
 bool BreakableHasChargedWrench( CBaseEntity *attacker )
 {
-	if ( !attacker || !attacker->IsNetClient() )
+	if ( !attacker || !attacker->IsPlayer() )
 		return false;
 
 	CBasePlayer *player = dynamic_cast<CBasePlayer *>( attacker );
@@ -55,22 +45,17 @@ bool BreakableHasChargedWrench( CBaseEntity *attacker )
 	if ( !player )
 		return false;
 
-	edict_t *activeEdict = player->m_pActiveItem.Get();
-	CBasePlayerItem *active = activeEdict && !activeEdict->free
-	                              ? (CBasePlayerItem *) GET_PRIVATE( activeEdict )
-	                              : NULL;
-
-	if ( !active )
+	if ( !player->m_pClientActiveItem )
 		return false;
 
 	ItemInfo info = {};
 
-	active->GetItemInfo( &info );
+	player->m_pClientActiveItem->GetItemInfo( &info );
 
 	if ( info.iId != WEAPON_PIPEWRENCH )
 		return false;
 
-	CWrench *wrench = dynamic_cast<CWrench *>( active->GetWeaponPtr() );
+	CWrench *wrench = dynamic_cast<CWrench *>( player->m_pClientActiveItem->GetWeaponPtr() );
 
 	return wrench && wrench->m_iChargeBonus > 0;
 }
@@ -131,27 +116,23 @@ float CBreakable::GetRecentTotalDamage( float &maximum, Vector &direction, float
 
 bool CBreakable::CanInstantBreak( CBaseEntity *attacker, int weapon )
 {
-	if ( !attacker || !attacker->IsNetClient() )
+	if ( !attacker || !attacker->IsPlayer() )
 		return false;
 
 	CBasePlayer *player = static_cast<CBasePlayer *>( attacker );
-	edict_t *activeEdict = player->m_pActiveItem.Get();
-	CBasePlayerItem *active = activeEdict && !activeEdict->free
-	                              ? (CBasePlayerItem *) GET_PRIVATE( activeEdict )
-	                              : NULL;
 
-	if ( !active )
+	if ( !player->m_pClientActiveItem )
 		return false;
 
 	ItemInfo info = {};
 
-	active->GetItemInfo( &info );
+	player->m_pClientActiveItem->GetItemInfo( &info );
 
 	int weaponId = info.iId;
 
 	if ( weaponId == WEAPON_CROWBAR )
 	{
-		CCrowbar *crowbar = dynamic_cast<CCrowbar *>( active->GetWeaponPtr() );
+		CCrowbar *crowbar = dynamic_cast<CCrowbar *>( player->m_pClientActiveItem->GetWeaponPtr() );
 
 		if ( crowbar && crowbar->m_fElectric )
 			// The electric crowbar uses a separate breakable selector
@@ -243,7 +224,7 @@ void *CBreakable::GetKeyValue( const char *name, entvartype_s &type )
 	if ( FStrEq( name, "displayname" ) )
 	{
 		type = VAR_STRING;
-		return &pev->message;
+		return &pev->netname;
 	}
 
 	return CBaseEntity::GetKeyValue( name, type );
@@ -337,7 +318,7 @@ void CBreakable::KeyValue( KeyValueData* pkvd )
 			m_instantBreakWeapon = 1;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "displayname" ) )
-		pev->message = AllocStringLocal( pkvd->szValue );
+		pev->netname = AllocStringLocal( pkvd->szValue );
 	else if ( FStrEq( pkvd->szKeyName, "classify" ) )
 		SetClassificationSpecial( atoi( pkvd->szValue ), true );
 	else
@@ -386,8 +367,8 @@ void CBreakable::Spawn( void )
 	pev->angles.y	= 0;
 	pev->max_health = pev->health;
 
-	if ( !pev->message )
-		pev->message = MAKE_STRING( "Breakable" );
+	if ( !pev->netname )
+		pev->netname = MAKE_STRING( "Breakable" );
 
 	if ( ( pev->spawnflags & SF_BREAK_REPAIRABLE ) && m_iClassSelection == CLASS_NONE )
 	{
@@ -673,7 +654,7 @@ void CBreakable::BreakTouch( CBaseEntity *pOther )
 	entvars_t*	pevToucher = pOther->pev;
 
 	// only players can break these right now
-	if ( CheckAttacker( pOther ) || !pOther->IsNetClient() || !IsBreakable() )
+	if ( CheckAttacker( pOther ) || !pOther->IsPlayer() || !IsBreakable() )
 		return;
 
 	if ( pev->spawnflags & SF_BREAK_TOUCH )
@@ -734,7 +715,7 @@ void CBreakable::TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vec
 	CBaseEntity *attackerEntity = NULL;
 
 	if ( pev->spawnflags & SF_BREAK_REPAIRABLE )
-		attackerEntity = BreakableAttackerEntity( pevAttacker );
+		attackerEntity = CBaseEntity::Instance( pevAttacker );
 
 	if ( ( pev->spawnflags & SF_BREAK_REPAIRABLE ) && attackerEntity && ( bitsDamageType & DMG_CLUB )
 	     && BreakableHasChargedWrench( attackerEntity ) && CheckAttacker( attackerEntity ) )
@@ -784,10 +765,9 @@ int CBreakable :: TakeDamage( entvars_t* pevInflictor, entvars_t* pevAttacker, f
 	// if Attacker == Inflictor, the attack was a melee or other instant-hit attack.
 	// (that is, no actual entity projectile was involved in the attack so use the shooter's origin).
 	if ( !pevInflictor || !pevInflictor->pContainingEntity )
-		// Probes index zero without replacing the inflictor
-		INDEXENT( 0 );
+		ENT( 0 );
 
-	CBaseEntity *attackerEntity = BreakableAttackerEntity( pevAttacker );
+	CBaseEntity *attackerEntity = CBaseEntity::Instance( pevAttacker );
 
 	if ( CheckAttacker( attackerEntity ) )
 		return 0;
@@ -1091,7 +1071,7 @@ void CBreakable::Die( void )
 		edict_t *owner = source->pContainingEntity;
 		Vector center = Center();
 
-		CreateBreakableExplosion( center, source->angles, owner, magnitude );
+		ExplosionCreate( center, source->angles, owner, magnitude, true );
 	}
 }
 
@@ -1390,7 +1370,7 @@ void CPushable::ReceivePull( CBaseEntity *pOther )
 	}
 }
 
-void CPushable :: Move( const Vector &velocity )
+void CPushable :: Move( Vector velocity )
 	{
 		// Only push if floating
 		if ( velocity.Length() <= 0 )
@@ -1427,8 +1407,7 @@ void CPushable::PlaySound( void )
 
 void CPushable::HoverThink( void )
 {
-	Vector direction = m_vecHoverPosition - Center();
-	float distance = direction.Length();
+	float distance = ( m_vecHoverPosition - Center() ).Length();
 
 	if ( distance > 256 || gpGlobals->time > m_flHoverTime || m_flPushTime > gpGlobals->time )
 	{
@@ -1443,14 +1422,14 @@ void CPushable::HoverThink( void )
 	if ( distance <= 8 )
 		speed = 0;
 
-	pev->velocity = direction.Normalize() * speed;
+	pev->velocity = ( m_vecHoverPosition - Center() ).Normalize() * speed;
 	pev->gravity = 0.0001f;
 	pev->nextthink = pev->ltime + 0.1f;
 }
 
 int CPushable::TakeDamage( entvars_t* pevInflictor, entvars_t* pevAttacker, float flDamage, int bitsDamageType )
 {
-	if ( CheckAttacker( BreakableAttackerEntity( pevAttacker ) ) )
+	if ( CheckAttacker( CBaseEntity::Instance( pevAttacker ) ) )
 		return 0;
 
 	if ( pev->spawnflags & SF_PUSH_BREAKABLE )

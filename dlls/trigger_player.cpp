@@ -19,7 +19,9 @@ public:
 private:
 	void ChangeClass( CBaseEntity *entity, USE_TYPE useType );
 
-	int	m_iNewClass;
+	int		m_iUnknown164[2] = {};
+	Vector	m_vecUnknown16C = Vector( 0, 0, 0 );
+	int		m_iNewClass;
 };
 
 LINK_ENTITY_TO_CLASS( trigger_renameplayer, CTriggerRenamePlayer );
@@ -86,9 +88,9 @@ void CTriggerChangeClass::ChangeClass( CBaseEntity *entity, USE_TYPE useType )
 			break;
 		case USE_TOGGLE:
 		{
-			const int comparisonClass = m_iNewClass;
+			const int currentClass = entity->Classify();
 
-			if ( entity->Classify() == comparisonClass || comparisonClass == -1 )
+			if ( currentClass == m_iNewClass || m_iNewClass == -1 )
 				entity->m_fOverrideClass = false;
 			else
 			{

@@ -11,6 +11,8 @@ class CSpriteTrain : public CFuncTrain
 	friend class CRenderFxManager;
 
 public:
+	CSpriteTrain() : m_hSprite() {}
+
 	void Spawn( void );
 	void Precache( void );
 	void UpdateOnRemove( void );

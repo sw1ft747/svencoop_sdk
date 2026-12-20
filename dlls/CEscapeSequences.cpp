@@ -1,7 +1,7 @@
 #include "CEscapeSequences.h"
 #include <string.h>
 
-static const CEscapeSequences::ConversionData_t g_EscapeSequencesList[] =
+const CEscapeSequences::ConversionData_t g_EscapeSequencesList[] =
 {
 	{ '"', "\\\"" },
 	{ '\'', "\\'" },
@@ -15,14 +15,14 @@ static const CEscapeSequences::ConversionData_t g_EscapeSequencesList[] =
 	{ '\0', "\\0" }
 };
 
-static const CEscapeSequences::ConversionData_t g_NoEscapeSequencesList[] =
+const CEscapeSequences::ConversionData_t g_NoEscapeSequencesList[] =
 {
 	{ CEscapeSequences::NO_ESCAPE_CHARACTER, "" }
 };
 
-static CEscapeSequences EscapeSequences('\\',
+CEscapeSequences EscapeSequences('\\',
 	sizeof(g_EscapeSequencesList) / sizeof(g_EscapeSequencesList[0]), g_EscapeSequencesList);
-static CEscapeSequences NoEscapeSequences(CEscapeSequences::NO_ESCAPE_CHARACTER,
+CEscapeSequences NoEscapeSequences(CEscapeSequences::NO_ESCAPE_CHARACTER,
 	sizeof(g_NoEscapeSequencesList) / sizeof(g_NoEscapeSequencesList[0]), g_NoEscapeSequencesList);
 
 CEscapeSequences::CEscapeSequences(char escapeCharacter, unsigned int count,

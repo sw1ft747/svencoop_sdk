@@ -2,6 +2,7 @@
 #include "enginecallback.h"
 #include "FileSystem.h"
 #include "CNetworkProfiler.h"
+#include "server_support.h"
 #include <algorithm>
 #include <sstream>
 
@@ -48,7 +49,7 @@ void CNetworkProfiler::Think()
 {
 }
 
-void CNetworkProfiler::OutputArrayToString( std::string &output, const UserMsgProfileData_t *const *messages, unsigned int count )
+void CNetworkProfiler::OutputArrayToString( std::string &output, const UserMsgProfileData_t *const *messages, unsigned int count ) const
 {
 	output.clear();
 
@@ -80,7 +81,7 @@ void CNetworkProfiler::OutputArrayToString( std::string &output, const UserMsgPr
 	output = stream.str();
 }
 
-void CNetworkProfiler::GenerateReport( std::string &output, ReportMode_t mode, unsigned int topN )
+void CNetworkProfiler::GenerateReport( std::string &output, ReportMode_t mode, unsigned int topN ) const
 {
 	if ( mode == REPORT_TOP_N )
 	{
@@ -101,7 +102,7 @@ void CNetworkProfiler::GenerateReport( std::string &output, ReportMode_t mode, u
 	OutputArrayToString( output, m_pUserMessages, MAX_USER_MESSAGES );
 }
 
-void CNetworkProfiler::OutputToConsole( ReportMode_t mode, unsigned int topN )
+void CNetworkProfiler::OutputToConsole( ReportMode_t mode, unsigned int topN ) const
 {
 	std::string output;
 
@@ -114,7 +115,7 @@ void CNetworkProfiler::OutputToConsole( ReportMode_t mode, unsigned int topN )
 	ALERT( at_console, "Network message report end\n" );
 }
 
-void CNetworkProfiler::OutputToFile( const char *fileName, ReportMode_t mode, unsigned int topN )
+void CNetworkProfiler::OutputToFile( const char *fileName, ReportMode_t mode, unsigned int topN ) const
 {
 	if ( !fileName )
 	{
@@ -127,7 +128,7 @@ void CNetworkProfiler::OutputToFile( const char *fileName, ReportMode_t mode, un
 
 	GenerateReport( output, mode, topN );
 
-	if ( (unsigned int) snprintf( path, sizeof( path ), "%s.txt", fileName ) >= sizeof( path ) )
+	if ( (unsigned int) UTIL_FormatString( path, sizeof( path ), "%s.txt", fileName ) >= sizeof( path ) )
 	{
 		ALERT( at_console, "CNetworkProfiler::Output: could not format filename!\n" );
 		return;
@@ -145,13 +146,13 @@ void CNetworkProfiler::OutputToFile( const char *fileName, ReportMode_t mode, un
 	g_pFileSystem->Close( file );
 }
 
-void CNetworkProfiler::OutputUsage( const char *command )
+void CNetworkProfiler::OutputUsage( const char *command ) const
 {
 	if ( !stricmp( command, "network_generate_report_file" ) )
 		ALERT( at_console, "network_generate_report_file usage: network_generate_report_file <filename> <reportMode(list|topN)> <topN(top N report mode only)>\n" );
 }
 
-bool CNetworkProfiler::HandleCommand( const char *command )
+bool CNetworkProfiler::HandleCommand( const char *command ) const
 {
 	if ( stricmp( command, "network_generate_report_file" ) )
 		return false;
@@ -160,6 +161,7 @@ bool CNetworkProfiler::HandleCommand( const char *command )
 
 	if ( argc > 2 )
 	{
+		const char *fileName = CMD_ARGV( 1 );
 		const char *mode = CMD_ARGV( 2 );
 		ReportMode_t reportMode;
 
@@ -178,7 +180,7 @@ bool CNetworkProfiler::HandleCommand( const char *command )
 		if ( reportMode == REPORT_TOP_N && argc > 3 )
 			topN = (unsigned int) atoi( CMD_ARGV( 3 ) );
 
-		OutputToFile( CMD_ARGV( 1 ), reportMode, topN );
+		OutputToFile( fileName, reportMode, topN );
 		return true;
 	}
 

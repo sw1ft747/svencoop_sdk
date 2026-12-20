@@ -36,8 +36,9 @@ int nanmask = 255 << 23;
 
 float anglemod(float a)
 {
-	a = (360.0 / 65536) * ((int)(a * (65536 / 360.0)) & 65535);
-	return a;
+	volatile double scaled = a * (65536 / 360.0);
+
+	return (360.0 / 65536) * ((int)scaled & 65535);
 }
 
 void AngleVectors( const vec3_t angles, vec3_t forward, vec3_t right, vec3_t up )
@@ -45,13 +46,13 @@ void AngleVectors( const vec3_t angles, vec3_t forward, vec3_t right, vec3_t up 
 	float		angle;
 	float		sr, sp, sy, cr, cp, cy;
 
-	angle = angles[YAW] * (M_PI * 2 / 360);
+	angle = angles[YAW] * (float)(M_PI / 180.0);
 	sy = sin(angle);
 	cy = cos(angle);
-	angle = angles[PITCH] * (M_PI * 2 / 360);
+	angle = angles[PITCH] * (float)(M_PI / 180.0);
 	sp = sin(angle);
 	cp = cos(angle);
-	angle = angles[ROLL] * (M_PI * 2 / 360);
+	angle = angles[ROLL] * (float)(M_PI / 180.0);
 	sr = sin(angle);
 	cr = cos(angle);
 
@@ -80,13 +81,13 @@ void AngleVectorsTranspose( const vec3_t angles, vec3_t forward, vec3_t right, v
 	float		angle;
 	float		sr, sp, sy, cr, cp, cy;
 
-	angle = angles[YAW] * (M_PI * 2 / 360);
+	angle = angles[YAW] * (float)(M_PI / 180.0);
 	sy = sin(angle);
 	cy = cos(angle);
-	angle = angles[PITCH] * (M_PI * 2 / 360);
+	angle = angles[PITCH] * (float)(M_PI / 180.0);
 	sp = sin(angle);
 	cp = cos(angle);
-	angle = angles[ROLL] * (M_PI * 2 / 360);
+	angle = angles[ROLL] * (float)(M_PI / 180.0);
 	sr = sin(angle);
 	cr = cos(angle);
 
@@ -172,7 +173,19 @@ void AngleIMatrix( const vec3_t angles, float matrix[3][4] )
 }
 #endif
 
-void NormalizeAngles( float* angles )
+void NormalizeAngles( float *angles )
+{
+	for ( int i = 0; i < 3; i++ )
+	{
+		while ( angles[i] < 0 )
+			angles[i] += 360;
+
+		while ( angles[i] >= 360 )
+			angles[i] -= 360;
+	}
+}
+
+void NormalizeAngles180( float *angles )
 {
 	// Normalize angles
 	for (int i = 0; i < 3; i++)
@@ -202,8 +215,8 @@ void InterpolateAngles( float* start, float* end, float* output, float frac )
 	float ang1, ang2;
 	float d;
 
-	NormalizeAngles(start);
-	NormalizeAngles(end);
+	NormalizeAngles180( start );
+	NormalizeAngles180( end );
 
 	for (int i = 0; i < 3; i++)
 	{
@@ -223,7 +236,7 @@ void InterpolateAngles( float* start, float* end, float* output, float frac )
 		output[i] = ang1 + d * frac;
 	}
 
-	NormalizeAngles(output);
+	NormalizeAngles180( output );
 }
  
 
@@ -401,7 +414,7 @@ void VectorMatrix( vec3_t forward, vec3_t right, vec3_t up )
 #ifndef DISABLE_VEC_FUNCS
 void VectorAngles( const float* forward, float* angles )
 {
-	double	tmp, yaw, pitch;
+	float	tmp, yaw, pitch;
 
 	if (forward[1] == 0 && forward[0] == 0)
 	{
@@ -413,12 +426,12 @@ void VectorAngles( const float* forward, float* angles )
 	}
 	else
 	{
-		yaw = (atan2(forward[1], forward[0]) * 180.0 / M_PI);
+		yaw = (atan2f(forward[1], forward[0]) * 180.0 / M_PI);
 		if (yaw < 0)
 			yaw += 360;
 
 		tmp = sqrt(forward[0] * forward[0] + forward[1] * forward[1]);
-		pitch = (atan2(forward[2], tmp) * 180.0 / M_PI);
+		pitch = (atan2f(forward[2], tmp) * 180.0 / M_PI);
 		if (pitch < 0)
 			pitch += 360;
 	}
@@ -502,7 +515,7 @@ void VectorScale( const Vector &in, float scale, Vector &out )
 
 void NormalizeAngles( Vector &angles )
 {
-	NormalizeAngles( VEC( angles ) );
+	NormalizeAngles180( VEC( angles ) );
 }
 
 void InterpolateAngles( const Vector &start, const Vector &end, Vector &output, float frac )

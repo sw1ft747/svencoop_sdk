@@ -3,11 +3,12 @@
 #include "cbase.h"
 #include "player.h"
 #include "server_support.h"
+#include "CASLog.h"
+#include "CASServerManager.h"
 #include "CHashStringPool.h"
 #include "entvars_types.h"
 #include "RGBA.h"
 #include "CCommand.h"
-#include "CConCommand.h"
 #include <errno.h>
 #include <stdarg.h>
 
@@ -31,6 +32,7 @@ enum
 
 char g_EntityLogBuffers[ENTITY_LOG_BUFFER_COUNT][ENTITY_LOG_BUFFER_SIZE];
 int g_iEntityLogBuffer;
+CASInstanceTracker *g_pASInstanceTracker;
 }
 
 void UTIL_GetCircularGaussianSpread( float &x, float &y )
@@ -98,7 +100,7 @@ char *PlayerLog( edict_t *entity )
 		if ( player )
 		{
 			UTIL_CopyString( name, STRING( player->pev->netname ), sizeof( name ) );
-			sprintf( userId, "%i", GETPLAYERUSERID( entity ) );
+			UTIL_FormatString( userId, sizeof( userId ), "%i", GETPLAYERUSERID( entity ) );
 			UTIL_CopyString( authId, GETPLAYERAUTHID( entity ), sizeof( authId ) );
 		}
 		else if ( monster )
@@ -123,19 +125,9 @@ CBasePlayer *UTIL_CBasePlayerByName( const char *name, bool caseSensitive )
 
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
-		edict_t *entity = INDEXENT( i );
+		CBasePlayer *player = (CBasePlayer *)UTIL_PlayerByIndex( i );
 
-		if ( !entity || entity->free || !OFFSET( entity ) || entity->free )
-			continue;
-
-		CBaseEntity *base = CBaseEntity::Instance( entity );
-
-		if ( !base || !base->IsPlayer() )
-			continue;
-
-		CBasePlayer *player = dynamic_cast<CBasePlayer *>( base );
-
-		if ( !player || !player->IsConnected() )
+		if ( !player )
 			continue;
 
 		const char *playerName = STRING( player->pev->netname );
@@ -206,7 +198,7 @@ int UTIL_FormatString(char *destination, unsigned int size, const char *format, 
 	va_end(arguments);
 
 	destination[size - 1] = 0;
-	return result < 0 ? -1 : result;
+	return result;
 }
 
 char *UTIL_FixSlashes(char *path)
@@ -268,7 +260,7 @@ void UTIL_HostError(const char *message, int status)
 	unsigned int length = strlen(message);
 	char *text = new char[length + 2];
 
-	snprintf(text, length + 1, "%s\n", message);
+	UTIL_FormatString(text, length + 1, "%s\n", message);
 	ALERT(at_error, text);
 
 #ifdef _WIN32
@@ -356,9 +348,11 @@ void string_memusage_Callback( const CCommand &command )
 	g_StringPool.DebugPrint();
 }
 
-CConCommand string_memusage( "string_memusage", string_memusage_Callback, ConCommandFlag::AdminOnly, "Outputs the game's string pool memory usage to the console" );
-
 void Message_Begin_Intercept( int msg_dest, int msg_type, const float *origin, edict_t *entity )
+{
+}
+
+void CVAR_SetFloatSilent( const char *name, float value )
 {
 }
 
@@ -370,12 +364,87 @@ void ClassFileParser( void )
 {
 }
 
-class CASInstanceTracker
+CASInstanceTracker *GetASInstanceTracker( void )
 {
-public:
-	CASInstanceTracker() : m_iCount( 0 ) {}
+	if ( !g_pASInstanceTracker )
+		g_pASInstanceTracker = new CASInstanceTracker;
 
-	void OutputReport( const char *name ) const {}
+	return g_pASInstanceTracker;
+}
 
-	int m_iCount;
-};
+CASInstanceTracker::CASInstanceTracker() : m_pHead( NULL )
+{
+}
+
+CASInstanceTracker::~CASInstanceTracker()
+{
+	Clear();
+}
+
+void CASInstanceTracker::AddInstance( CASBaseClass *instance )
+{
+	if ( !instance )
+		return;
+
+	Instance *entry = new Instance{ m_pHead, instance, NULL };
+
+	if ( CASServerManager::GetInstance()->m_pActiveModule )
+	{
+		asIScriptContext *context = asGetActiveContext();
+		int column = 0;
+		const char *file;
+		char location[1024] = { 0 };
+		asUINT level = context->GetCallstackSize() - 1;
+		int line = context->GetLineNumber( level, &column, &file );
+		const char *function = context->GetFunction( level )->GetDeclaration();
+
+		unsigned int length = UTIL_FormatString( location, sizeof( location ),
+		                                        "File %s; line %d; column %d; function %s", file, line, column, function );
+
+		if ( length < sizeof( location ) )
+		{
+			length = strlen( location ) + 1;
+			entry->location = new char[length];
+			UTIL_CopyString( entry->location, location, length );
+		}
+	}
+
+	m_pHead = entry;
+}
+
+void CASInstanceTracker::RemoveInstance( CASBaseClass *instance )
+{
+	if ( !instance )
+		return;
+
+	Instance **link = &m_pHead;
+
+	while ( *link && ( *link )->object != instance )
+		link = &( *link )->next;
+
+	if ( !*link )
+	{
+		CASLog::GetInstance()->Warning( AS_LOG_DEFAULT,
+		    "CASInstanceTracker::RemoveInstance: tried to remove instance '%p' that isn't in the list!\n", instance );
+		return;
+	}
+
+	Instance *entry = *link;
+	*link = entry->next;
+	delete[] entry->location;
+	delete entry;
+}
+
+void CASInstanceTracker::OutputReport( const char *name ) const
+{
+}
+
+void CASInstanceTracker::Clear( void )
+{
+	while ( m_pHead )
+	{
+		Instance *entry = m_pHead;
+		m_pHead = entry->next;
+		delete entry;
+	}
+}

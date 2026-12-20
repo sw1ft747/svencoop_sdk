@@ -28,6 +28,5 @@ extern DLL_GLOBAL	short	g_sModelIndexSmoke;
 
 
 extern void ExplosionCreate( const Vector &center, const Vector &angles, edict_t *pOwner, int magnitude, bool doDamage );
-void CreateBreakableExplosion( const Vector &center, const Vector &angles, edict_t *owner, int magnitude );
 
 #endif			//EXPLODE_H

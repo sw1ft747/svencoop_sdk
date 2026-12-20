@@ -28,7 +28,6 @@ static const float g_HyperCubeVertices[16][4] =
 };
 
 CHyperCube::CHyperCube()
-    : m_flLastThinkTime( 0 )
 {
 	memset( m_vecPosition, 0, sizeof( m_vecPosition ) );
 	memset( m_vecVelocity, 0, sizeof( m_vecVelocity ) );
@@ -69,13 +68,15 @@ void CHyperCube::Spawn( void )
 		pev->scale = 32.0f;
 
 	for ( int i = 0; i < 3; i++ )
-	{
 		m_vecPosition[i] = pev->origin[i];
-		m_vecVelocity[i] = pev->velocity[i];
-	}
 
 	m_vecPosition[3] = 0;
+
+	for ( int i = 0; i < 3; i++ )
+		m_vecVelocity[i] = pev->velocity[i];
+
 	m_vecVelocity[3] = 0;
+
 	Randomize();
 
 	Vector colors[2] = { Vector( 255, 0, 0 ), Vector( 0, 0, 255 ) };
@@ -132,8 +133,6 @@ void CHyperCube::Think( void )
 	for ( int i = 0; i < 4; i++ )
 		m_vecPosition[i] += m_vecVelocity[i] * elapsed;
 
-	elapsed = gpGlobals->time - m_flLastThinkTime;
-
 	for ( int i = 0; i < 6; i++ )
 		m_flAngles[i] += m_flAngularVelocity[i] * elapsed;
 
@@ -158,8 +157,8 @@ void CHyperCube::Think( void )
 
 	if ( radians[0] > 0.0f )
 	{
-		float c = (float) cos( (double) radians[0] );
-		float s = (float) sin( (double) radians[0] );
+		float c = cosf( radians[0] );
+		float s = sinf( radians[0] );
 
 		for ( int i = 0; i < 16; i++ )
 		{
@@ -173,8 +172,8 @@ void CHyperCube::Think( void )
 
 	if ( radians[3] > 0.0f )
 	{
-		float c = (float) cos( (double) radians[3] );
-		float s = (float) sin( (double) radians[3] );
+		float c = cosf( radians[3] );
+		float s = sinf( radians[3] );
 
 		for ( int i = 0; i < 16; i++ )
 		{
@@ -188,8 +187,8 @@ void CHyperCube::Think( void )
 
 	if ( radians[1] > 0.0f )
 	{
-		float c = (float) cos( (double) radians[1] );
-		float s = (float) sin( (double) radians[1] );
+		float c = cosf( radians[1] );
+		float s = sinf( radians[1] );
 
 		for ( int i = 0; i < 16; i++ )
 		{
@@ -203,8 +202,8 @@ void CHyperCube::Think( void )
 
 	if ( radians[2] > 0.0f )
 	{
-		float c = (float) cos( (double) radians[2] );
-		float s = (float) sin( (double) radians[2] );
+		float c = cosf( radians[2] );
+		float s = sinf( radians[2] );
 
 		for ( int i = 0; i < 16; i++ )
 		{
@@ -218,8 +217,8 @@ void CHyperCube::Think( void )
 
 	if ( radians[4] > 0.0f )
 	{
-		float c = (float) cos( (double) radians[4] );
-		float s = (float) sin( (double) radians[4] );
+		float c = cosf( radians[4] );
+		float s = sinf( radians[4] );
 
 		for ( int i = 0; i < 16; i++ )
 		{
@@ -233,8 +232,8 @@ void CHyperCube::Think( void )
 
 	if ( radians[5] > 0.0f )
 	{
-		float c = (float) cos( (double) radians[5] );
-		float s = (float) sin( (double) radians[5] );
+		float c = cosf( radians[5] );
+		float s = sinf( radians[5] );
 
 		// ZW step updates only Z
 		for ( int i = 0; i < 16; i++ )

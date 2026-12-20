@@ -55,6 +55,7 @@ public:
 class COpenClosableVars
 {
 public:
+	bool KeyValue( KeyValueData *pkvd );
 	void TriggerMoveStartedTargets( CBaseEntity *owner, EntityHandle<CBaseEntity> &activator,
 	                                bool movingUp, bool startOpen );
 	void TriggerMoveFinishedTargets( CBaseEntity *owner, EntityHandle<CBaseEntity> &activator,
@@ -95,6 +96,7 @@ public:
 	bool CheckAttacker( CBaseEntity *attacker );
 	bool CanInstantBreak( CBaseEntity *attacker, int weapon );
 	void LogDamage( float damage, Vector direction );
+	float GetRecentTotalDamage( float &maximum, Vector &direction, float period );
 	void EXPORT Die( void );
 	void CheckDoorFriends( void );
 	bool DoorChangeDirection( void );

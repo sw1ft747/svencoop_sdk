@@ -5,7 +5,7 @@
 #include "server_entvars.h"
 #include "server_support.h"
 
-static edict_t *GetCreateEntityEdict( CBaseEntity *entity )
+edict_t *GetCreateEntityEdict( CBaseEntity *entity )
 {
 	if ( !entity || !entity->pev )
 		return NULL;
@@ -113,6 +113,8 @@ void CTriggerCreateEntity::Use( CBaseEntity *activator, CBaseEntity *caller, USE
 		return;
 	}
 
+	KeyValueLink *entry = m_pKeyValues;
+
 	if ( m_iszCrtEntChildName )
 		entity->pev->targetname = AllocStringLocal( STRING( m_iszCrtEntChildName ) );
 
@@ -120,7 +122,7 @@ void CTriggerCreateEntity::Use( CBaseEntity *activator, CBaseEntity *caller, USE
 	bool anglesSet = false;
 	bool modelFailed = false;
 
-	for ( KeyValueLink *entry = m_pKeyValues; entry; entry = entry->next )
+	for ( ; entry; entry = entry->next )
 	{
 		const char *name = entry->key.szKeyName + 1;
 		const char *sourceName = entry->key.szValue;

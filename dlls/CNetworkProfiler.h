@@ -26,11 +26,11 @@ public:
 
 	void Reset();
 	void Think();
-	void GenerateReport( std::string &output, ReportMode_t mode, unsigned int topN );
-	void OutputToConsole( ReportMode_t mode, unsigned int topN );
-	void OutputToFile( const char *fileName, ReportMode_t mode, unsigned int topN );
-	void OutputUsage( const char *command );
-	bool HandleCommand( const char *command );
+	void GenerateReport( std::string &output, ReportMode_t mode, unsigned int topN ) const;
+	void OutputToConsole( ReportMode_t mode, unsigned int topN ) const;
+	void OutputToFile( const char *fileName, ReportMode_t mode, unsigned int topN ) const;
+	void OutputUsage( const char *command ) const;
+	bool HandleCommand( const char *command ) const;
 
 private:
 	struct UserMsgProfileDataSorter_t
@@ -38,7 +38,7 @@ private:
 		bool operator()( const UserMsgProfileData_t *left, const UserMsgProfileData_t *right ) const;
 	};
 
-	void OutputArrayToString( std::string &output, const UserMsgProfileData_t *const *messages, unsigned int count );
+	void OutputArrayToString( std::string &output, const UserMsgProfileData_t *const *messages, unsigned int count ) const;
 
 	UserMsgProfileData_t        m_UserMessages[MAX_USER_MESSAGES];
 	const UserMsgProfileData_t *m_pUserMessages[MAX_USER_MESSAGES];

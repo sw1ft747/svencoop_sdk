@@ -10,30 +10,8 @@
 
 LINK_ENTITY_TO_CLASS( trigger_hurt_remote, CTriggerHurtRemote );
 
-CBaseEntity *HurtRemoteHandleEntity( EHANDLE &handle )
-{
-	edict_t *entity = handle.Get();
-
-	return entity && !entity->free ? (CBaseEntity *) GET_PRIVATE( entity ) : NULL;
-}
-
-bool HurtRemoteEntityValid( CBaseEntity *entity )
-{
-	return entity && entity->pev && entity->pev->pContainingEntity &&
-	       !entity->pev->pContainingEntity->free && !FNullEnt( entity->pev->pContainingEntity );
-}
-
-void HurtRemoteSetHandle( EHANDLE &handle, CBaseEntity *entity )
-{
-	handle = EHANDLE();
-
-	if ( entity && entity->pev && entity->pev->pContainingEntity && !entity->pev->pContainingEntity->free )
-		handle.Set( entity->pev->pContainingEntity );
-}
-
 CTriggerHurtRemote::CTriggerHurtRemote()
-    : m_bActive( false ), m_flHurtDelay( 0 ), m_flLastSearch( 0 ), m_flArmorDamage( 0 ),
-      m_iDamageType( 0 ), m_iszTargetClass( 0 ), m_hActivator(), m_hCaller(), m_pTargets( NULL )
+    : m_hActivator(), m_hCaller()
 {
 }
 
@@ -85,8 +63,8 @@ void CTriggerHurtRemote::Use( CBaseEntity *activator, CBaseEntity *caller, USE_T
 
 	if ( m_bActive )
 	{
-		HurtRemoteSetHandle( m_hActivator, activator );
-		HurtRemoteSetHandle( m_hCaller, caller );
+		m_hActivator = activator;
+		m_hCaller = caller;
 		m_flLastSearch = 0;
 		Think();
 	}
@@ -125,7 +103,7 @@ void CTriggerHurtRemote::FindTargets( void )
 		{
 			while ( ( target = UTIL_FindEntityByTargetname( target, STRING( pev->target ) ) ) != NULL )
 			{
-				HurtRemoteSetHandle( node->entity, target );
+				node->entity = target;
 				node->next = new TargetNode;
 				node = node->next;
 			}
@@ -145,7 +123,7 @@ void CTriggerHurtRemote::FindTargets( void )
 	{
 		while ( ( target = UTIL_FindEntityByClassname( target, STRING( m_iszTargetClass ) ) ) != NULL )
 		{
-			HurtRemoteSetHandle( node->entity, target );
+			node->entity = target;
 			node->next = new TargetNode;
 			node = node->next;
 		}
@@ -162,12 +140,14 @@ void CTriggerHurtRemote::Think( void )
 
 	for ( TargetNode *node = m_pTargets; node; node = node->next )
 	{
-		CBaseEntity *target = HurtRemoteHandleEntity( node->entity );
+		CBaseEntity *target = node->entity;
 
 		if ( !target )
 			break;
 
-		if ( !HurtRemoteEntityValid( target ) )
+		edict_t *edict = target->edict();
+
+		if ( !edict || edict->free || FNullEnt( edict ) )
 		{
 			m_flLastSearch = 0;
 			continue;
@@ -190,8 +170,8 @@ void CTriggerHurtRemote::Think( void )
 			{
 				target->pev->health = 1;
 
-				CBaseEntity *activator = HurtRemoteHandleEntity( m_hActivator );
-				float damage = pev->dmg > 100.0f ? pev->dmg : 100.0f;
+				CBaseEntity *activator = m_hActivator;
+				float damage = V_max( 100.0f, pev->dmg );
 
 				target->TakeDamage( pev, activator ? activator->pev : pev, damage, m_iDamageType );
 			}
@@ -203,9 +183,9 @@ void CTriggerHurtRemote::Think( void )
 				float armor = target->pev->armorvalue - m_flArmorDamage;
 
 				if ( m_flArmorDamage < 0 )
-					armor = armor < target->pev->armortype ? armor : target->pev->armortype;
+					armor = V_min( target->pev->armortype, armor );
 				else
-					armor = armor > 0 ? armor : 0;
+					armor = V_max( 0.0f, armor );
 
 				target->pev->armorvalue = armor;
 			}
@@ -214,7 +194,7 @@ void CTriggerHurtRemote::Think( void )
 				target->TakeHealth( -pev->dmg, m_iDamageType, 0 );
 			else
 			{
-				CBaseEntity *activator = HurtRemoteHandleEntity( m_hActivator );
+				CBaseEntity *activator = m_hActivator;
 
 				target->TakeDamage( pev, activator ? activator->pev : pev, pev->dmg, m_iDamageType );
 			}

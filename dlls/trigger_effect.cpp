@@ -25,26 +25,7 @@ TYPEDESCRIPTION CTriggerEffect::m_SaveData[] =
 IMPLEMENT_SAVERESTORE( CTriggerEffect, CBaseDelay );
 
 CTriggerEffect::CTriggerEffect()
-    : m_iEffectGlowMode( 0 ),
-      m_vecEffectGlowColor( g_vecZero ),
-      m_iEffectBlockWeaponsMode( 0 ),
-      m_fEffectBlockWeapons( false ),
-      m_iEffectInvulnerableMode( 0 ),
-      m_fEffectInvulnerable( false ),
-      m_iEffectInvisibleMode( 0 ),
-      m_fEffectInvisible( false ),
-      m_iEffectNonSolidMode( 0 ),
-      m_fEffectNonSolid( false ),
-      m_iEffectRespirationMode( 0 ),
-      m_flEffectRespiration( 0 ),
-      m_iEffectGravityMode( 0 ),
-      m_flEffectGravity( 0 ),
-      m_iEffectFrictionMode( 0 ),
-      m_flEffectFriction( 0 ),
-      m_iEffectSpeedMode( 0 ),
-      m_flEffectSpeed( 0 ),
-      m_iEffectDamageMode( 0 ),
-      m_flEffectDamage( 0 )
+	: m_vecEffectGlowColor( 0, 0, 0 )
 {
 }
 
@@ -119,7 +100,7 @@ void CTriggerEffect::KeyValue( KeyValueData *data )
 	{
 		double gravity = atof( data->szValue ) / 100.0;
 
-		m_flEffectGravity = (float) ( gravity > 0.0 ? gravity : 0.0 );
+		m_flEffectGravity = (float) ( gravity < 0.0 ? 0.0 : gravity );
 		data->fHandled = TRUE;
 	}
 	else if ( FStrEq( data->szKeyName, "effect_friction_mode" ) )
@@ -189,21 +170,8 @@ void CTriggerEffect::Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE 
 
 	CBaseEntity *entity = NULL;
 
-	for ( ;; )
-	{
-		edict_t *candidate = FIND_ENTITY_BY_STRING( entity && entity->pev ? entity->edict() : NULL,
-		                                            "targetname", STRING( pev->target ) );
-
-		if ( !candidate || candidate->free || FNullEnt( candidate ) )
-			break;
-
-		entity = (CBaseEntity *) candidate->pvPrivateData;
-
-		if ( !entity )
-			break;
-
+	while ( ( entity = UTIL_FindEntityByTargetname( entity, STRING( pev->target ) ) ) != NULL )
 		SetEffects( entity );
-	}
 }
 
 void CTriggerEffect::SetEffects( CBaseEntity *entity )
@@ -339,14 +307,14 @@ void CTriggerEffect::SetEffects( CBaseEntity *entity )
 			monster->m_flEffectGravity = monster->m_flEffectGravity + m_flEffectGravity;
 			ALERT( at_aiconsole, "trigger_effect target entity #%d [%s] adding gravity %f%%. (X%f Y%f Z%f)\n",
 			       ENTINDEX( entity->edict() ), STRING( entity->pev->classname ),
-			       m_flEffectGravity * 100.0f,
+			       m_flEffectGravity * 100.0,
 			       pev->origin.x, pev->origin.y, pev->origin.z );
 			break;
 		case 2:
 			monster->m_flEffectGravity = monster->m_flEffectGravity - m_flEffectGravity;
 			ALERT( at_aiconsole, "trigger_effect target entity #%d [%s] subtracting gravity %f%%. (X%f Y%f Z%f)\n",
 			       ENTINDEX( entity->edict() ), STRING( entity->pev->classname ),
-			       m_flEffectGravity * 100.0f,
+			       m_flEffectGravity * 100.0,
 			       pev->origin.x, pev->origin.y, pev->origin.z );
 			break;
 	}
@@ -357,14 +325,14 @@ void CTriggerEffect::SetEffects( CBaseEntity *entity )
 			monster->m_flEffectFriction = m_flEffectFriction + monster->m_flEffectFriction;
 			ALERT( at_aiconsole, "trigger_effect target entity #%d [%s] adding friction %f%%. (X%f Y%f Z%f)\n",
 			       ENTINDEX( entity->edict() ), STRING( entity->pev->classname ),
-			       m_flEffectFriction * 100.0f,
+			       m_flEffectFriction * 100.0,
 			       pev->origin.x, pev->origin.y, pev->origin.z );
 			break;
 		case 2:
 			monster->m_flEffectFriction = monster->m_flEffectFriction - m_flEffectFriction;
 			ALERT( at_aiconsole, "trigger_effect target entity #%d [%s] subtracting friction %f%%. (X%f Y%f Z%f)\n",
 			       ENTINDEX( entity->edict() ), STRING( entity->pev->classname ),
-			       m_flEffectFriction * 100.0f,
+			       m_flEffectFriction * 100.0,
 			       pev->origin.x, pev->origin.y, pev->origin.z );
 			break;
 	}
@@ -375,14 +343,14 @@ void CTriggerEffect::SetEffects( CBaseEntity *entity )
 			monster->m_flEffectSpeed = m_flEffectSpeed + monster->m_flEffectSpeed;
 			ALERT( at_aiconsole, "trigger_effect target entity #%d [%s] adding speed %f%%. (X%f Y%f Z%f)\n",
 			       ENTINDEX( entity->edict() ), STRING( entity->pev->classname ),
-			       m_flEffectSpeed * 100.0f,
+			       m_flEffectSpeed * 100.0,
 			       pev->origin.x, pev->origin.y, pev->origin.z );
 			break;
 		case 2:
 			monster->m_flEffectSpeed = monster->m_flEffectSpeed - m_flEffectSpeed;
 			ALERT( at_aiconsole, "trigger_effect target entity #%d [%s] subtracting speed %f%%. (X%f Y%f Z%f)\n",
 			       ENTINDEX( entity->edict() ), STRING( entity->pev->classname ),
-			       m_flEffectSpeed * 100.0f,
+			       m_flEffectSpeed * 100.0,
 			       pev->origin.x, pev->origin.y, pev->origin.z );
 			break;
 	}
@@ -393,14 +361,14 @@ void CTriggerEffect::SetEffects( CBaseEntity *entity )
 			monster->m_flEffectDamage = m_flEffectDamage + monster->m_flEffectDamage;
 			ALERT( at_aiconsole, "trigger_effect target entity #%d [%s] adding damage %f%%. (X%f Y%f Z%f)\n",
 			       ENTINDEX( entity->edict() ), STRING( entity->pev->classname ),
-			       m_flEffectDamage * 100.0f,
+			       m_flEffectDamage * 100.0,
 			       pev->origin.x, pev->origin.y, pev->origin.z );
 			break;
 		case 2:
 			monster->m_flEffectDamage = monster->m_flEffectDamage - m_flEffectDamage;
 			ALERT( at_aiconsole, "trigger_effect target entity #%d [%s] subtracting damage %f%%. (X%f Y%f Z%f)\n",
 			       ENTINDEX( entity->edict() ), STRING( entity->pev->classname ),
-			       m_flEffectDamage * 100.0f,
+			       m_flEffectDamage * 100.0,
 			       pev->origin.x, pev->origin.y, pev->origin.z );
 			break;
 	}

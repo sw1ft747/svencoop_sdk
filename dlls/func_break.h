@@ -17,6 +17,8 @@
 
 #include "attackvectors.h"
 
+bool BreakableHasChargedWrench( CBaseEntity *attacker );
+
 typedef enum
 {
 	expRandom,
@@ -71,7 +73,6 @@ public:
 	void TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType );
 
 	bool IsBreakable( void );
-	BOOL SparkWhenHit( void );
 
 	int DamageDecal( int bitsDamageType );
 
@@ -130,7 +131,7 @@ public:
 	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	void ReceivePush( CBaseEntity *pOther );
 	void ReceivePull( CBaseEntity *pOther );
-	void Move( const Vector &velocity );
+	void Move( Vector velocity );
 	void PlaySound( void );
 	void EXPORT HoverThink( void );
 

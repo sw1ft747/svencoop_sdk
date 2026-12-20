@@ -25,6 +25,7 @@
 #include "cbase.h"
 #include "bmodels.h"
 #include "doors.h"
+#include "sound_message.h"
 
 extern DLL_GLOBAL Vector		g_vecAttackDir;
 
@@ -83,7 +84,7 @@ void CFuncWall::MoveThink( void )
 
 void CFuncWall :: Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
-	if ( ShouldToggle( useType, (int)(pev->frame)) )
+	if ( ShouldToggle( useType, pev->frame != 0 ) )
 		pev->frame = 1 - pev->frame;
 }
 
@@ -116,17 +117,15 @@ void CFuncWallToggle :: TurnOn( void )
 }
 
 
-BOOL CFuncWallToggle :: IsOn( void )
+bool CFuncWallToggle :: IsOn( void )
 {
-	if ( pev->solid == SOLID_NOT )
-		return FALSE;
-	return TRUE;
+	return pev->solid != SOLID_NOT;
 }
 
 
 void CFuncWallToggle :: Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
-	int status = IsOn();
+	bool status = IsOn();
 
 	if ( ShouldToggle( useType, status ) )
 	{
@@ -283,7 +282,7 @@ public:
 	void EXPORT HurtTouch ( CBaseEntity *pOther );
 	void EXPORT RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	void EXPORT Rotate( void );
-	void RampPitchVol (int fUp );
+	void RampPitchVol( bool fUp );
 	void Blocked( CBaseEntity *pOther );
 	virtual void UpdateOnRemove( void );
 	virtual int	ObjectCaps( void ) { return CBaseEntity :: ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
@@ -297,6 +296,8 @@ public:
 	float m_flVolume;
 	float m_pitch;
 	int	  m_sounds;
+	int	  m_iObeyTriggerMode;
+	float m_flNextSoundTime;
 };
 
 TYPEDESCRIPTION	CFuncRotating::m_SaveData[] = 
@@ -332,7 +333,7 @@ void CFuncRotating :: KeyValue( KeyValueData* pkvd)
 	}
 	else if (FStrEq(pkvd->szKeyName, "spawnorigin"))
 	{
-		Vector tmp;
+		Vector tmp( 0, 0, 0 );
 		UTIL_StringToVector( (float *)tmp, pkvd->szValue );
 		if ( tmp != g_vecZero )
 			pev->origin = tmp;
@@ -340,6 +341,11 @@ void CFuncRotating :: KeyValue( KeyValueData* pkvd)
 	else if (FStrEq(pkvd->szKeyName, "sounds"))
 	{
 		m_sounds = atoi(pkvd->szValue);
+		pkvd->fHandled = TRUE;
+	}
+	else if ( FStrEq( pkvd->szKeyName, "m_iObeyTriggerMode" ) )
+	{
+		m_iObeyTriggerMode = atoi( pkvd->szValue ) != 0;
 		pkvd->fHandled = TRUE;
 	}
 	else 
@@ -441,6 +447,7 @@ void CFuncRotating :: Spawn( )
 		SetTouch( &CFuncRotating::HurtTouch );
 	}
 	
+	m_flNextSoundTime = gpGlobals->time;
 	Precache( );
 }
 
@@ -449,59 +456,29 @@ void CFuncRotating :: Precache( void )
 {
 	CBaseEntity::Precache();
 
-	char* szSoundFile = (char*) STRING(pev->message);
+	const char *szSoundFile = STRING( pev->message );
 
-	// set up fan sounds
-
-	if (!FStringNull( pev->message ) && strlen( szSoundFile ) > 0)
+	if ( FStringNull( pev->message ) || !*szSoundFile )
 	{
-		// if a path is set for a wave, use it
-
-		PRECACHE_SOUND(szSoundFile);
-			
-		pev->noiseRunning = ALLOC_STRING(szSoundFile);
-	} else
-	{
-		// otherwise use preset sound
-		switch (m_sounds)
+		switch ( m_sounds )
 		{
-		case 1:
-			PRECACHE_SOUND ("fans/fan1.wav");
-			pev->noiseRunning = ALLOC_STRING("fans/fan1.wav");
-			break;
-		case 2:
-			PRECACHE_SOUND ("fans/fan2.wav");
-			pev->noiseRunning = ALLOC_STRING("fans/fan2.wav");
-			break;
-		case 3:
-			PRECACHE_SOUND ("fans/fan3.wav");
-			pev->noiseRunning = ALLOC_STRING("fans/fan3.wav");
-			break;
-		case 4:
-			PRECACHE_SOUND ("fans/fan4.wav");
-			pev->noiseRunning = ALLOC_STRING("fans/fan4.wav");
-			break;
-		case 5:
-			PRECACHE_SOUND ("fans/fan5.wav");
-			pev->noiseRunning = ALLOC_STRING("fans/fan5.wav");
-			break;
-
-		case 0:
-		default:
-			if (!FStringNull( pev->message ) && strlen( szSoundFile ) > 0)
-			{
-				PRECACHE_SOUND(szSoundFile);
-				
-				pev->noiseRunning = ALLOC_STRING(szSoundFile);
-				break;
-			} else
-			{
-				pev->noiseRunning = ALLOC_STRING("common/null.wav");
-				break;
-			}
+		case 1: szSoundFile = "fans/fan1.wav"; break;
+		case 2: szSoundFile = "fans/fan2.wav"; break;
+		case 3: szSoundFile = "fans/fan3.wav"; break;
+		case 4: szSoundFile = "fans/fan4.wav"; break;
+		case 5: szSoundFile = "fans/fan5.wav"; break;
+		default: szSoundFile = NULL; break;
 		}
 	}
-	
+
+	if ( szSoundFile )
+	{
+		PrecacheSound_Intercept( this, szSoundFile );
+		pev->noiseRunning = AllocStringLocal( szSoundFile );
+	}
+	else
+		pev->noiseRunning = AllocStringLocal( "common/null.wav" );
+
 	if (pev->avelocity != g_vecZero )
 	{
 		// if fan was spinning, and we went through transition or save/restore,
@@ -540,7 +517,7 @@ void CFuncRotating :: HurtTouch ( CBaseEntity *pOther )
 #define FANPITCHMIN		30
 #define FANPITCHMAX		100
 
-void CFuncRotating :: RampPitchVol (int fUp)
+void CFuncRotating :: RampPitchVol( bool fUp )
 {
 
 	Vector vecAVel = pev->avelocity;
@@ -608,7 +585,7 @@ void CFuncRotating :: SpinUp( void )
 	} 
 	else
 	{
-		RampPitchVol(TRUE);
+		RampPitchVol( true );
 	}
 }
 
@@ -649,13 +626,30 @@ void CFuncRotating :: SpinDown( void )
 	} 
 	else
 	{
-		RampPitchVol(FALSE);
+		RampPitchVol( false );
 	}
 }
 
 void CFuncRotating :: Rotate( void )
 {
-	pev->nextthink = pev->ltime + 10;
+	if ( gpGlobals->time >= m_flNextSoundTime )
+	{
+		if ( pev->avelocity == pev->movedir * pev->speed )
+		{
+			EMIT_SOUND_DYN( ENT( pev ), CHAN_STATIC, STRING( pev->noiseRunning ),
+				m_flVolume, m_flAttenuation, SOUNDMSG_SPAWNING | SND_CHANGE_PITCH | SND_CHANGE_VOL, FANPITCHMAX );
+		}
+
+		m_flNextSoundTime = gpGlobals->time + RANDOM_LONG( 16, 32 );
+	}
+
+	for ( int i = 0; i < 3; i++ )
+	{
+		if ( pev->angles[i] > 360 || pev->angles[i] < -360 )
+			pev->angles[i] = fmod( pev->angles[i], 360.0 );
+	}
+
+	pev->nextthink = pev->ltime + 0.1;
 }
 
 //=========================================================
@@ -663,49 +657,39 @@ void CFuncRotating :: Rotate( void )
 //=========================================================
 void CFuncRotating :: RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
-	// is this a brush that should accelerate and decelerate when turned on/off (fan)?
-	if ( FBitSet ( pev->spawnflags, SF_BRUSH_ACCDCC ) )
+	bool moving = pev->avelocity != g_vecZero;
+	bool accelerate = FBitSet( pev->spawnflags, SF_BRUSH_ACCDCC ) != 0;
+	bool start = !m_iObeyTriggerMode || useType == USE_ON || useType == USE_TOGGLE;
+	bool stop = !m_iObeyTriggerMode || useType == USE_OFF || useType == USE_TOGGLE;
+
+	if ( accelerate && start )
 	{
-		// fan is spinning, so stop it.
-		if ( pev->avelocity != g_vecZero )
-		{
-			SetThink ( &CFuncRotating::SpinDown );
-			//EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, (char *)STRING(pev->noiseStop), 
-			//	m_flVolume, m_flAttenuation, 0, m_pitch);
+		bool atSpeed = moving && fabs( pev->avelocity.x ) >= fabs( pev->movedir.x * pev->speed )
+			&& fabs( pev->avelocity.y ) >= fabs( pev->movedir.y * pev->speed )
+			&& fabs( pev->avelocity.z ) >= fabs( pev->movedir.z * pev->speed );
 
-			pev->nextthink = pev->ltime + 0.1;
-		}
-		else// fan is not moving, so start it
+		if ( !atSpeed )
 		{
-			SetThink ( &CFuncRotating::SpinUp );
-			EMIT_SOUND_DYN(ENT(pev), CHAN_STATIC, (char *)STRING(pev->noiseRunning), 
-				0.01, m_flAttenuation, 0, FANPITCHMIN);
-
+			SetThink( &CFuncRotating::SpinUp );
+			EMIT_SOUND_DYN( ENT( pev ), CHAN_STATIC, STRING( pev->noiseRunning ),
+				0.01, m_flAttenuation, 0, FANPITCHMAX );
 			pev->nextthink = pev->ltime + 0.1;
+			return;
 		}
 	}
-	else if ( !FBitSet ( pev->spawnflags, SF_BRUSH_ACCDCC ) )//this is a normal start/stop brush.
+
+	if ( moving && stop )
 	{
-		if ( pev->avelocity != g_vecZero )
-		{
-			// play stopping sound here
-			SetThink ( &CFuncRotating::SpinDown );
-
-			// EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, (char *)STRING(pev->noiseStop), 
-			//	m_flVolume, m_flAttenuation, 0, m_pitch);
-			
-			pev->nextthink = pev->ltime + 0.1;
-			// pev->avelocity = g_vecZero;
-		}
-		else
-		{
-			EMIT_SOUND_DYN(ENT(pev), CHAN_STATIC, (char *)STRING(pev->noiseRunning), 
-				m_flVolume, m_flAttenuation, 0, FANPITCHMAX);
-			pev->avelocity = pev->movedir * pev->speed;
-
-			SetThink( &CFuncRotating::Rotate );
-			Rotate();
-		}
+		SetThink( &CFuncRotating::SpinDown );
+		pev->nextthink = pev->ltime + 0.1;
+	}
+	else if ( !accelerate && start )
+	{
+		EMIT_SOUND_DYN( ENT( pev ), CHAN_STATIC, STRING( pev->noiseRunning ),
+			m_flVolume, m_flAttenuation, 0, FANPITCHMAX );
+		pev->avelocity = pev->movedir * pev->speed;
+		SetThink( &CFuncRotating::Rotate );
+		Rotate();
 	}
 }
 
@@ -714,9 +698,8 @@ void CFuncRotating :: RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller
 // RotatingBlocked - An entity has blocked the brush
 //
 void CFuncRotating :: Blocked( CBaseEntity *pOther )
-
 {
-	pOther->TakeDamage( pev, pev, pev->dmg, DMG_CRUSH);
+	BlockedByEntity( pOther, pev->dmg );
 }
 
 void CFuncRotating::UpdateOnRemove( void )
@@ -736,6 +719,8 @@ void CFuncRotating::UpdateOnRemove( void )
 class CPendulum : public CBaseEntity
 {
 public:
+	CPendulum() : m_center( 0, 0, 0 ), m_start( 0, 0, 0 ) {}
+
 	void	Spawn ( void );
 	void	KeyValue( KeyValueData *pkvd );
 	void	EXPORT Swing( void );

@@ -50,25 +50,15 @@ bool SetOriginValidEntity( CBaseEntity *entity )
 
 	edict_t *edict = entity->edict();
 
-	return edict && !edict->free && CBaseEntity::Instance( edict ) != NULL;
+	return edict && !edict->free && !FNullEnt( edict );
 }
 
 CTriggerSetOrigin::CTriggerSetOrigin()
-    : m_vecOffset( 0, 0, 0 ), m_vecAngleOffset( 0, 0, 0 ),
-      m_bInvertX( false ), m_bInvertY( false ), m_bInvertZ( false ), m_iKnownCount( 0 ),
-      m_TriggerState( USE_OFF ), m_iszCopyPointer( iStringNull ), m_bActive( false ), m_bSetupPending( false )
+    : m_hSource(), m_hEntities(), m_vecOffset( 0, 0, 0 ), m_vecAngleOffset( 0, 0, 0 ),
+      m_hActivator(), m_hCaller()
 {
-	m_hSource = NULL;
-	m_hActivator = NULL;
-	m_hCaller = NULL;
-	m_flDelay = 0;
-	m_iszKillTarget = iStringNull;
-
 	for ( int i = 0; i < MAX_ENTITIES; i++ )
-	{
-		m_hEntities[i] = NULL;
 		m_vecRelativeOffsets[i] = g_vecZero;
-	}
 }
 
 void CTriggerSetOrigin::OnCreate( void )
@@ -236,12 +226,16 @@ void CTriggerSetOrigin::SetupEntities( void )
 
 		SetOriginStoreHandle( m_hEntities[m_iKnownCount], target );
 
+		source = SetOriginHandleEntity( m_hSource );
+
+		if ( !source )
+			continue;
+
 		Vector relative = target->pev->origin - source->pev->origin;
 		Vector forward, right, up;
 
 		AngleVectors( source->pev->angles, &forward, &right, &up );
 
-		// Cache the per-component basis sums used by the follow update
 		m_vecRelativeOffsets[m_iKnownCount].x = ( ( right.x + forward.x ) + up.x ) * relative.x;
 		m_vecRelativeOffsets[m_iKnownCount].y = ( up.y + ( right.y + forward.y ) ) * relative.y;
 		m_vecRelativeOffsets[m_iKnownCount].z = ( up.z + ( right.z + forward.z ) ) * relative.z;
@@ -344,14 +338,14 @@ void CTriggerSetOrigin::UpdateTick( void )
 		UpdateKnownEntities();
 }
 
+CTriggerSetOriginManager *g_pTriggerSetOriginManager = NULL;
+
 CTriggerSetOriginManager *CTriggerSetOriginManager::GetInstance( void )
 {
-	static CTriggerSetOriginManager *manager = NULL;
+	if ( !g_pTriggerSetOriginManager )
+		g_pTriggerSetOriginManager = new CTriggerSetOriginManager;
 
-	if ( !manager )
-		manager = new CTriggerSetOriginManager;
-
-	return manager;
+	return g_pTriggerSetOriginManager;
 }
 
 void CTriggerSetOriginManager::Add( CTriggerSetOrigin *entity )

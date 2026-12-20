@@ -120,7 +120,7 @@ public:
 		String::CompareType compareType = String::DEFAULT_COMPARE) const;
 	unsigned int Find(const CString &text, unsigned int start = 0,
 		String::CompareType compareType = String::DEFAULT_COMPARE) const;
-	unsigned int RFind(char character, unsigned int start = INVALID_INDEX,
+	unsigned int RFind(char character, unsigned int start = 0,
 		String::CompareType compareType = String::DEFAULT_COMPARE) const;
 	unsigned int RFind(const char *text, unsigned int start = INVALID_INDEX,
 		String::CompareType compareType = String::DEFAULT_COMPARE) const;
@@ -178,5 +178,7 @@ CString operator+(const CString &left, long long right);
 CString operator+(const CString &left, unsigned long long right);
 CString operator+(const CString &left, float right);
 CString operator+(const CString &left, double right);
+bool operator==(const char *left, const CString &right);
+bool operator!=(const char *left, const CString &right);
 
 #endif

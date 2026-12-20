@@ -123,6 +123,7 @@ private:
 	friend class CASArguments;
 	friend class CASBaseCallable;
 	friend class CASContextPool;
+	friend class CASInstanceTracker;
 	friend class CASScriptInfo;
 	friend class CASTextMenu;
 	friend class CASVote;

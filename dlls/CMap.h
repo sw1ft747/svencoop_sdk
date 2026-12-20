@@ -30,7 +30,6 @@ public:
 	const char *GetForcedPlayerModel(unsigned int index) const;
 	void InitializeForcedPlayerModels(const char *models);
 	void Initialize(void);
-	void LoadMapScriptConfigs(void);
 
 	CCfgFile *LoadGenericConfigFile(const char *fileName, bool skill);
 	bool LoadSkillFile(const char *fileName);

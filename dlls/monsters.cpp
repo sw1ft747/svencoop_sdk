@@ -3167,11 +3167,6 @@ void CBaseMonster::ApplyEffects( void )
 	player->UpdatePlayerSpeed();
 }
 
-void CBaseMonster::Precache( void )
-{
-	CBaseEntity::Precache();
-}
-
 bool CBaseMonster::AreBaseReviveConditionsMet( void )
 {
 	return !m_fIsNotRevivable && !IsAlive() && m_pfnThink != NULL;
@@ -5736,7 +5731,7 @@ CBaseEntity *CBaseMonster::DropItem( CBaseEntity *item, const Vector &position, 
 	CBasePickupObject *pickup = dynamic_cast<CBasePickupObject *>( item );
 
 	if ( pickup )
-		pickup->m_iUnknown180 = 3;
+		pickup->m_dropType = 3;
 
 	return item;
 }

@@ -143,7 +143,7 @@ void CPathTrack :: KeyValue( KeyValueData *pkvd )
 {
 	if (FStrEq(pkvd->szKeyName, "altpath"))
 	{
-		m_altName = ALLOC_STRING(pkvd->szValue);
+		m_altName = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "newspeed" ) )
@@ -250,7 +250,7 @@ void CPathTrack::Activate( void )
 		Link();
 }
 
-CPathTrack	*CPathTrack :: ValidPath( CPathTrack	*ppath, int testFlag )
+CPathTrack	*CPathTrack :: ValidPath( CPathTrack *ppath, bool testFlag )
 {
 	if ( !ppath )
 		return NULL;
@@ -301,7 +301,7 @@ void CPathTrack::SetPrevious( CPathTrack *pprev )
 
 
 // Assumes this is ALWAYS enabled
-CPathTrack *CPathTrack :: LookAhead( Vector *origin, float dist, int move )
+CPathTrack *CPathTrack :: LookAhead( Vector *origin, float dist, bool move )
 {
 	CPathTrack *pcurrent;
 	float originalDist = dist;
@@ -526,7 +526,7 @@ int CPathTrack::GetGoalDirection( int goalName, CBaseEntity *train )
 CPathTrack *CPathTrack::Instance( edict_t *pent )
 { 
 	if ( FClassnameIs( pent, "path_track" ) )
-		return (CPathTrack *)GET_PRIVATE(pent);
+		return (CPathTrack *)CBaseEntity::Instance( pent );
 	return NULL;
 }
 

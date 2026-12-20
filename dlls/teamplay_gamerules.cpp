@@ -24,17 +24,20 @@
 #include	"teamplay_gamerules.h"
 #include	"game.h"
 #include	"server_support.h"
+#include	"user_messages.h"
 
-static char team_names[MAX_TEAMS][MAX_TEAMNAME_LENGTH];
-static int team_scores[MAX_TEAMS];
-static int num_teams = 0;
+char team_names[MAX_TEAMS][MAX_TEAMNAME_LENGTH];
+int team_scores[MAX_TEAMS];
+int num_teams = 0;
+int g_iLastTeamFrags;
+int g_iLastTeamTime;
 
-extern DLL_GLOBAL BOOL		g_fGameOver;
+extern DLL_GLOBAL bool		g_fGameOver;
 
 CHalfLifeTeamplay :: CHalfLifeTeamplay()
 {
-	m_DisableDeathMessages = FALSE;
-	m_DisableDeathPenalty = FALSE;
+	m_DisableDeathMessages = false;
+	m_DisableDeathPenalty = false;
 
 	memset( team_names, 0, sizeof(team_names) );
 	memset( team_scores, 0, sizeof(team_scores) );
@@ -44,7 +47,7 @@ CHalfLifeTeamplay :: CHalfLifeTeamplay()
 	m_szTeamList[0] = 0;
 
 	// Cache this because the team code doesn't want to deal with changing this in the middle of a game
-	strncpy( m_szTeamList, teamlist.string, TEAMPLAY_TEAMLISTLENGTH );
+	UTIL_CopyString( m_szTeamList, teamlist.string, sizeof( m_szTeamList ) );
 
 	edict_t *pWorld = INDEXENT(0);
 	if ( pWorld && pWorld->v.team )
@@ -54,34 +57,21 @@ CHalfLifeTeamplay :: CHalfLifeTeamplay()
 			const char *pTeamList = STRING(pWorld->v.team);
 			if ( pTeamList && strlen(pTeamList) )
 			{
-				strncpy( m_szTeamList, pTeamList, TEAMPLAY_TEAMLISTLENGTH );
+				UTIL_CopyString( m_szTeamList, pTeamList, sizeof( m_szTeamList ) );
 			}
 		}
 	}
-	// Has the server set teams
-	if ( strlen( m_szTeamList ) )
-		m_teamLimit = TRUE;
-	else
-		m_teamLimit = FALSE;
+	m_teamLimit = m_szTeamList[0] != 0;
 
 	RecountTeams();
 }
 
 extern cvar_t timeleft, fragsleft;
 
-#include "voice_gamemgr.h"
-extern CVoiceGameMgr	g_VoiceGameMgr;
-
 void CHalfLifeTeamplay :: Think ( void )
 {
-	///// Check game rules /////
-	static int last_frags;
-	static int last_time;
-
 	int frags_remaining = 0;
 	int time_remaining = 0;
-
-	g_VoiceGameMgr.Update(gpGlobals->frametime);
 
 	if ( g_fGameOver )   // someone else quit the game already
 	{
@@ -124,19 +114,19 @@ void CHalfLifeTeamplay :: Think ( void )
 	}
 
 	// Updates when frags change
-	if ( frags_remaining != last_frags )
+	if ( frags_remaining != g_iLastTeamFrags )
 	{
 		g_engfuncs.pfnCvar_DirectSet( &fragsleft, UTIL_VarArgs( "%i", frags_remaining ) );
 	}
 
 	// Updates once per second
-	if ( timeleft.value != last_time )
+	if ( timeleft.value != g_iLastTeamTime )
 	{
 		g_engfuncs.pfnCvar_DirectSet( &timeleft, UTIL_VarArgs( "%i", time_remaining ) );
 	}
 
-	last_frags = frags_remaining;
-	last_time  = time_remaining;
+	g_iLastTeamFrags = frags_remaining;
+	g_iLastTeamTime  = time_remaining;
 }
 
 //=========================================================
@@ -154,12 +144,6 @@ BOOL CHalfLifeTeamplay :: ClientCommand( CBasePlayer *pPlayer, const char *pcmd 
 	return FALSE;
 }
 
-extern int gmsgGameMode;
-extern int gmsgSayText;
-extern int gmsgTeamInfo;
-extern int gmsgTeamNames;
-extern int gmsgScoreInfo;
-
 void CHalfLifeTeamplay :: UpdateGameMode( CBasePlayer *pPlayer )
 {
 	MESSAGE_BEGIN( MSG_ONE, gmsgGameMode, NULL, pPlayer->edict() );
@@ -172,7 +156,7 @@ const char *CHalfLifeTeamplay::SetDefaultPlayerTeam( CBasePlayer *pPlayer )
 {
 	// copy out the team name from the model
 	char *mdls = g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "model" );
-	strncpy( pPlayer->m_szTeamName, mdls, TEAM_NAME_LENGTH );
+	UTIL_CopyString( pPlayer->m_szTeamName, mdls, sizeof( pPlayer->m_szTeamName ) );
 
 	RecountTeams();
 
@@ -189,7 +173,7 @@ const char *CHalfLifeTeamplay::SetDefaultPlayerTeam( CBasePlayer *pPlayer )
 		{
 			pTeamName = TeamWithFewestPlayers();
 		}
-		strncpy( pPlayer->m_szTeamName, pTeamName, TEAM_NAME_LENGTH );
+		UTIL_CopyString( pPlayer->m_szTeamName, pTeamName, sizeof( pPlayer->m_szTeamName ) );
 	}
 
 	return pPlayer->m_szTeamName;
@@ -206,15 +190,6 @@ void CHalfLifeTeamplay::InitHUD( CBasePlayer *pPlayer )
 	SetDefaultPlayerTeam( pPlayer );
 	CHalfLifeMultiplay::InitHUD( pPlayer );
 
-	// Send down the team names
-	MESSAGE_BEGIN( MSG_ONE, gmsgTeamNames, NULL, pPlayer->edict() );  
-		WRITE_BYTE( num_teams );
-		for ( i = 0; i < num_teams; i++ )
-		{
-			WRITE_STRING( team_names[ i ] );
-		}
-	MESSAGE_END();
-
 	RecountTeams();
 
 	char *mdls = g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "model" );
@@ -222,16 +197,15 @@ void CHalfLifeTeamplay::InitHUD( CBasePlayer *pPlayer )
 	char text[1024];
 	if ( !strcmp( mdls, pPlayer->m_szTeamName ) )
 	{
-		sprintf( text, "* you are on team \'%s\'\n", pPlayer->m_szTeamName );
+		UTIL_FormatString( text, sizeof( text ), "* you are on team \'%s\'\n", pPlayer->m_szTeamName );
 	}
 	else
 	{
-		sprintf( text, "* assigned to team %s\n", pPlayer->m_szTeamName );
+		UTIL_FormatString( text, sizeof( text ), "* assigned to team %s\n", pPlayer->m_szTeamName );
 	}
 
 	ChangePlayerTeam( pPlayer, pPlayer->m_szTeamName, FALSE, FALSE );
 	UTIL_SayText( text, pPlayer );
-	int clientIndex = pPlayer->entindex();
 	RecountTeams();
 	// update this player with all the other players team info
 	// loop through all active players and send their team info to the new client
@@ -249,7 +223,7 @@ void CHalfLifeTeamplay::InitHUD( CBasePlayer *pPlayer )
 }
 
 
-void CHalfLifeTeamplay::ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTeamName, BOOL bKill, BOOL bGib )
+void CHalfLifeTeamplay::ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTeamName, bool bKill, bool bGib )
 {
 	int damageFlags = DMG_GENERIC;
 	int clientIndex = pPlayer->entindex();
@@ -266,18 +240,18 @@ void CHalfLifeTeamplay::ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTea
 	if ( bKill )
 	{
 		// kill the player,  remove a death,  and let them start on the new team
-		m_DisableDeathMessages = TRUE;
-		m_DisableDeathPenalty = TRUE;
+		m_DisableDeathMessages = true;
+		m_DisableDeathPenalty = true;
 
 		entvars_t *pevWorld = VARS( INDEXENT(0) );
 		pPlayer->TakeDamage( pevWorld, pevWorld, 900, damageFlags );
 
-		m_DisableDeathMessages = FALSE;
-		m_DisableDeathPenalty = FALSE;
+		m_DisableDeathMessages = false;
+		m_DisableDeathPenalty = false;
 	}
 
 	// copy out the team name from the model
-	strncpy( pPlayer->m_szTeamName, pTeamName, TEAM_NAME_LENGTH );
+	UTIL_CopyString( pPlayer->m_szTeamName, pTeamName, sizeof( pPlayer->m_szTeamName ) );
 
 	g_engfuncs.pfnSetClientKeyValue( clientIndex, g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "model", pPlayer->m_szTeamName );
 	g_engfuncs.pfnSetClientKeyValue( clientIndex, g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "team", pPlayer->m_szTeamName );
@@ -309,7 +283,7 @@ void CHalfLifeTeamplay::ClientUserInfoChanged( CBasePlayer *pPlayer, char *infob
 
 		g_engfuncs.pfnSetClientKeyValue( clientIndex, g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "model", pPlayer->m_szTeamName );
 		g_engfuncs.pfnSetClientKeyValue( clientIndex, g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "team", pPlayer->m_szTeamName );
-		sprintf( text, "* Not allowed to change teams in this game!\n" );
+		UTIL_FormatString( text, sizeof( text ), "* Not allowed to change teams in this game!\n" );
 		UTIL_SayText( text, pPlayer );
 		return;
 	}
@@ -319,14 +293,14 @@ void CHalfLifeTeamplay::ClientUserInfoChanged( CBasePlayer *pPlayer, char *infob
 		int clientIndex = pPlayer->entindex();
 
 		g_engfuncs.pfnSetClientKeyValue( clientIndex, g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "model", pPlayer->m_szTeamName );
-		sprintf( text, "* Can't change team to \'%s\'\n", mdls );
+		UTIL_FormatString( text, sizeof( text ), "* Can't change team to \'%s\'\n", mdls );
 		UTIL_SayText( text, pPlayer );
-		sprintf( text, "* Server limits teams to \'%s\'\n", m_szTeamList );
+		UTIL_FormatString( text, sizeof( text ), "* Server limits teams to \'%s\'\n", m_szTeamList );
 		UTIL_SayText( text, pPlayer );
 		return;
 	}
 	// notify everyone of the team change
-	sprintf( text, "* %s has changed to team \"%s\"\n", STRING(pPlayer->pev->netname), mdls );
+	UTIL_FormatString( text, sizeof( text ), "* %s has changed to team \"%s\"\n", STRING(pPlayer->pev->netname), mdls );
 	UTIL_SayTextAll( text, pPlayer );
 
 	UTIL_LogPrintf( "\"%s\" changed to team \"%s\"\n",
@@ -337,8 +311,6 @@ void CHalfLifeTeamplay::ClientUserInfoChanged( CBasePlayer *pPlayer, char *infob
 	// recound stuff
 	RecountTeams();
 }
-
-extern int gmsgDeathMsg;
 
 //=========================================================
 // Deathnotice. 
@@ -394,7 +366,7 @@ BOOL CHalfLifeTeamplay::FPlayerCanTakeDamage( CBasePlayer *pPlayer, CBaseEntity 
 	if ( pAttacker && PlayerRelationship( pPlayer, pAttacker ) == GR_TEAMMATE )
 	{
 		// my teammate hit me.
-		if ( (friendlyfire.value == 0) && (pAttacker != pPlayer) )
+		if ( CVAR_GET_FLOAT( "mp_friendlyfire" ) == 0 && pAttacker != pPlayer )
 		{
 			// friendly fire is off, and this hit came from someone other than myself,  then don't get hurt
 			return FALSE;
@@ -542,31 +514,32 @@ const char *CHalfLifeTeamplay::TeamWithFewestPlayers( void )
 //=========================================================
 void CHalfLifeTeamplay::RecountTeams( void )
 {
-	char	*pName;
 	char	teamlist[TEAMPLAY_TEAMLISTLENGTH];
 
 	// loop through all teams, recounting everything
 	num_teams = 0;
 
-	// Copy all of the teams from the teamlist
-	// make a copy because strtok is destructive
-	strcpy( teamlist, m_szTeamList );
-	pName = teamlist;
-	pName = strtok( pName, ";" );
-	while ( pName != NULL && *pName )
+	UTIL_CopyString( teamlist, m_szTeamList, sizeof( teamlist ) );
+
+	char *pName = teamlist;
+	while ( pName && *pName )
 	{
-		if ( GetTeamIndex( pName ) < 0 )
+		char *next = strchr( pName, ';' );
+		if ( next )
+			*next++ = 0;
+
+		if ( *pName && GetTeamIndex( pName ) < 0 )
 		{
-			strcpy( team_names[num_teams], pName );
+			UTIL_CopyString( team_names[num_teams], pName, sizeof( team_names[num_teams] ) );
 			num_teams++;
 		}
-		pName = strtok( NULL, ";" );
+		pName = next;
 	}
 
 	if ( num_teams < 2 )
 	{
 		num_teams = 0;
-		m_teamLimit = FALSE;
+		m_teamLimit = false;
 	}
 
 	// Sanity check
@@ -591,7 +564,7 @@ void CHalfLifeTeamplay::RecountTeams( void )
 					tm = num_teams;
 					num_teams++;
 					team_scores[tm] = 0;
-					strncpy( team_names[tm], pTeamName, MAX_TEAMNAME_LENGTH );
+					UTIL_CopyString( team_names[tm], pTeamName, sizeof( team_names[tm] ) );
 				}
 			}
 

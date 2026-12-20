@@ -4,6 +4,8 @@
 class CTriggerEntityIterator : public CBaseEntity
 {
 public:
+	CTriggerEntityIterator();
+
 	void Spawn( void ) override;
 	void KeyValue( KeyValueData *pkvd ) override;
 	void *GetKeyValue( const char *name, entvartype_s &type ) override;

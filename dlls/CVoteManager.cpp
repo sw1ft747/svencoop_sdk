@@ -114,7 +114,7 @@ bool CVoteManager::CanStartNewVote( CBasePlayer *player, VOTETYPE type ) const
 	if ( player->m_flNextVoteTime != 0.0f && player->m_flNextVoteTime > gpGlobals->time )
 		return false;
 
-	if ( player->CanStartNextVote( VOTE_NONE ) || !( CVAR_GET_FLOAT( "sv_cheats" ) < 1.0f ) )
+	if ( player->CanStartNextVote( VOTE_NONE ) || CVAR_GET_FLOAT( "sv_cheats" ) >= 1.0f )
 		return true;
 
 	return CVAR_GET_FLOAT( "sv_cheats" ) == 0.0f && CServer::GetInstance()->GetPlayerCount() > 1;
@@ -187,7 +187,7 @@ void CVoteManager::ShowVoteMenu( CBasePlayer *player, const char *text, VOTETYPE
 	WRITE_STRING( yes );
 	WRITE_STRING( no );
 	MESSAGE_END();
-	ClientPrint( player->pev, HUD_PRINTCONSOLE, "Type 'voteyes' or 'voteno' in console to vote now.\n" );
+	ClientPrint( player->pev, HUD_PRINTNOTIFY, "Type 'voteyes' or 'voteno' in console to vote now.\n" );
 }
 
 void CVoteManager::ShowVoteMenu_All( const char *text, VOTETYPE type, const char *yes, const char *no )
@@ -209,19 +209,19 @@ void CVoteManager::StartCustomVote( CBaseVote *vote )
 	if ( !vote )
 		return;
 
-	if ( FActiveVote() || (float) ( m_flVoteEndTime + 1.0 ) > gpGlobals->time )
+	if ( FActiveVote() || m_flVoteEndTime + 1.0f > gpGlobals->time )
 	{
-		vote->VoteBlocked( (float) ( m_flVoteEndTime + 1.0 ) );
+		vote->VoteBlocked( m_flVoteEndTime + 1.0f );
 		return;
 	}
 
 	InitVoteVars();
 	m_pCustomVote = vote;
 	vote->AddRef();
-	float length = vote->GetVoteLength();
+	float start = gpGlobals->time;
 
-	m_flVoteEndTime = length + gpGlobals->time;
-	m_flNextVoteTime = (float) ( m_flVoteEndTime + 2.0 );
+	m_flVoteEndTime = start + vote->GetVoteLength();
+	m_flNextVoteTime = m_flVoteEndTime + 2.0f;
 	UTIL_LogPrintf( "Started custom vote: %s\n", vote->GetName() );
 
 	const char *no = vote->GetNoText();
@@ -428,14 +428,14 @@ void CVoteManager::EndVote()
 	}
 	else
 	{
-		bool failed = percentage < PercentageNeeded( m_iVoteType );
-		const char *status = failed ? "failed" : "succeeded";
+		bool passed = percentage >= PercentageNeeded( m_iVoteType );
 
 		if ( m_szVotedMap[0] )
 		{
 			UTIL_LogPrintf( "Vote for map change to \"%s\" finished, %s. (%0.3f%% reached, needed %0.3f%%.)\n",
-			                m_szVotedMap, failed ? "but failed" : "succeeded", percentage, PercentageNeeded( m_iVoteType ) );
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "Vote for map change to \"%s\" %s.\n", m_szVotedMap, status ) );
+			                m_szVotedMap, passed ? "succeeded" : "but failed", percentage, PercentageNeeded( m_iVoteType ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, passed ? "Vote for map change to \"%s\" succeeded.\n"
+			                                            : "Vote for map change to \"%s\" failed.\n", m_szVotedMap );
 		}
 		else if ( m_szVotedAuthId[0] )
 		{
@@ -444,21 +444,23 @@ void CVoteManager::EndVote()
 			                      : PlayerLogString( m_szVotedPlayerName, NULL, m_szVotedAuthId );
 
 			UTIL_LogPrintf( "Vote against player \"%s\" finished, %s. (%0.3f%% reached, needed %0.3f%%.)\n",
-			                log, failed ? "but failed" : "succeeded", percentage, PercentageNeeded( m_iVoteType ) );
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "Vote against player \"%s\" %s.\n", m_szVotedPlayerName, status ) );
+			                log, passed ? "succeeded" : "but failed", percentage, PercentageNeeded( m_iVoteType ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, passed ? "Vote against player \"%s\" succeeded.\n"
+			                                            : "Vote against player \"%s\" failed.\n", m_szVotedPlayerName );
 		}
 		else if ( m_iVoteType != VOTE_NONE )
 		{
 			UTIL_LogPrintf( "Vote to change classic/survival mode finished, %s. (%0.3f%% reached, needed %0.3f%%.)\n",
-			                failed ? "but failed" : "succeeded", percentage, PercentageNeeded( m_iVoteType ) );
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "Vote to change classic/survival mode %s.\n", status ) );
+			                passed ? "succeeded" : "but failed", percentage, PercentageNeeded( m_iVoteType ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, passed ? "Vote to change classic/survival mode succeeded.\n"
+			                                            : "Vote to change classic/survival mode failed.\n" );
 		}
 		else
 		{
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, failed ? "Vote failed.\n" : "Vote succeeded.\n" );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, passed ? "Vote succeeded.\n" : "Vote failed.\n" );
 		}
 
-		if ( !failed && !PerformVoteAction( m_iVoteType ) )
+		if ( passed && !PerformVoteAction( m_iVoteType ) )
 			UTIL_LogPrintf( "Failed to perform vote action!\n" );
 	}
 
@@ -477,34 +479,35 @@ void CVoteManager::StartVote( VOTETYPE type, CBaseEntity *initiator, const char 
 
 	if ( !CanStartNewVote( player, type ) )
 	{
-		float remaining = V_max( m_flNextVoteTime - gpGlobals->time, player->TimeToStartNextVote() );
+		float playerWait = player->TimeToStartNextVote();
+		float remaining = V_max( playerWait, m_flNextVoteTime - gpGlobals->time );
 
-		remaining = remaining >= 0.0f ? V_max( m_flNextVoteTime - gpGlobals->time, player->TimeToStartNextVote() ) : 0.0f;
+		remaining = remaining > 0.0f ? (int) remaining : 0;
 		ClientPrint( player->pev, HUD_PRINTCENTER, UTIL_VarArgs( "Can't start vote yet, wait %.1f seconds.", remaining ) );
 		ClientPrint( player->pev, HUD_PRINTCONSOLE, UTIL_VarArgs( "You must wait %.1f seconds before\nstarting a new vote.\n", remaining ) );
 		return;
 	}
 
-	if ( player->m_flNextMiscCommandTime > gpGlobals->time )
+	if ( player->m_flNextClientCommandTime > gpGlobals->time )
 	{
-		float remaining = player->m_flNextMiscCommandTime - gpGlobals->time;
+		float remaining = player->m_flNextClientCommandTime - gpGlobals->time;
 
 		ClientPrint( player->pev, HUD_PRINTCENTER, UTIL_VarArgs( "Can't start vote yet, try again in %.1f seconds.", remaining ) );
 		ClientPrint( player->pev, HUD_PRINTCONSOLE, UTIL_VarArgs( "You must wait %.1f seconds before\ntrying a new vote.\n", remaining ) );
 		return;
 	}
 
-	player->m_flNextMiscCommandTime = gpGlobals->time + 4.0f;
+	player->m_flNextClientCommandTime = gpGlobals->time + 4.0f;
 	InitVoteVars();
 
 	const char *typeName = GetVoteTypeName( type );
 
 	SetVotedPlayer( UTIL_CBasePlayerByName( argument, true ) );
 
-	float required = PercentageNeeded( type );
-	float needed = required >= -1.0f ? required : -1.0f;
+	float needed = PercentageNeeded( type );
 
-	needed = required <= 100.0f ? needed : 100.0f;
+	if ( needed > 100.0f )
+		needed = 100.0f;
 
 	if ( needed < 0.0f )
 	{
@@ -556,14 +559,14 @@ void CVoteManager::StartVote( VOTETYPE type, CBaseEntity *initiator, const char 
 		case VOTE_KICK:
 		case VOTE_BAN:
 		{
-			const char *action = type == VOTE_KILL ? "kill" : type == VOTE_KICK ? "kick"
-			                                                                    : "ban";
-
 			UTIL_LogPrintf( type == VOTE_KILL   ? "\"%s\" started a kill vote against \"%s\"\n"
 			                : type == VOTE_KICK ? "\"%s\" started a kick vote against \"%s\".\n"
 			                                    : "\"%s\" started a ban vote against \"%s\".\n",
 			                PlayerLog( player->edict() ), PlayerLog( VotedPlayer()->edict() ) );
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "Vote to %s \"%s\" started by \"%s\".\n", action, argument, STRING( player->pev->netname ) ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, type == VOTE_KILL   ? "Vote to kill \"%s\" started by \"%s\".\n"
+			                                      : type == VOTE_KICK ? "Vote to kick \"%s\" started by \"%s\".\n"
+			                                                          : "Vote to ban \"%s\" started by \"%s\".\n",
+			                     argument, STRING( player->pev->netname ) );
 			subject = STRING( VotedPlayer()->pev->netname );
 			menu = type == VOTE_KILL   ? "Would you like to kill \"%s\"? (%.0f percent needed.)"
 			       : type == VOTE_KICK ? "Would you like to kick \"%s\" from the server? (%.0f percent needed.)"
@@ -579,7 +582,7 @@ void CVoteManager::StartVote( VOTETYPE type, CBaseEntity *initiator, const char 
 				return;
 			}
 
-			UTIL_LogPrintf( "\"%s\" started a map vote for \"%s\".\n", PlayerLog( player->edict() ), m_szVotedMap );
+			UTIL_LogPrintf( "\"%s\" started a map vote for \"%s\".\n", PlayerLog( player->edict() ), argument );
 			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "Vote for map \"%s\" started by \"%s\".\n", argument, STRING( player->pev->netname ) );
 			subject = m_szVotedMap;
 			menu = "Would you like to change the map to \"%s\"? (%.0f percent needed.)";
@@ -598,7 +601,6 @@ void CVoteManager::StartVote( VOTETYPE type, CBaseEntity *initiator, const char 
 				return;
 			}
 
-			// Fall through to the shared mode-vote presentation
 		case VOTE_SURVIVALMODE:
 		{
 			if ( type == VOTE_SURVIVALMODE && !CSurvivalMode::GetInstance()->MapSupportEnabled() )
@@ -612,7 +614,9 @@ void CVoteManager::StartVote( VOTETYPE type, CBaseEntity *initiator, const char 
 
 			subject = enabled ? "disable" : "enable";
 			UTIL_LogPrintf( "\"%s\" started a vote to %s %s mode.\n", PlayerLog( player->edict() ), subject, mode );
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "%s %s mode started by \"%s\".\n", enabled ? "Disable" : "Enable", mode, STRING( player->pev->netname ) ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, type == VOTE_CLASSICMODE ? "%s classic mode started by \"%s\".\n"
+			                                                               : "%s survival mode started by \"%s\".\n",
+			                     enabled ? "Disable" : "Enable", STRING( player->pev->netname ) );
 			menu = type == VOTE_CLASSICMODE ? "Would you like to %s classic mode? (%.0f percent needed.)" : "Would you like to %s survival mode? (%.0f percent needed.)";
 			break;
 		}
@@ -690,7 +694,7 @@ bool CVoteManager::ClientCommand( CBasePlayer *player, const char *command )
 	{
 		float remaining = m_flVoteEndTime - gpGlobals->time;
 
-		ClientPrint( player->pev, HUD_PRINTCONSOLE, UTIL_VarArgs( "Vote info:\n Active %s\nSeconds Left %f\n Yes: %d No: %d\n", FActiveVote() ? "Yes" : "No", remaining > 0.0f ? remaining : 0.0f, m_iVotesYes, m_iVotesNo ) );
+		ClientPrint( player->pev, HUD_PRINTCONSOLE, UTIL_VarArgs( "Vote info:\n Active %s\nSeconds Left %f\n Yes: %d No: %d\n", FActiveVote() ? "Yes" : "No", remaining < 0.0f ? 0.0f : remaining, m_iVotesYes, m_iVotesNo ) );
 	}
 	else
 		return false;

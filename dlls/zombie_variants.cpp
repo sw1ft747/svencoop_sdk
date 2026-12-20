@@ -12,26 +12,26 @@ extern cvar_t sk_zombie_soldier_health;
 extern cvar_t sk_zombie_soldier_dmg_one_slash;
 extern cvar_t sk_zombie_soldier_dmg_both_slash;
 
-static const char *zombieHitSounds[] =
+const char *zombieHitSounds[] =
 {
 	"zombie/claw_strike1.wav",
 	"zombie/claw_strike2.wav",
 	"zombie/claw_strike3.wav"
 };
 
-static const char *zombieMissSounds[] =
+const char *zombieMissSounds[] =
 {
 	"zombie/claw_miss1.wav",
 	"zombie/claw_miss2.wav"
 };
 
-static const char *zombieAttackSounds[] =
+const char *zombieAttackSounds[] =
 {
 	"zombie/zo_attack1.wav",
 	"zombie/zo_attack2.wav"
 };
 
-static const char *zombieIdleSounds[] =
+const char *zombieIdleSounds[] =
 {
 	"zombie/zo_idle1.wav",
 	"zombie/zo_idle2.wav",
@@ -39,40 +39,40 @@ static const char *zombieIdleSounds[] =
 	"zombie/zo_idle4.wav"
 };
 
-static const char *zombieAlertSounds[] =
+const char *zombieAlertSounds[] =
 {
 	"zombie/zo_alert10.wav",
 	"zombie/zo_alert20.wav",
 	"zombie/zo_alert30.wav"
 };
 
-static const char *zombiePainSounds[] =
+const char *zombiePainSounds[] =
 {
 	"zombie/zo_pain1.wav",
 	"zombie/zo_pain2.wav"
 };
 
-void ZombiePrecacheSounds( void )
+void ZombiePrecacheSounds( CBaseMonster *monster )
 {
 	int i;
 
 	for ( i = 0; i < ARRAYSIZE( zombieHitSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieHitSounds[i] );
+		PrecacheSound_Intercept( monster, zombieHitSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombieMissSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieMissSounds[i] );
+		PrecacheSound_Intercept( monster, zombieMissSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombieAttackSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieAttackSounds[i] );
+		PrecacheSound_Intercept( monster, zombieAttackSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombieIdleSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieIdleSounds[i] );
+		PrecacheSound_Intercept( monster, zombieIdleSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombieAlertSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieAlertSounds[i] );
+		PrecacheSound_Intercept( monster, zombieAlertSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombiePainSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombiePainSounds[i] );
+		PrecacheSound_Intercept( monster, zombiePainSounds[i] );
 }
 
 void ZombieAttackSound( CBaseMonster *monster )
@@ -111,7 +111,7 @@ void ZombieIdleSound( CBaseMonster *monster )
 	EMIT_SOUND_DYN( monster->edict(), CHAN_VOICE, sound, 1.0, ATTN_NORM, 0, pitch );
 }
 
-void ZombieHandleAnimEvent( CBaseMonster *monster, MonsterEvent_t *event, float oneSlash, float bothSlash )
+void ZombieHandleAnimEvent( CBaseMonster *monster, MonsterEvent_t *event, float oneSlash, float bothSlash, bool soldier )
 {
 	if ( event->event < 1 || event->event > 3 )
 	{
@@ -139,7 +139,8 @@ void ZombieHandleAnimEvent( CBaseMonster *monster, MonsterEvent_t *event, float 
 				hurt->pev->punchangle.z = 18.0f;
 				hurt->pev->velocity = hurt->pev->velocity + gpGlobals->v_right * 100.0f;
 			}
-			else
+			else if ( !soldier || ( ( hurt->pev->flags & FL_MONSTER ) &&
+			                         ( !hurt->IsMoving() || ( hurt->pev->flags & FL_MONSTER ) ) ) )
 				hurt->pev->velocity = hurt->pev->velocity - gpGlobals->v_forward * 100.0f;
 		}
 	}
@@ -220,7 +221,7 @@ void CZombieBarney::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/zombie_barney.mdl" );
+		SET_MODEL( ENT( pev ), "models/zombie_barney.mdl" );
 
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 	pev->solid = SOLID_SLIDEBOX;
@@ -237,19 +238,25 @@ void CZombieBarney::Spawn( void )
 	m_afMoveShootCap = 0;
 
 	if ( !m_FormattedName )
-		m_FormattedName = AllocStringLocal( "Zombie Barney" );
+		m_FormattedName = MAKE_STRING( "Zombie Barney" );
 
 	MonsterInit();
+
+	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
+	{
+		SetUse( &CBaseMonster::FollowerPlayerUse );
+		m_fCanPlayerFollow = true;
+	}
 }
 
 void CZombieBarney::Precache( void )
 {
-	CBaseMonster::Precache();
+	CBaseEntity::Precache();
 
 	if ( !pev->model )
 		UTIL_PrecacheModel( this, "models/zombie_barney.mdl" );
 
-	ZombiePrecacheSounds();
+	ZombiePrecacheSounds( this );
 }
 
 int CZombieBarney::ObjectCaps( void )
@@ -269,7 +276,7 @@ void CZombieBarney::SetYawSpeed( void )
 
 void CZombieBarney::HandleAnimEvent( MonsterEvent_t *event )
 {
-	ZombieHandleAnimEvent( this, event, sk_zombie_barney_dmg_one_slash.value, sk_zombie_barney_dmg_both_slash.value );
+	ZombieHandleAnimEvent( this, event, sk_zombie_barney_dmg_one_slash.value, sk_zombie_barney_dmg_both_slash.value, false );
 }
 
 int CZombieBarney::IgnoreConditions( void )
@@ -384,7 +391,7 @@ void CZombieSoldier::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/zombie_soldier.mdl" );
+		SET_MODEL( ENT( pev ), "models/zombie_soldier.mdl" );
 
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 	pev->solid = SOLID_SLIDEBOX;
@@ -401,19 +408,19 @@ void CZombieSoldier::Spawn( void )
 	m_afMoveShootCap = 0;
 
 	if ( !m_FormattedName )
-		m_FormattedName = AllocStringLocal( "Zombie Soldier" );
+		m_FormattedName = MAKE_STRING( "Zombie Soldier" );
 
 	MonsterInit();
 }
 
 void CZombieSoldier::Precache( void )
 {
-	CBaseMonster::Precache();
+	CBaseEntity::Precache();
 
 	if ( !pev->model )
 		UTIL_PrecacheModel( this, "models/zombie_soldier.mdl" );
 
-	ZombiePrecacheSounds();
+	ZombiePrecacheSounds( this );
 }
 
 int CZombieSoldier::ObjectCaps( void )
@@ -433,13 +440,12 @@ void CZombieSoldier::SetYawSpeed( void )
 
 void CZombieSoldier::HandleAnimEvent( MonsterEvent_t *event )
 {
-	ZombieHandleAnimEvent( this, event, sk_zombie_soldier_dmg_one_slash.value, sk_zombie_soldier_dmg_both_slash.value );
+	ZombieHandleAnimEvent( this, event, sk_zombie_soldier_dmg_one_slash.value, sk_zombie_soldier_dmg_both_slash.value, true );
 }
 
 void CZombieSoldier::RunAI( void )
 {
 	CBaseMonster::RunAI();
-	pev->framerate = 1.0f;
 
 	if ( m_hEnemy != NULL && IsMoving() )
 	{
@@ -447,6 +453,8 @@ void CZombieSoldier::RunAI( void )
 
 		pev->framerate = distance < 256.0f ? 1.4f : 1.0f;
 	}
+	else
+		pev->framerate = 1.0f;
 }
 
 int CZombieSoldier::IgnoreConditions( void )

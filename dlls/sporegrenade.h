@@ -12,6 +12,7 @@ public:
 
 	void Explode( TraceResult *trace, int damageType );
 	void Explode( Vector source, Vector direction );
+	void EXPORT PreDetonate( void );
 	void EXPORT Detonate( void );
 	void EXPORT DetonateUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
 	void EXPORT Smoke( void );

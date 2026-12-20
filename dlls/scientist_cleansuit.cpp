@@ -67,14 +67,14 @@ void CScientistCleansuit::Spawn( void )
 		m_FormattedName = MAKE_STRING( "Cleansuit Scientist" );
 
 	MonsterInit();
-	SetUse( &CScientistCleansuit::CallFollowerPlayerUse );
+	SetUse( &CBaseMonster::FollowerPlayerUse );
 }
 
 void CScientistCleansuit::Precache( void )
 {
 	TalkInit();
 	CTalkMonster::Precache();
-	UTIL_PrecacheModel( this, "models/cleansuit_scientist.mdl" );
+	PrecacheModel_Intercept( this, "models/cleansuit_scientist.mdl" );
 
 	PrecacheSound_Intercept( this, "scientist/sci_pain1.wav" );
 	PrecacheSound_Intercept( this, "scientist/sci_pain2.wav" );
@@ -123,13 +123,13 @@ void CScientistCleansuitDead::Precache( void )
 	const char *model;
 	if ( pev->model )
 	{
-		UTIL_PrecacheModel( this, STRING( pev->model ) );
+		PrecacheModel_Intercept( this, STRING( pev->model ) );
 		model = STRING( pev->model );
 	}
 	else
 	{
 		model = "models/cleansuit_scientist.mdl";
-		UTIL_PrecacheModel( this, model );
+		PrecacheModel_Intercept( this, model );
 	}
 
 	SET_MODEL( ENT( pev ), model );

@@ -16,7 +16,7 @@
 #include <ctype.h>
 
 #define CFG_MAX_GRAVITY	32767
-#define CFG_MIN_ZMAX	4096.0
+#define CFG_MIN_ZMAX	4096
 #define CFG_MAX_ZMAX	454046.777344
 
 extern DLL_GLOBAL int g_iSkillLevel;
@@ -34,7 +34,7 @@ CCfgFile::CCfgFile(const char *fileName)
 	m_pCommands = NULL;
 	m_bValid = false;
 
-	FileHandle_t file = g_pFileSystem->Open(fileName, "r", "GAME|DEFAULTGAME");
+	FileHandle_t file = OpenGameFile(fileName, "r");
 
 	if (!file)
 	{
@@ -366,7 +366,7 @@ bool CCfgFile::ApplyCfgOnPlayer( CBasePlayer *player )
 			{
 				char message[256];
 
-				sprintf( message, "Unknown player cfg command: %s\n", entry->GetCommand() );
+				UTIL_FormatString( message, sizeof( message ), "Unknown player cfg command: %s\n", entry->GetCommand() );
 				g_engfuncs.pfnClientPrintf( player->edict(), print_console, message );
 			}
 		}
@@ -401,8 +401,6 @@ bool CCfgFile::ApplyCfgOnMap( void )
 		"mp_item_respawndelay", "mp_observer_mode", "mp_observer_cyclic",
 		"mp_weaponfadedelay", "mp_modelselection", "mp_survival_nextmap"
 	};
-
-	char message[128 + 1] = {};
 
 	for ( CCfgCommand *entry = m_pCommands; entry; entry = entry->m_pNext )
 	{
@@ -453,12 +451,12 @@ bool CCfgFile::ApplyCfgOnMap( void )
 		}
 		else if ( *entry == "sv_zmax" )
 		{
-			double distance = atol( value );
+			int distance = atol( value );
 
-			if ( distance <= CFG_MIN_ZMAX )
+			if ( distance < CFG_MIN_ZMAX )
 				distance = CFG_MIN_ZMAX;
-			else if ( distance >= CFG_MAX_ZMAX )
-				distance = CFG_MAX_ZMAX;
+			else if ( distance > CFG_MAX_ZMAX )
+				distance = (int) CFG_MAX_ZMAX;
 
 			CVAR_SET_FLOAT( "sv_zmax", (float) distance );
 		}
@@ -512,13 +510,6 @@ bool CCfgFile::ApplyCfgOnMap( void )
 			CASConCommandSystem::GetInstance()->EnqueueCommand( command, ServerCommandQueueCallback );
 			command->Release();
 		}
-		else if ( !strstr( entry->GetCommand(), "start" ) && !strstr( entry->GetCommand(), "weapon_" )
-		          && !strstr( entry->GetCommand(), "ammo_" ) && !strstr( entry->GetCommand(), "item_" )
-		          && !strstr( entry->GetCommand(), "weaponmode_" ) && !strstr( entry->GetCommand(), "" ) )
-		{
-			snprintf( message, sizeof( message ), "Unknown map cfg command: %s\n", entry->GetCommand() );
-			ALERT( at_console, message );
-		}
 	}
 
 	return true;
@@ -554,23 +545,14 @@ bool CCfgFile::ApplyCfgOnSkill(void)
 			if (CVAR_GET_POINTER(command))
 				CVAR_SET_FLOAT(command, atof(entry->GetArg(0)));
 		}
-		else if (!strstr(command, ""))
+		else if (!command)
 		{
-			char message[MAX_SKILL_NAME_LENGTH] = {};
+			char message[MAX_SKILL_NAME_LENGTH];
 
-			snprintf(message, sizeof(message), "Unknown map skill cfg command: %s\n", command);
+			UTIL_FormatString(message, sizeof(message), "Unknown map skill cfg command: %s\n", command);
 			ALERT(at_console, message);
 		}
 	}
 
 	return true;
-}
-
-void CCfgFile::LoadMapScripts( void )
-{
-	for ( CCfgCommand *entry = m_pCommands; entry; entry = entry->m_pNext )
-	{
-		if ( *entry == "map_script" )
-			CASServerManager::GetInstance()->LoadMapScript( entry->GetArg( 0 ) );
-	}
 }

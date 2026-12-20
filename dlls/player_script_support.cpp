@@ -3,8 +3,6 @@
 #include "cbase.h"
 #include "player.h"
 #include "weapons.h"
-#include "CBasePickupObject.h"
-#include "client.h"
 
 void CBasePlayer::SetItemPickupTimes( float time )
 {
@@ -29,18 +27,10 @@ void CBasePlayer::StartPlayerDeathView( const Vector &position, const Vector &vi
 
 CBasePlayerItem *CBasePlayer::DropPlayerAmmo( const char *itemName, bool giveToPlayer, bool secondary )
 {
-	if ( !itemName || stricmp( itemName, "weapon_shockrifle" ) )
-	{
-		int dropWeapons = (int) CVAR_GET_FLOAT( "mp_dropweapons" );
+	if ( !CanDropPlayerItem( itemName ) )
+		return NULL;
 
-		if ( dropWeapons <= -1 )
-			return NULL;
-
-		if ( dropWeapons < 1 && ( !itemName || stricmp( itemName, "weapon_minigun" ) ) )
-			return NULL;
-	}
-
-	CBasePlayerItem *item = itemName && itemName[0] ? FindItem( itemName ) : (CBasePlayerItem *) m_pActiveItem;
+	CBasePlayerItem *item = itemName && itemName[0] ? HasNamedPlayerItem( itemName ) : (CBasePlayerItem *) m_pActiveItem;
 
 	if ( !item )
 		return NULL;
@@ -79,7 +69,7 @@ CBasePlayerItem *CBasePlayer::DropPlayerAmmo( const char *itemName, bool giveToP
 
 		UTIL_MakeVectors( pev->v_angle );
 
-		TraceResult trace;
+		TraceResult trace = {};
 
 		UTIL_TraceLine( start, start + gpGlobals->v_forward * 100, dont_ignore_monsters, edict(), &trace );
 
@@ -100,27 +90,9 @@ CBasePlayerItem *CBasePlayer::DropPlayerAmmo( const char *itemName, bool giveToP
 		}
 	}
 
-	UTIL_MakeVectors( pev->v_angle );
+	CBaseEntity *ammo = CreatePlayerItem( className );
 
-	CBaseEntity *ammo = CBaseEntity::Create( className, pev->origin, pev->angles, true, edict() );
-
-	if ( !ammo )
-	{
-		ALERT( at_console, "CreatePlayerItem: Can't create '%s'!\n", className );
-		return NULL;
-	}
-
-	if ( !dynamic_cast<CBasePickupObject *>( ammo ) )
-	{
-		ALERT( at_console, "CreatePlayerItem: '%s' is not a valid player item!\n", className );
-		UTIL_Remove( ammo );
-		return NULL;
-	}
-
-	ammo->pev->spawnflags |= SF_NORESPAWN | SF_CREATEDWEAPON;
-	DispatchSpawn( ammo->edict() );
-
-	if ( !DropItem( ammo, amount, 0, true, static_cast<DROP_TYPE>( 1 ) ) )
+	if ( !ammo || !DropItem( ammo, amount, 0, true, static_cast<DROP_TYPE>( 1 ) ) )
 		return NULL;
 
 	m_rgAmmo[ammoIndex] = remaining;

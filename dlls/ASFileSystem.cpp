@@ -27,6 +27,7 @@ enum
 };
 
 cvar_t as_file_size_quota = { "as_file_size_quota", "32Mb", FCVAR_PROTECTED };
+extern CCVar as_fs_output_openfile;
 
 const char *ModuleTypeToString(ModuleType::Type type)
 {
@@ -240,11 +241,6 @@ void CWriteFileSystemToFile::operator()( unsigned int level, const CASDirectory 
 	}
 
 }
-
-static const CCVarArguments as_fs_output_openfile_arguments = {
-	0, "Whether or not to output successful OpenFile calls", "0", { NULL }, false
-};
-static CCVar as_fs_output_openfile("as_fs_output_openfile", as_fs_output_openfile_arguments);
 
 const CASFileQuota *CASVirtualFileSystem_GetFileQuota(const CASVirtualFileSystem *fileSystem)
 {

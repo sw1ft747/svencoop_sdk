@@ -102,6 +102,8 @@ void CBaseCharger::Spawn( void )
 	SetModel_Intercept( edict(), STRING( pev->model ) );
 
 	Recharge( true );
+
+	m_State = STATE_OFF;
 }
 
 void CBaseCharger::Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value )

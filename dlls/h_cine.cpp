@@ -32,7 +32,7 @@
 class CLegacyCineMonster : public CBaseMonster
 {
 public:
-	void CineSpawn( const char *szModel );
+	void CineSpawn( char *szModel );
 	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	void EXPORT CineThink( void );
 	void Pain( void );
@@ -102,9 +102,9 @@ LINK_ENTITY_TO_CLASS( monster_cine3_barney, CCine3Barney );
 // ********** Scientist SPAWN **********
 //
 
-void CLegacyCineMonster :: CineSpawn( const char *szModel )
+void CLegacyCineMonster :: CineSpawn( char *szModel )
 {
-	PRECACHE_MODEL((char*)szModel);
+	PrecacheModel_Intercept( this, szModel );
 	SET_MODEL(ENT(pev), szModel);
 	UTIL_SetSize(pev, Vector(-16, -16, 0), Vector(16, 16, 64));
 

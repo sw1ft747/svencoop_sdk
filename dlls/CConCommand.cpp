@@ -1,11 +1,5 @@
 #include "CConCommand.h"
-#include "CCommand.h"
-
-struct ConCommandContext_t
-{
-	const CCommand	*command;
-	bool			handled;
-};
+#include "CConCommandSystem.h"
 
 CConCommand::CConCommand(const char *name, CommandCallback_t callback, ConCommandFlags_t flags, const char *helpInfo)
 	: CBaseCommand(ConCommandKind::ConCommand, name, callback, flags, helpInfo)
@@ -19,8 +13,5 @@ CConCommand::CConCommand(const char *name, ICommandCallback *callback, ConComman
 
 void CConCommand::Visit(CConCommandSystem &system, void *context)
 {
-	CCommand command;
-
-	Dispatch(command);
-	((ConCommandContext_t *)context)->handled = true;
+	system.Visit(*this, context);
 }

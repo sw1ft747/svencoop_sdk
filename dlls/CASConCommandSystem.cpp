@@ -19,7 +19,7 @@
 #include "CConCommandSystem.h"
 #include "ConCommandUtils.h"
 
-static const int COMMAND_ACCESS_DENIED = 3;
+const int COMMAND_ACCESS_DENIED = 3;
 
 namespace
 {

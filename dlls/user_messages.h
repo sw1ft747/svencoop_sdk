@@ -90,6 +90,5 @@ extern int gmsgVModelPos;
 extern int gmsgChangeSky;
 extern int gmsgClServerInfo;
 extern int gmsgClExtrasInfo;
-extern int gmsgLogo;
 
 #endif

@@ -6,7 +6,7 @@
 
 #define SF_FOG_START_OFF 1
 
-static int g_iFogID;
+int g_iFogID;
 
 LINK_ENTITY_TO_CLASS( env_fog, CEnvFog );
 

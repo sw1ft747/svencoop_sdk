@@ -201,7 +201,7 @@ CKeyvaluesLexer::ReadResult CKeyvaluesLexer::ReadNextToken(void)
 	{
 		if (m_TokenType == TOKEN_KEY || m_Settings.m_bAllowAnonymousBlocks)
 		{
-			m_Token = "{";
+			m_Token = '{';
 			m_TokenType = TOKEN_BLOCK_OPEN;
 			return READ_SUCCESS;
 		}
@@ -213,7 +213,7 @@ CKeyvaluesLexer::ReadResult CKeyvaluesLexer::ReadNextToken(void)
 	{
 		if (m_TokenType == TOKEN_VALUE || m_TokenType == TOKEN_BLOCK_OPEN || m_TokenType == TOKEN_BLOCK_CLOSE)
 		{
-			m_Token = "}";
+			m_Token = '}';
 			m_TokenType = TOKEN_BLOCK_CLOSE;
 			return READ_SUCCESS;
 		}

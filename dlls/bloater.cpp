@@ -63,7 +63,7 @@ LINK_ENTITY_TO_CLASS( monster_bloater, CBloater );
 //=========================================================
 int	CBloater :: Classify ( void )
 {
-	return	CLASS_ALIEN_MONSTER;
+	return	GetClassification( CLASS_ALIEN_MONSTER );
 }
 
 //=========================================================
@@ -220,7 +220,7 @@ void CBloater :: Spawn()
 //=========================================================
 void CBloater :: Precache()
 {
-	PRECACHE_MODEL("models/floater.mdl");
+	PrecacheModel_Intercept( this, "models/floater.mdl" );
 }	
 
 //=========================================================

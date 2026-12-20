@@ -18,7 +18,7 @@ public:
 	int Save( CSave &save );
 	int Restore( CRestore &restore );
 
-	float RandomDelay( void );
+	float RandomDelay( void ) const;
 	void InitUnique( void );
 	void Fire( CBaseEntity *activator );
 	void EXPORT RandomThink( void );
@@ -105,7 +105,7 @@ void CTriggerRandom::KeyValue( KeyValueData *pkvd )
 		CBaseDelay::KeyValue( pkvd );
 }
 
-float CTriggerRandom::RandomDelay( void )
+float CTriggerRandom::RandomDelay( void ) const
 {
 	return RANDOM_FLOAT( m_flMinDelay, m_flMaxDelay );
 }

@@ -5,7 +5,6 @@
 #include "server_support.h"
 #include "CSurvivalMode.h"
 #include "CCommand.h"
-#include "CConCommand.h"
 #include "CServer.h"
 #include "CVoteManager.h"
 
@@ -578,5 +577,3 @@ void toggle_survival_mode_Callback( const CCommand &command )
 {
 	CSurvivalMode::GetInstance()->VoteToggle();
 }
-
-CConCommand toggle_survival_mode( "toggle_survival_mode", toggle_survival_mode_Callback, ConCommandFlag::AdminOnly, "Toggles Survival Mode" );

@@ -43,7 +43,11 @@ public:
 			return NULL;
 
 		m_Handle.Set( edict );
+#ifdef CLIENT_DLL
 		return entity;
+#else
+		return *this;
+#endif
 	}
 
 	EHANDLE m_Handle;

@@ -432,7 +432,7 @@ void RegisterSCScriptBasePlayerItem( CASDocumentation *documentation, const char
 	    "bool m_bExclusiveHold", asOFFSET( T, m_bExclusiveHold ) );
 	documentation->RegisterObjectProperty(
 	    "The current drop type. Check the DROP_TYPE Enum.", name,
-	    "int m_dropType", asOFFSET( T, m_iUnknown180 ) );
+	    "int m_dropType", asOFFSET( T, m_dropType ) );
 }
 
 #endif

@@ -98,7 +98,7 @@ void CMonsterMaker :: KeyValue( KeyValueData *pkvd )
 	}
 	else if ( FStrEq(pkvd->szKeyName, "monstertype") )
 	{
-		m_iszMonsterClassname = ALLOC_STRING( pkvd->szValue );
+		m_iszMonsterClassname = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else
@@ -205,7 +205,7 @@ void CMonsterMaker::MakeMonster( void )
 
 	pent = CREATE_NAMED_ENTITY( m_iszMonsterClassname );
 
-	if ( FNullEnt( pent ) )
+	if ( !pent || pent->free || FNullEnt( pent ) )
 	{
 		ALERT ( at_console, "NULL Ent in MonsterMaker!\n" );
 		return;
@@ -303,13 +303,8 @@ void CMonsterMaker :: MakerThink ( void )
 //=========================================================
 void CMonsterMaker :: DeathNotice ( entvars_t *pevChild )
 {
-	// ok, we've gotten the deathnotice from our child, now clear out its owner if we don't want it to fade.
 	m_cLiveChildren--;
-
-	if ( !m_fFadeChildren )
-	{
-		pevChild->owner = NULL;
-	}
+	pevChild->owner = NULL;
 }
 
 

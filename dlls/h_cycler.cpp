@@ -103,7 +103,7 @@ void CCycler :: GenericCyclerSpawn(const char *szModel, Vector vecMin, Vector ve
 	}
 
 	pev->classname		= MAKE_STRING("cycler");
-	PRECACHE_MODEL( (char*)szModel );
+	PrecacheModel_Intercept( this, szModel );
 	SET_MODEL(ENT(pev),	szModel);
 
 	CCycler::Spawn( );
@@ -259,7 +259,7 @@ void CCyclerSprite::Spawn( void )
 	m_animate			= 1;
 	m_lastTime			= gpGlobals->time;
 
-	PRECACHE_MODEL( (char *)STRING(pev->model) );
+	PrecacheModel_Intercept( this, STRING( pev->model ) );
 	SET_MODEL( ENT(pev), STRING(pev->model) );
 
 	m_maxFrame = (float) MODEL_FRAMES( pev->modelindex ) - 1;
@@ -296,7 +296,7 @@ void CCyclerSprite::Animate( float frames )
 { 
 	pev->frame += frames;
 	if ( m_maxFrame > 0 )
-		pev->frame = fmod( pev->frame, m_maxFrame );
+		pev->frame = fmodf( pev->frame, m_maxFrame );
 }
 
 
@@ -327,7 +327,7 @@ void CWeaponCycler::Spawn( )
 	pev->solid			= SOLID_SLIDEBOX;
 	pev->movetype		= MOVETYPE_NONE;
 
-	PRECACHE_MODEL( (char *)STRING(pev->model) );
+	PrecacheModel_Intercept( this, STRING( pev->model ) );
 	SET_MODEL( ENT(pev), STRING(pev->model) );
 	m_iszModel = pev->model;
 	m_iModel = pev->modelindex;
@@ -343,7 +343,7 @@ bool CWeaponCycler::Deploy( )
 {
 	m_hPlayer->pev->viewmodel = m_iszModel;
 	m_hPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 1.0;
-	SendWeaponAnim( 0 );
+	SendWeaponAnim( 0, 0 );
 	m_iClip = 0;
 	return TRUE;
 }
@@ -358,7 +358,7 @@ void CWeaponCycler::Holster( int skiplocal /* = 0 */ )
 void CWeaponCycler::PrimaryAttack()
 {
 
-	SendWeaponAnim( pev->sequence );
+	SendWeaponAnim( pev->sequence, 0 );
 
 	m_flNextPrimaryAttack = gpGlobals->time + 0.3;
 }
@@ -380,7 +380,7 @@ void CWeaponCycler::SecondaryAttack( void )
 		pev->sequence = 0;
 	}
 
-	SendWeaponAnim( pev->sequence );
+	SendWeaponAnim( pev->sequence, 0 );
 
 	m_flNextSecondaryAttack = gpGlobals->time + 0.3;
 }
@@ -421,7 +421,7 @@ void CWreckage::Spawn( void )
 
 	if (pev->model)
 	{
-		PRECACHE_MODEL( (char *)STRING(pev->model) );
+		PrecacheModel_Intercept( this, STRING( pev->model ) );
 		SET_MODEL( ENT(pev), STRING(pev->model) );
 	}
 	// pev->scale = 5.0;
@@ -432,7 +432,7 @@ void CWreckage::Spawn( void )
 void CWreckage::Precache( )
 {
 	if ( pev->model )
-		PRECACHE_MODEL( (char *)STRING(pev->model) );
+		PrecacheModel_Intercept( this, STRING( pev->model ) );
 }
 
 void CWreckage::Think( void )

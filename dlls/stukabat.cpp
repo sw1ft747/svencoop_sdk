@@ -129,8 +129,8 @@ void CStukabat::Spawn( void )
 {
 	Precache();
 
-	if ( !m_fCustomModel )
-		UTIL_SetModel( this, "models/stukabat.mdl" );
+	if ( !SetupModel() )
+		SetModel_Intercept( edict(), "models/stukabat.mdl" );
 
 	UTIL_SetSize( pev, Vector( -12, -12, 0 ), Vector( 12, 12, 24 ) );
 
@@ -168,7 +168,7 @@ void CStukabat::Precache( void )
 	CBaseEntity::Precache();
 
 	if ( !pev->model )
-		UTIL_PrecacheModel( this, "models/stukabat.mdl" );
+		PrecacheModel_Intercept( this, "models/stukabat.mdl" );
 
 	PrecacheSound_Intercept( this, "zombie/claw_miss1.wav" );
 	PrecacheSound_Intercept( this, "zombie/claw_miss2.wav" );
@@ -520,7 +520,7 @@ void CStukabat::RunTask( Task_t *task )
 			if ( (int) task->flData == 8 )
 			{
 				if ( m_iTaskStatus == TASKSTATUS_COMPLETE )
-					UTIL_SetOrigin( pev, pev->origin );
+					UTIL_SetOrigin( pev, pev->origin + Vector( 0, 0, 48 ) );
 
 				pev->velocity = g_vecZero;
 				m_flightSpeed = 0;

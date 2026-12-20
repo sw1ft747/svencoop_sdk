@@ -521,7 +521,7 @@ void CCrowbar::LaunchCrowbar( void )
 	edict_t *owner = m_hPlayer->edict();
 
 	DetachFromPlayer();
-	m_iUnknown180 = 1;
+	m_dropType = 1;
 	Dropped( this );
 	pev->owner = owner;
 	pev->origin = origin;

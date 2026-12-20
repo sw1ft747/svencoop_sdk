@@ -97,63 +97,53 @@ void CBaseMonster::HandleStep( void )
 	PlayStepSound( step, volume );
 }
 
+int g_iMonsterSkipStep;
+const char *const g_szMonsterStepSounds[12][8] =
+{
+	{ "player/pl_step1.wav", "player/pl_step3.wav", "player/pl_step2.wav", "player/pl_step4.wav",
+	  "player/pl_step5.wav", "player/pl_step6.wav", "player/pl_step7.wav", "player/pl_step8.wav" },
+	{ "player/pl_metal1.wav", "player/pl_metal3.wav", "player/pl_metal2.wav", "player/pl_metal4.wav" },
+	{ "player/pl_dirt1.wav", "player/pl_dirt3.wav", "player/pl_dirt2.wav", "player/pl_dirt4.wav" },
+	{ "player/pl_duct1.wav", "player/pl_duct3.wav", "player/pl_duct2.wav", "player/pl_duct4.wav" },
+	{ "player/pl_grate1.wav", "player/pl_grate3.wav", "player/pl_grate2.wav", "player/pl_grate4.wav" },
+	{ "player/pl_tile1.wav", "player/pl_tile3.wav", "player/pl_tile2.wav", "player/pl_tile4.wav", "player/pl_tile5.wav" },
+	{ "player/pl_slosh1.wav", "player/pl_slosh3.wav", "player/pl_slosh2.wav", "player/pl_slosh4.wav" },
+	{ "player/pl_wade1.wav", "player/pl_wade2.wav", "player/pl_wade3.wav", "player/pl_wade4.wav" },
+	{ "player/pl_ladder1.wav", "player/pl_ladder3.wav", "player/pl_ladder2.wav", "player/pl_ladder4.wav" },
+	{ "player/pl_wood1.wav", "player/pl_wood3.wav", "player/pl_wood2.wav", "player/pl_wood4.wav" },
+	{ "player/pl_organic1.wav", "player/pl_organic3.wav", "player/pl_organic2.wav", "player/pl_organic4.wav" },
+	{ "player/pl_snow1.wav", "player/pl_snow3.wav", "player/pl_snow2.wav", "player/pl_snow4.wav",
+	  "player/pl_snow5.wav", "player/pl_snow6.wav", "player/pl_snow7.wav", "player/pl_snow8.wav" }
+};
+
 void CBaseMonster::PlayStepSound( int step, float volume )
 {
-	static int skipStep;
-	static const char *const sounds[12][8] =
-	{
-		{ "player/pl_step1.wav", "player/pl_step3.wav", "player/pl_step2.wav", "player/pl_step4.wav",
-		  "player/pl_step5.wav", "player/pl_step6.wav", "player/pl_step7.wav", "player/pl_step8.wav" },
-		{ "player/pl_metal1.wav", "player/pl_metal3.wav", "player/pl_metal2.wav", "player/pl_metal4.wav" },
-		{ "player/pl_dirt1.wav", "player/pl_dirt3.wav", "player/pl_dirt2.wav", "player/pl_dirt4.wav" },
-		{ "player/pl_duct1.wav", "player/pl_duct3.wav", "player/pl_duct2.wav", "player/pl_duct4.wav" },
-		{ "player/pl_grate1.wav", "player/pl_grate3.wav", "player/pl_grate2.wav", "player/pl_grate4.wav" },
-		{ "player/pl_tile1.wav", "player/pl_tile3.wav", "player/pl_tile2.wav", "player/pl_tile4.wav", "player/pl_tile5.wav" },
-		{ "player/pl_slosh1.wav", "player/pl_slosh3.wav", "player/pl_slosh2.wav", "player/pl_slosh4.wav" },
-		{ "player/pl_wade1.wav", "player/pl_wade2.wav", "player/pl_wade3.wav", "player/pl_wade4.wav" },
-		{ "player/pl_ladder1.wav", "player/pl_ladder3.wav", "player/pl_ladder2.wav", "player/pl_ladder4.wav" },
-		{ "player/pl_wood1.wav", "player/pl_wood3.wav", "player/pl_wood2.wav", "player/pl_wood4.wav" },
-		{ "player/pl_organic1.wav", "player/pl_organic3.wav", "player/pl_organic2.wav", "player/pl_organic4.wav" },
-		{ "player/pl_snow1.wav", "player/pl_snow3.wav", "player/pl_snow2.wav", "player/pl_snow4.wav",
-		  "player/pl_snow5.wav", "player/pl_snow6.wav", "player/pl_snow7.wav", "player/pl_snow8.wav" }
-	};
-	int previousFoot = m_iStepLeft;
-	int soundIndex = RANDOM_LONG( 0, 1 ) + previousFoot * 2;
-
-	m_iStepLeft = !previousFoot;
+	unsigned int soundIndex = RANDOM_LONG( 0, 1 );
+	soundIndex += m_iStepLeft * 2u;
+	m_iStepLeft = !m_iStepLeft;
 
 	if ( (unsigned int) step > STEP_SNOW )
 		step = STEP_CONCRETE;
 
-	unsigned int soundCount = 4;
-
 	if ( step == STEP_CONCRETE || step == STEP_SNOW )
-	{
 		soundIndex += RANDOM_LONG( 0, 1 ) ? 4 : 0;
-		soundCount = 8;
-	}
-	else if ( step == STEP_TILE )
-	{
-		if ( !RANDOM_LONG( 0, 4 ) )
-			soundIndex = 4;
-
-		soundCount = 5;
-	}
+	else if ( step == STEP_TILE && !RANDOM_LONG( 0, 4 ) )
+		soundIndex = 4;
 	else if ( step == STEP_WADE )
 	{
-		if ( !skipStep )
+		if ( !g_iMonsterSkipStep )
 		{
-			skipStep = 1;
+			g_iMonsterSkipStep = 1;
 			return;
 		}
 
-		if ( skipStep++ == 3 )
-			skipStep = 0;
+		if ( g_iMonsterSkipStep++ == 3 )
+			g_iMonsterSkipStep = 0;
 	}
 
-	if ( (unsigned int) soundIndex >= soundCount )
+	if ( soundIndex >= 8 || !g_szMonsterStepSounds[step][soundIndex] )
 		return;
 
-	EMIT_SOUND_DYN( pev ? pev->pContainingEntity : NULL, CHAN_BODY, sounds[step][soundIndex],
+	EMIT_SOUND_DYN( pev ? pev->pContainingEntity : NULL, CHAN_BODY, g_szMonsterStepSounds[step][soundIndex],
 	                volume, ATTN_NORM, 0, PITCH_NORM, 0, false, g_vecZero );
 }

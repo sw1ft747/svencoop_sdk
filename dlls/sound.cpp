@@ -1154,16 +1154,20 @@ void CEnvSound :: Think( void )
 	edict_t *pentPlayer = FIND_CLIENT_IN_PVS(edict());
 	CBasePlayer *pPlayer = NULL;
 
-	if (FNullEnt(pentPlayer))
+	if ( !pentPlayer || pentPlayer->free || FNullEnt( pentPlayer ) )
 		goto env_sound_Think_slow; // no player in pvs of sound entity, slow it down
  
 	pPlayer = GetClassPtr( (CBasePlayer *)VARS(pentPlayer));
+	if ( !pPlayer->IsPlayer() )
+		goto env_sound_Think_slow;
+
 	float flRange;
 
 	// check to see if this is the sound entity that is 
 	// currently affecting this player
 
-	if(!FNullEnt(pPlayer->m_pentSndLast) && (pPlayer->m_pentSndLast == ENT(pev))) {
+	if ( pPlayer->m_pentSndLast == this )
+	{
 
 		// this is the entity currently affecting player, check
 		// for validity
@@ -1202,7 +1206,7 @@ void CEnvSound :: Think( void )
 		if (flRange < pPlayer->m_flSndRange || pPlayer->m_flSndRange == 0) 
 		{
 			// new entity is closer to player, so it wins.
-			pPlayer->m_pentSndLast = ENT(pev);
+			pPlayer->m_pentSndLast = this;
 			pPlayer->m_flSndRoomtype = m_flRoomtype;
 			pPlayer->m_flSndRange = flRange;
 			
@@ -1722,12 +1726,6 @@ int SENTENCEG_Lookup(const char *sample, char *sentencenum)
 		}
 	// sentence name not found!
 	return -1;
-}
-
-void EMIT_SOUND_DYN(edict_t *entity, int channel, const char *sample, float volume, float attenuation,
-						   int flags, int pitch)
-{
-	EMIT_SOUND_DYN(entity, channel, sample, volume, attenuation, flags, pitch, 0, false, g_vecZero );
 }
 
 void EMIT_SOUND_DYN( edict_t *entity, int channel, const char *sample, float volume, float attenuation,

@@ -19,7 +19,7 @@ void CShockEffect::Spawn( void )
 	pev->movetype = MOVETYPE_BOUNCEMISSILE;
 	pev->classname = MAKE_STRING( "shock_beam" );
 	pev->solid = SOLID_BBOX;
-	UTIL_SetModel( this, "models/shock_effect.mdl" );
+	SetModel_Intercept( edict(), "models/shock_effect.mdl" );
 	UTIL_SetSize( pev, g_vecZero, g_vecZero );
 	UTIL_SetOrigin( pev, pev->origin );
 	SetThink( &CShockEffect::IgniteThink );
@@ -29,9 +29,9 @@ void CShockEffect::Spawn( void )
 void CShockEffect::Precache( void )
 {
 	PrecacheSound_Intercept( this, "weapons/shock_impact.wav" );
-	UTIL_PrecacheModel( this, "models/shock_effect.mdl" );
-	UTIL_PrecacheModel( this, "sprites/redflare2.spr" );
-	UTIL_PrecacheModel( this, "sprites/lgtning.spr" );
+	PrecacheModel_Intercept( this, "models/shock_effect.mdl" );
+	PrecacheModel_Intercept( this, "sprites/redflare2.spr" );
+	PrecacheModel_Intercept( this, "sprites/lgtning.spr" );
 }
 
 void CShockEffect::Shoot( entvars_t *owner, Vector origin, Vector velocity )
@@ -119,7 +119,7 @@ void CShockEffect::Touch( CBaseEntity *other )
 
 		entvars_t *owner = pev->owner ? VARS( pev->owner ) : NULL;
 
-		if ( other->pev->health <= 10.0f && ( other->pev->flags & FL_CLIENT ) && RANDOM_LONG( 0, 5 ) == 5 )
+		if ( other->pev->health <= 10.0f && ( other->pev->flags & FL_MONSTER ) && RANDOM_LONG( 0, 5 ) == 5 )
 			other->Killed( pev, GIB_ALWAYS );
 		else
 		{

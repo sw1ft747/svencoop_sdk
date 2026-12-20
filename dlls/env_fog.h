@@ -4,6 +4,8 @@
 class CEnvFog : public CBaseEntity
 {
 public:
+	CEnvFog() : m_vecLastOrigin( 0, 0, 0 ), m_vecLastColor( 0, 0, 0 ) {}
+
 	void Spawn( void );
 	void KeyValue( KeyValueData *pkvd );
 	void Think( void );

@@ -27,6 +27,7 @@
 #include "SvenVersion.h"
 #include "server_sound.h"
 #include "server_support.h"
+#include "server_commands.h"
 #include "ServerDLL.h"
 #include "CServer.h"
 #include "CNetworkProfiler.h"
@@ -57,6 +58,7 @@
 #include "osprey.h"
 #include "gamerules.h"
 #include "game.h"
+#include "skill.h"
 #include "customentity.h"
 #include "weapons.h"
 #include "weaponinfo.h"
@@ -68,20 +70,10 @@
 
 #include <ctype.h>
 
-extern DLL_GLOBAL ULONG		g_ulModelIndexPlayer;
-extern DLL_GLOBAL BOOL		g_fGameOver;
-extern DLL_GLOBAL int		g_iSkillLevel;
+extern DLL_GLOBAL bool		g_fGameOver;
 extern DLL_GLOBAL ULONG		g_ulFrameCount;
 
-extern void CopyToBodyQue(entvars_t* pev);
 extern int giPrecacheGrunt;
-extern int gmsgSayText;
-
-extern cvar_t allow_spectators;
-
-extern int g_teamplay;
-
-void LinkUserMessages( void );
 
 /*
  * used by kill command and disconnect command
@@ -99,6 +91,20 @@ void set_suicide_frame(entvars_t* pev)
 	pev->nextthink	= -1;
 }
 
+
+void UpdatePlayerCounters( edict_t *pEntity, USE_TYPE useType )
+{
+	CBaseEntity *counter = NULL;
+
+	while ( ( counter = UTIL_FindEntityByClassname( counter, "game_player_counter" ) ) != NULL )
+	{
+		if ( counter->pev->message &&
+		     ( !pEntity->v.targetname || strcmp( STRING( pEntity->v.targetname ), STRING( counter->pev->message ) ) ) )
+			continue;
+
+		counter->Use( NULL, NULL, useType, 0 );
+	}
+}
 
 /*
 ===========
@@ -118,17 +124,7 @@ BOOL ClientConnect( edict_t *pEntity, const char *pszName, const char *pszAddres
 		return FALSE;
 	}
 
-	CBaseEntity *counter = NULL;
-
-	while ( ( counter = UTIL_FindEntityByClassname( counter, "game_player_counter" ) ) != NULL )
-	{
-		if ( counter->pev->message &&
-		     ( !pEntity->v.targetname || strcmp( STRING( pEntity->v.targetname ), STRING( counter->pev->message ) ) ) )
-			continue;
-
-		counter->Use( NULL, NULL, USE_ON, 0 );
-	}
-
+	UpdatePlayerCounters( pEntity, USE_ON );
 	return allowed;
 }
 
@@ -143,69 +139,48 @@ GLOBALS ASSUMED SET:  g_fGameOver
 */
 void ClientDisconnect( edict_t *pEntity )
 {
-	CBasePlayer *player = (CBasePlayer *) CBaseEntity::Instance( pEntity );
+	CBasePlayer *player = GetClassPtr( (CBasePlayer *)VARS( pEntity ) );
 
-	if ( player )
-		player->OnDisconnect();
-
-	g_GameMgrHelper.ClearBansforListener( ENTINDEX( pEntity ) );
-	g_GameMgrHelper.ClearBansforTalker( ENTINDEX( pEntity ) );
-
-	if (g_fGameOver)
+	if ( !player )
 		return;
 
-	CServer::GetInstance()->ClientDisconnected( pEntity );
-	g_pGameRules->ClientDisconnected( pEntity );
+	player->OnDisconnect();
+	g_GameMgrHelper.ClearBansforListener( player->entindex() );
+	g_GameMgrHelper.ClearBansforTalker( player->entindex() );
+
+	if ( g_fGameOver )
+		return;
+
+	CServer::GetInstance()->ClientDisconnected( player );
+
+	if ( g_pGameRules )
+		g_pGameRules->ClientDisconnected( pEntity );
+
 	g_ClientDisconnectHook.Call( 0, player );
 	CSurvivalMode::GetInstance()->ClientDisconnect();
+	UpdatePlayerCounters( pEntity, USE_OFF );
 
-	char text[256] = "" ;
-	if ( pEntity->v.netname )
-		_snprintf( text, sizeof(text), "- %s has left the game\n", STRING(pEntity->v.netname) );
-	text[ sizeof(text) - 1 ] = 0;
-	( *g_engfuncs.pfnMessageBegin )( MSG_ALL, gmsgSayText, NULL, NULL );
-		WRITE_BYTE( ENTINDEX(pEntity) );
-		WRITE_STRING( text );
+	char message[128];
+
+	UTIL_FormatString( message, sizeof( message ), "- %s has left the game.\n", STRING( pEntity->v.netname ) );
+
+	MESSAGE_BEGIN( MSG_BROADCAST, gmsgSayText );
+		WRITE_BYTE( ENTINDEX( pEntity ) );
+		WRITE_STRING( message );
 	MESSAGE_END();
 
-	CSound *pSound;
-	pSound = CSoundEnt::SoundPointerForIndex( CSoundEnt::ClientSoundIndex( pEntity ) );
-	{
-		// since this client isn't around to think anymore, reset their sound. 
-		if ( pSound )
-		{
-			pSound->Reset();
-		}
-	}
+	UTIL_LogPrintf( "\"%s\" disconnected\n", PlayerLog( player->edict() ) );
 
-// since the edict doesn't get deleted, fix it so it doesn't interfere.
-	pEntity->v.takedamage = DAMAGE_NO;// don't attract autoaim
-	pEntity->v.solid = SOLID_NOT;// nonsolid
-	UTIL_SetOrigin ( &pEntity->v, pEntity->v.origin );
+	CSound *sound = CSoundEnt::SoundPointerForIndex( CSoundEnt::ClientSoundIndex( pEntity ) );
 
-	if ( player )
-		player->GetObserver()->RemoveDeadBody();
-}
+	if ( sound )
+		sound->Reset();
 
-
-// called by ClientKill and DeadThink
-void respawn(entvars_t* pev, BOOL fCopyCorpse)
-{
-	if (gpGlobals->coop || gpGlobals->deathmatch)
-	{
-		if ( fCopyCorpse )
-		{
-			// make a copy of the dead body for appearances sake
-			CopyToBodyQue(pev);
-		}
-
-		// respawn player
-		GetClassPtr( (CBasePlayer *)pev)->Spawn( );
-	}
-	else
-	{       // restart the entire server
-		SERVER_COMMAND("reload\n");
-	}
+	pEntity->v.flags = FL_NOTARGET;
+	pEntity->v.takedamage = DAMAGE_NO;
+	pEntity->v.solid = SOLID_NOT;
+	UTIL_SetOrigin( &pEntity->v, pEntity->v.origin );
+	player->GetObserver()->RemoveDeadBody();
 }
 
 /*
@@ -214,27 +189,22 @@ ClientKill
 
 Player entered the suicide command
 
-GLOBALS ASSUMED SET:  g_ulModelIndexPlayer
 ============
 */
 void ClientKill( edict_t *pEntity )
 {
 	entvars_t *pev = &pEntity->v;
+	CBasePlayer *player = (CBasePlayer *)CBaseEntity::Instance( pev );
 
-	CBasePlayer *pl = (CBasePlayer*) CBasePlayer::Instance( pev );
+	if ( !player || player->GetObserver()->IsObserver() || !player->IsAlive() )
+		return;
 
-	if ( pl->m_fNextSuicideTime > gpGlobals->time )
-		return;  // prevent suiciding too ofter
+	if ( player->m_fNextSuicideTime > gpGlobals->time )
+		return;
 
-	pl->m_fNextSuicideTime = gpGlobals->time + 1;  // don't let them suicide for 5 seconds after suiciding
-
-	// have the player kill themself
-	pev->health = 0;
-	pl->Killed( pev, GIB_NEVER );
-
-//	pev->modelindex = g_ulModelIndexPlayer;
-//	pev->frags -= 2;		// extra penalty
-//	respawn( pev );
+	player->m_fNextSuicideTime = gpGlobals->time + 1.0f;
+	pev->health -= pev->health + 10.0f;
+	player->Killed( pev, GIB_NEVER );
 }
 
 /*
@@ -253,147 +223,79 @@ void ClientPutInServer( edict_t *pEntity )
 	pPlayer = GetClassPtr((CBasePlayer *)pev);
 	pPlayer->SetCustomDecalFrames(-1); // Assume none;
 
-	// Allocate a CBasePlayer for pev, and call spawn
 	pPlayer->m_fConnected = true;
 	pPlayer->ResetOverriddenPlayerModel( true, true );
 
 	CServer::GetInstance()->ClientPutInServer( pPlayer );
-	g_pGameRules->ClientPutIntoServer( pPlayer );
+
+	if ( g_pGameRules )
+		g_pGameRules->ClientPutIntoServer( pPlayer );
+
+	const char *contact = CVAR_GET_STRING( "sv_contact" );
+
+	if ( *contact )
+		ClientPrint( pev, HUD_PRINTCONSOLE, "Administrative contact for this server is: %s\n", contact );
+
+	if ( !IS_DEDICATED_SERVER() )
+	{
+		CBasePlayer *host = (CBasePlayer *)UTIL_PlayerByIndex( 1 );
+
+		if ( host )
+			ClientPrint( pev, HUD_PRINTCONSOLE, "Host player for this game is: \"%s\" <%s>\n", STRING( host->pev->netname ), GETPLAYERAUTHID( host->edict() ) );
+	}
 
 	pPlayer->m_iAdminLevel = ADMIN_INIT;
+	pPlayer->m_iHideAdmin = 0;
+	pPlayer->m_iHideXtra = 0;
+	pPlayer->m_iWeaponAutoSwitch = 1;
+	pPlayer->m_pInventory = NULL;
 
-	// Allocate a CBasePlayer for pev, and call spawn
-	pPlayer->Spawn() ;
+	MESSAGE_BEGIN( MSG_ONE, gmsgInvRemove, NULL, pPlayer->edict() );
+		WRITE_LONG( 0 );
+		WRITE_BYTE( 0 );
+	MESSAGE_END();
 
-	// Reset interpolation during first frame
-	pPlayer->pev->effects |= EF_NOINTERP;
+	MESSAGE_BEGIN( MSG_ALL, gmsgSpectator );
+		WRITE_BYTE( pPlayer->entindex() );
+		WRITE_BYTE( 0 );
+	MESSAGE_END();
 
-	pPlayer->pev->iuser1 = 0;	// disable any spec modes
-	pPlayer->pev->iuser2 = 0; 
+	pPlayer->ResetEffects();
+	pPlayer->ApplyEffects();
+
+	char message[128];
+
+	UTIL_FormatString( message, sizeof( message ), "- %s has joined the game.\n", STRING( pev->netname ) );
+
+	MESSAGE_BEGIN( MSG_BROADCAST, gmsgSayText );
+		WRITE_BYTE( ENTINDEX( pEntity ) );
+		WRITE_STRING( message );
+	MESSAGE_END();
+
+	UTIL_LogPrintf( "\"%s\" has entered the game\n", PlayerLog( pPlayer->edict() ) );
+
+	if ( pPlayer->CanSpawn() )
+		pPlayer->Spawn();
+	else
+	{
+		CObserver *observer = pPlayer->GetObserver();
+		CBaseEntity *point = observer->FindObserverStartPoint();
+
+		if ( observer->CanUseObserver() )
+		{
+			pPlayer->Spawn();
+			observer->StartObserver( point->pev->origin, point->pev->angles, false );
+		}
+		else
+			pPlayer->SpawnDead( point );
+	}
+
+	pev->effects |= EF_NOINTERP;
 
 	g_ClientPutInServerHook.Call( 0, pPlayer );
 	CSurvivalMode::GetInstance()->ClientPutInServer();
 	pPlayer->m_flLastClientPutInServerTime = gpGlobals->time;
 }
-
-#include "voice_gamemgr.h"
-extern CVoiceGameMgr g_VoiceGameMgr;
-
-
-
-#if defined( _MSC_VER ) || defined( WIN32 )
-typedef wchar_t	uchar16;
-typedef unsigned int uchar32;
-#else
-typedef unsigned short uchar16;
-typedef wchar_t uchar32;
-#endif
-
-//-----------------------------------------------------------------------------
-// Purpose: determine if a uchar32 represents a valid Unicode code point
-//-----------------------------------------------------------------------------
-bool Q_IsValidUChar32( uchar32 uVal )
-{
-	// Values > 0x10FFFF are explicitly invalid; ditto for UTF-16 surrogate halves,
-	// values ending in FFFE or FFFF, or values in the 0x00FDD0-0x00FDEF reserved range
-	return ( uVal < 0x110000u ) && ( (uVal - 0x00D800u) > 0x7FFu ) && ( (uVal & 0xFFFFu) < 0xFFFEu ) && ( ( uVal - 0x00FDD0u ) > 0x1Fu );
-}
-
-
-// Decode one character from a UTF-8 encoded string. Treats 6-byte CESU-8 sequences
-// as a single character, as if they were a correctly-encoded 4-byte UTF-8 sequence.
-int Q_UTF8ToUChar32( const char *pUTF8_, uchar32 &uValueOut, bool &bErrorOut )
-{
-	const uint8 *pUTF8 = (const uint8 *)pUTF8_;
-	
-	int nBytes = 1;
-	uint32 uValue = pUTF8[0];
-	uint32 uMinValue = 0;
-	
-	// 0....... single byte
-	if ( uValue < 0x80 )
-		goto decodeFinishedNoCheck;
-	
-	// Expecting at least a two-byte sequence with 0xC0 <= first <= 0xF7 (110...... and 11110...)
-	if ( (uValue - 0xC0u) > 0x37u || ( pUTF8[1] & 0xC0 ) != 0x80 )
-		goto decodeError;
-	
-	uValue = (uValue << 6) - (0xC0 << 6) + pUTF8[1] - 0x80;
-	nBytes = 2;
-	uMinValue = 0x80;
-	
-	// 110..... two-byte lead byte
-	if ( !( uValue & (0x20 << 6) ) )
-		goto decodeFinished;
-	
-	// Expecting at least a three-byte sequence
-	if ( ( pUTF8[2] & 0xC0 ) != 0x80 )
-		goto decodeError;
-	
-	uValue = (uValue << 6) - (0x20 << 12) + pUTF8[2] - 0x80;
-	nBytes = 3;
-	uMinValue = 0x800;
-	
-	// 1110.... three-byte lead byte
-	if ( !( uValue & (0x10 << 12) ) )
-		goto decodeFinishedMaybeCESU8;
-	
-	// Expecting a four-byte sequence, longest permissible in UTF-8
-	if ( ( pUTF8[3] & 0xC0 ) != 0x80 )
-		goto decodeError;
-	
-	uValue = (uValue << 6) - (0x10 << 18) + pUTF8[3] - 0x80;
-	nBytes = 4;
-	uMinValue = 0x10000;
-	
-	// 11110... four-byte lead byte. fall through to finished.
-	
-decodeFinished:
-	if ( uValue >= uMinValue && Q_IsValidUChar32( uValue ) )
-	{
-decodeFinishedNoCheck:
-	uValueOut = uValue;
-	bErrorOut = false;
-	return nBytes;
-	}
-decodeError:
-	uValueOut = '?';
-	bErrorOut = true;
-	return nBytes;
-	
-decodeFinishedMaybeCESU8:
-	// Do we have a full UTF-16 surrogate pair that's been UTF-8 encoded afterwards?
-	// That is, do we have 0xD800-0xDBFF followed by 0xDC00-0xDFFF? If so, decode it all.
-	if ( ( uValue - 0xD800u ) < 0x400u && pUTF8[3] == 0xED && (uint8)( pUTF8[4] - 0xB0 ) < 0x10 && ( pUTF8[5] & 0xC0 ) == 0x80 )
-	{
-		uValue = 0x10000 + ( ( uValue - 0xD800u ) << 10 ) + ( (uint8)( pUTF8[4] - 0xB0 ) << 6 ) + pUTF8[5] - 0x80;
-		nBytes = 6;
-		uMinValue = 0x10000;
-	}
-	goto decodeFinished;
-}
-
-
-
-//-----------------------------------------------------------------------------
-// Purpose: Returns true if UTF-8 string contains invalid sequences.
-//-----------------------------------------------------------------------------
-bool Q_UnicodeValidate( const char *pUTF8 )
-{
-	bool bError = false;
-	while ( *pUTF8 )
-	{
-		uchar32 uVal;
-		// Our UTF-8 decoder silently fixes up 6-byte CESU-8 (improperly re-encoded UTF-16) sequences.
-		// However, these are technically not valid UTF-8. So if we eat 6 bytes at once, it's an error.
-		int nCharSize = Q_UTF8ToUChar32( pUTF8, uVal, bError );
-		if ( bError || nCharSize == 6 )
-			return false;
-		pUTF8 += nCharSize;
-	}
-	return true;
-}
-
 
 /*
 ===========
@@ -401,203 +303,111 @@ ClientCommand
 called each time a player uses a "cmd" command
 ============
 */
-extern float g_flWeaponCheat;
-
-// Use CMD_ARGV,  CMD_ARGV, and CMD_ARGC to get pointers the character string command.
 void ClientCommand( edict_t *pEntity )
 {
-	const char *pcmd = CMD_ARGV(0);
-	const char *pstr;
+	const char *command = CMD_ARGV( 0 );
 
-	// Is the client spawned yet?
-	if ( !pEntity->pvPrivateData )
+	if ( !pEntity || pEntity->free || FNullEnt( pEntity ) )
 		return;
 
-	entvars_t *pev = &pEntity->v;
+	CBasePlayer *player = dynamic_cast<CBasePlayer *>( CBaseEntity::Instance( pEntity ) );
+
+	if ( !player )
+		return;
+
 	bool logCommand = true;
 
-	if ( !stricmp(pcmd, "say" ) )
-	{
+	if ( !stricmp( command, "say" ) )
 		Host_Say( pEntity, 0 );
-	}
-	else if ( !stricmp(pcmd, "say_team" ) )
-	{
+	else if ( !stricmp( command, "say_team" ) )
 		Host_Say( pEntity, 1 );
-	}
-	else if ( FStrEq(pcmd, "fullupdate" ) )
+	else if ( PlayerCommandResult result = PerformPlayerCommands( player, command ) )
 	{
-		GetClassPtr((CBasePlayer *)pev)->ForceClientDllUpdate(); 
-	}
-	else if ( PerformPlayerCommands( GetClassPtr((CBasePlayer *)pev), pcmd, logCommand ) )
-	{
-	}
+		if ( result == PLAYER_COMMAND_RETURN )
+			return;
 
-	else if ( FStrEq(pcmd, "drop" ) )
+		logCommand = result == PLAYER_COMMAND_HANDLED;
+	}
+	else if ( !stricmp( command, "drop" ) )
 	{
-		CBasePlayer *pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-		if ( !pPlayer->IsAlive() )
+		if ( !player->IsAlive() )
 			return;
 
 		const char *itemName = CMD_ARGV( 1 );
 
-		if ( !*itemName && pPlayer->m_pActiveItem )
-			itemName = STRING( pPlayer->m_pActiveItem->pev->classname );
+		if ( !*itemName && player->m_pActiveItem )
+			itemName = STRING( player->m_pActiveItem->pev->classname );
 
-		if ( gpGlobals->time > pPlayer->m_flNextClientCommandTime )
+		if ( gpGlobals->time > player->m_flNextMiscCommandTime )
 		{
-			if ( pPlayer->m_iEffectBlockWeapons > 0 && Inventory_Count( pPlayer ) > 0 )
-				Inventory_RemoveAllFromHolder( pPlayer, true, true, false );
+			if ( player->m_iEffectBlockWeapons > 0 && Inventory_Count( player ) > 0 )
+				Inventory_RemoveAllFromHolder( player, true, true, false );
 			else
-				pPlayer->DropPlayerItem((char *) itemName );
+				player->DropPlayerItem( (char *)itemName );
 
-			pPlayer->m_flNextClientCommandTime = (float) ( (double) gpGlobals->time + 0.5 );
+			player->m_flNextMiscCommandTime = gpGlobals->time + 0.5f;
 		}
 	}
-	else if ( FStrEq(pcmd, "dropammo" ) || FStrEq( pcmd, "dropsecammo" ) )
+	else if ( !stricmp( command, "dropammo" ) || !stricmp( command, "dropsecammo" ) )
 	{
-		CBasePlayer *pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-		if ( !pPlayer->IsAlive() )
+		if ( !player->IsAlive() )
 			return;
 
-		// the drop makes an entity, so keep clear of the limit
-		if ( gpGlobals->time > pPlayer->m_flNextClientCommandTime && NUMBER_OF_ENTITIES() < gpGlobals->maxEntities - 100 )
+		if ( gpGlobals->time > player->m_flNextMiscCommandTime && NUMBER_OF_ENTITIES() < gpGlobals->maxEntities - 100 )
 		{
-			pPlayer->DropPlayerAmmo( CMD_ARGV(1), true, FStrEq( pcmd, "dropsecammo" ) != 0 );
-			pPlayer->m_flNextClientCommandTime = (float) ( (double) gpGlobals->time + 0.5 );
+			player->DropPlayerAmmo( CMD_ARGV( 1 ), true, !stricmp( command, "dropsecammo" ) );
+			player->m_flNextMiscCommandTime = gpGlobals->time + 0.5f;
 		}
 	}
-	else if ( FStrEq(pcmd, "use" ) )
+	else if ( !stricmp( command, "use" ) )
+		player->SelectItem( CMD_ARGV( 1 ) );
+	else if ( strstr( command, "weapon_" ) == command )
+		player->SelectItem( command );
+	else if ( !stricmp( command, "create" ) )
 	{
-		GetClassPtr((CBasePlayer *)pev)->SelectItem((char *)CMD_ARGV(1));
-	}
-	else if (((pstr = strstr(pcmd, "weapon_")) != NULL)  && (pstr == pcmd))
-	{
-		GetClassPtr((CBasePlayer *)pev)->SelectItem(pcmd);
-	}
-	else if (FStrEq(pcmd, "spectate" ) )	// clients wants to become a spectator
-	{
-			// always allow proxies to become a spectator
-		if ( (pev->flags & FL_PROXY) || allow_spectators.value  )
-		{
-			CBasePlayer * pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-			EntityHandle<CBaseEntity> spawnPoint = g_pGameRules->GetPlayerSpawnSpot( pPlayer );
-
-			if ( spawnPoint )
-				pPlayer->StartObserver( pev->origin, ( (CBaseEntity *) spawnPoint )->pev->angles);
-
-			// notify other clients of player switching to spectator mode
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "%s switched to spectator mode\n", 
-			 	( pev->netname && STRING(pev->netname)[0] != 0 ) ? STRING(pev->netname) : "unconnected" ) );
-		}
-		else
-			ClientPrint( pev, HUD_PRINTCONSOLE, "Spectator mode is disabled.\n" );
-			
-	}	
-	else if ( FStrEq( pcmd, "specmode" )  )	// new spectator mode
-	{
-		CBasePlayer * pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-		if ( pPlayer->IsObserver() )
-			pPlayer->Observer_SetMode( atoi( CMD_ARGV(1) ) );
-	}
-	else if ( FStrEq(pcmd, "closemenus" ) )
-	{
-		// just ignore it
-	}
-	else if ( FStrEq( pcmd, "follownext" )  )	// follow next player
-	{
-		CBasePlayer * pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-		if ( pPlayer->IsObserver() )
-			pPlayer->Observer_FindNextPlayer( atoi( CMD_ARGV(1) )?true:false );
-	}
-	else if ( !stricmp( pcmd, "create" ) )
-	{
-		CBasePlayer *player = GetClassPtr( (CBasePlayer *) pev );
-
 		if ( !CheatsAllowed( player, "Create", false, false ) )
-			return;
-
-		if ( CMD_ARGC() <= 1 || !strcmp( CMD_ARGV( 1 ), "?" ) )
-		{
-			ALERT( at_console, "Usage: create classname [hostile|ally (0|1)] [scale (0.0001 - 10000)]\n" );
-			return;
-		}
-
-		CBaseEntity *entity = ClientCreateEntityByClassname( player, CMD_ARGV( 1 ),
-		                                                     atoi( CMD_ARGV( 2 ) ) > 0, (float) atof( CMD_ARGV( 3 ) ) );
-
-		if ( entity )
-			DispatchSpawn( entity->edict() );
-	}
-	else if ( !stricmp( pcmd, "create_grunt" ) )
-	{
-		CBasePlayer *player = GetClassPtr( (CBasePlayer *) pev );
-
-		if ( !CheatsAllowed( player, "Create Grunt", false, false ) )
-			return;
-
-		if ( !strcmp( CMD_ARGV( 1 ), "?" ) )
-		{
-			ALERT( at_console,
-			       "Usage: create_grunt [hostile|ally (0|1)] [scale (0.0001 - 10000)] [weapons (64 - default)]\n" );
-			return;
-		}
-
-		CBaseEntity *entity = ClientCreateEntityByClassname( player, "monster_human_grunt",
-		                                                     atoi( CMD_ARGV( 1 ) ) > 0, (float) atof( CMD_ARGV( 2 ) ) );
-
-		if ( entity )
-		{
-			if ( CMD_ARGC() > 3 )
-				entity->pev->weapons = atoi( CMD_ARGV( 3 ) );
-			else
-				entity->pev->weapons = 64;
-
-			DispatchSpawn( entity->edict() );
-		}
-	}
-	else if ( PerformDebugCommands( GetClassPtr( (CBasePlayer *) pev ) ) )
-	{
-		logCommand = false;
-	}
-	else if ( CServer::GetInstance()->ClientCommand( GetClassPtr( (CBasePlayer *) pev ), pcmd ) )
-	{
-		logCommand = false;
-	}
-	else if ( g_pGameRules->ClientCommand( GetClassPtr((CBasePlayer *)pev), pcmd ) )
-	{
-		// MenuSelect returns true only if the command is properly handled,  so don't print a warning
-		logCommand = false;
-	}
-	else
-	{
-		CCommand arguments;
-
-		if ( CConCommandSystem::GetInstance()->Execute( arguments, GetClassPtr( (CBasePlayer *) pev ), false ) != 0 )
-		{
 			logCommand = false;
+		else if ( CMD_ARGC() <= 1 || !strcmp( CMD_ARGV( 1 ), "?" ) )
+			ALERT( at_console, "Usage: create classname [hostile|ally (0|1)] [scale (0.0001 - 10000)]\n" );
+		else
+		{
+			const char *className = CMD_ARGV( 1 );
+			bool ally = atoi( CMD_ARGV( 2 ) ) > 0;
+			CBaseEntity *entity = ClientCreateEntityByClassname( player, className, ally, (float)atof( CMD_ARGV( 3 ) ) );
 
-			// tell the user they entered an unknown command
-			char command[128];
-
-			// check the length of the command (prevents crash)
-			// max total length is 192 ...and we're adding a string below ("Unknown command: %s\n")
-			strncpy( command, pcmd, 127 );
-			command[127] = '\0';
-
-			// tell the user they entered an unknown command
-			ClientPrint( &pEntity->v, HUD_PRINTCONSOLE, UTIL_VarArgs( "Unknown command: %s\n", command ) );
+			if ( entity )
+				DispatchSpawn( entity->edict() );
 		}
 	}
+	else if ( !stricmp( command, "create_grunt" ) )
+	{
+		if ( !CheatsAllowed( player, "Create Grunt", false, false ) )
+			logCommand = false;
+		else if ( !strcmp( CMD_ARGV( 1 ), "?" ) )
+			ALERT( at_console, "Usage: create_grunt [hostile|ally (0|1)] [scale (0.0001 - 10000)] [weapons (64 - default)]\n" );
+		else
+		{
+			bool ally = atoi( CMD_ARGV( 1 ) ) > 0;
+			CBaseEntity *entity = ClientCreateEntityByClassname( player, "monster_human_grunt", ally, (float)atof( CMD_ARGV( 2 ) ) );
 
-	if ( logCommand )
-		LogClientCommand( GetClassPtr( (CBasePlayer *) pev ), pcmd );
+			if ( entity )
+			{
+				entity->pev->weapons = CMD_ARGC() > 3 ? atoi( CMD_ARGV( 3 ) ) : 64;
+				DispatchSpawn( entity->edict() );
+			}
+		}
+	}
+	else if ( PerformDebugCommands( player ) || CServer::GetInstance()->ClientCommand( player, command ) ||
+	          g_pGameRules->ClientCommand( player, command ) )
+		logCommand = false;
+	else if ( CConCommandSystem::GetInstance()->Execute( CCommand(), player, false ) != 0 )
+	{
+		ClientPrint( &pEntity->v, HUD_PRINTCONSOLE, "Unknown command: %s\n", command );
+		logCommand = false;
+	}
+
+	LogClientCommand( player, logCommand ? command : "" );
 }
-
 
 /*
 ========================
@@ -610,61 +420,27 @@ it gets sent into the rest of the engine.
 */
 void ClientUserInfoChanged( edict_t *pEntity, char *infobuffer )
 {
-	// Is the client spawned yet?
 	if ( !pEntity->pvPrivateData )
 		return;
 
-	// msg everyone if someone changes their name,  and it isn't the first time (changing no name to current name)
-	if ( pEntity->v.netname && STRING(pEntity->v.netname)[0] != 0 && !FStrEq( STRING(pEntity->v.netname), g_engfuncs.pfnInfoKeyValue( infobuffer, "name" )) )
+	if ( pEntity->v.netname && STRING( pEntity->v.netname )[0] &&
+	     !FStrEq( STRING( pEntity->v.netname ), g_engfuncs.pfnInfoKeyValue( infobuffer, "name" ) ) )
 	{
-		char sName[256];
-		char *pName = g_engfuncs.pfnInfoKeyValue( infobuffer, "name" );
-		strncpy( sName, pName, sizeof(sName) - 1 );
-		sName[ sizeof(sName) - 1 ] = '\0';
+		char text[321];
 
-		// First parse the name and remove any %'s
-		for ( char *pApersand = sName; pApersand != NULL && *pApersand != 0; pApersand++ )
-		{
-			// Replace it with a space
-			if ( *pApersand == '%' )
-				*pApersand = ' ';
-		}
+		UTIL_FormatString( text, sizeof( text ), "* %s changed name to %s\n", STRING( pEntity->v.netname ),
+		                   g_engfuncs.pfnInfoKeyValue( infobuffer, "name" ) );
 
-		// Set the name
-		g_engfuncs.pfnSetClientKeyValue( ENTINDEX(pEntity), infobuffer, "name", sName );
+		MESSAGE_BEGIN( MSG_ALL, gmsgSayText );
+			WRITE_BYTE( ENTINDEX( pEntity ) );
+			WRITE_STRING( text );
+		MESSAGE_END();
 
-		if (gpGlobals->maxClients > 1)
-		{
-			char text[256];
-			sprintf( text, "* %s changed name to %s\n", STRING(pEntity->v.netname), g_engfuncs.pfnInfoKeyValue( infobuffer, "name" ) );
-			( *g_engfuncs.pfnMessageBegin )( MSG_ALL, gmsgSayText, NULL, NULL );
-				WRITE_BYTE( ENTINDEX(pEntity) );
-				WRITE_STRING( text );
-			MESSAGE_END();
-		}
-
-		// team match?
-		if ( g_teamplay )
-		{
-			UTIL_LogPrintf( "\"%s<%i><%s><%s>\" changed name to \"%s\"\n", 
-				STRING( pEntity->v.netname ), 
-				GETPLAYERUSERID( pEntity ), 
-				GETPLAYERAUTHID( pEntity ),
-				g_engfuncs.pfnInfoKeyValue( infobuffer, "model" ), 
-				g_engfuncs.pfnInfoKeyValue( infobuffer, "name" ) );
-		}
-		else
-		{
-			UTIL_LogPrintf( "\"%s<%i><%s><%i>\" changed name to \"%s\"\n", 
-				STRING( pEntity->v.netname ), 
-				GETPLAYERUSERID( pEntity ), 
-				GETPLAYERAUTHID( pEntity ),
-				GETPLAYERUSERID( pEntity ), 
-				g_engfuncs.pfnInfoKeyValue( infobuffer, "name" ) );
-		}
+		UTIL_LogPrintf( "\"%s\" changed name to \"%s<%i><%s><team1>\"\n", PlayerLog( pEntity ),
+		                g_engfuncs.pfnInfoKeyValue( infobuffer, "name" ), GETPLAYERUSERID( pEntity ), GETPLAYERAUTHID( pEntity ) );
 	}
 
-	CBasePlayer *player = (CBasePlayer *) pEntity->pvPrivateData;
+	CBasePlayer *player = GetClassPtr( (CBasePlayer *) &pEntity->v );
 
 	g_pGameRules->ClientUserInfoChanged( player, infobuffer );
 }
@@ -678,12 +454,11 @@ int DispatchShouldCollide( edict_t *touched, edict_t *other )
 }
 
 bool g_bServerActive = false;
-static bool g_bMapStartCalled;
+bool g_bMapStartCalled;
 
-void OnMapChange( void )
+void OnMapChange( const char *nextMap )
 {
-	CASServerManager::GetInstance()->OnMapEnd( g_szChangeLevelName );
-	CServer::GetInstance()->MapEnd();
+	CASServerManager::GetInstance()->OnMapEnd( nextMap );
 	CMap::DestroyInstance();
 	g_StringPool.Clear();
 
@@ -702,12 +477,13 @@ void ServerDeactivate( void )
 	g_GameMgrHelper.ClearBans();
 
 	g_bServerActive = false;
+	RemoveAllBans();
 
 	delete g_pGameRules;
 	g_pGameRules = NULL;
 	g_fGameOver = TRUE;
 
-	OnMapChange();
+	OnMapChange( g_szChangeLevelName );
 
 	UTIL_CopyString( g_szChangeLevelName, "", sizeof( g_szChangeLevelName ) );
 }
@@ -749,7 +525,7 @@ void ServerActivate( edict_t *pEdictList, int edictCount, int clientMax )
 	// Link user messages here to make sure first client can get them...
 	LinkUserMessages();
 
-	( *g_engfuncs.pfnMessageBegin )( MSG_INIT, gmsgClassicMode, NULL, NULL );
+	MESSAGE_BEGIN( MSG_INIT, gmsgClassicMode );
 		WRITE_BYTE( CClassicMode::GetInstance()->IsEnabled() );
 	MESSAGE_END();
 
@@ -770,8 +546,7 @@ Called every frame before physics are run
 */
 void PlayerPreThink( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBasePlayer *pPlayer = (CBasePlayer *)GET_PRIVATE(pEntity);
+	CBasePlayer *pPlayer = pEntity ? (CBasePlayer *) CBaseEntity::Instance( pEntity ) : NULL;
 
 	if (pPlayer)
 		pPlayer->PreThink( );
@@ -786,8 +561,7 @@ Called every frame after physics are run
 */
 void PlayerPostThink( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBasePlayer *pPlayer = (CBasePlayer *)GET_PRIVATE(pEntity);
+	CBasePlayer *pPlayer = pEntity ? (CBasePlayer *) CBaseEntity::Instance( pEntity ) : NULL;
 
 	if (pPlayer)
 		pPlayer->PostThink( );
@@ -823,18 +597,21 @@ void StartFrame( void )
 	if ( g_fGameOver )
 		return;
 
-	CASServerManager *scripts = CASServerManager::GetInstance();
+	CNetworkProfiler::GetInstance()->Think();
 
 	if ( !g_bMapStartCalled && gpGlobals->time >= 1.1f )
 	{
 		g_bMapStartCalled = true;
-		scripts->MapStart();
+		CASServerManager::GetInstance()->MapStart();
 	}
+
+	CASServerManager *scripts = CASServerManager::GetInstance();
 
 	if ( scripts->IsScriptLifecycleEntered() )
 		scripts->Think();
 
-	gpGlobals->teamplay = teamplay.value;
+	gpGlobals->teamplay = CVAR_GET_FLOAT( "teamplay" );
+	g_iSkillLevel = SKILL_MEDIUM;
 	g_ulFrameCount++;
 }
 
@@ -846,8 +623,6 @@ void ClientPrecache( void )
 	sound->PrecacheSound("player/sprayer.wav");
 
 	sound->PrecacheSound("player/pl_fallpain3.wav");
-
-	sound->PrecacheSound("player/pain3.wav");
 
 	sound->PrecacheSound("misc/talk.wav");
 
@@ -1018,11 +793,11 @@ void ClientPrecache( void )
 
 	const char *adminIcon = CVAR_GET_STRING("sv_adminicon");
 
-	if (strlen(adminIcon))
+	if ( *adminIcon )
 	{
 		char path[128];
 
-		snprintf(path, sizeof(path), "gfx/icons/%s.tga", adminIcon);
+		UTIL_FormatString( path, sizeof( path ), "gfx/icons/%s.tga", adminIcon );
 		PRECACHE_GENERIC((char *)STRING(AllocStringLocal(path)));
 	}
 }
@@ -1034,12 +809,12 @@ GetGameDescription
 Returns the descriptive name of this .dll.  E.g., Half-Life, or Team Fortress 2
 ===============
 */
+char g_szGameDescription[64];
+
 const char *GetGameDescription()
 {
-	if ( g_pGameRules ) // this function may be called before the world has spawned, and the game rules initialized
-		return g_pGameRules->GetGameDescription();
-	else
-		return "Half-Life";
+	UTIL_FormatString( g_szGameDescription, sizeof( g_szGameDescription ), "%s %s", "Sven Co-op", SVEN_GAME_VERSION_STRING );
+	return g_szGameDescription;
 }
 
 /*
@@ -1065,8 +840,7 @@ animation right now.
 */
 void PlayerCustomization( edict_t *pEntity, customization_t *pCust )
 {
-	entvars_t *pev = &pEntity->v;
-	CBasePlayer *pPlayer = (CBasePlayer *)GET_PRIVATE(pEntity);
+	CBasePlayer *pPlayer = pEntity ? (CBasePlayer *) CBaseEntity::Instance( pEntity ) : NULL;
 
 	if (!pPlayer)
 	{
@@ -1105,8 +879,7 @@ A spectator has joined the game
 */
 void SpectatorConnect( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBaseSpectator *pPlayer = (CBaseSpectator *)GET_PRIVATE(pEntity);
+	CBaseSpectator *pPlayer = pEntity ? (CBaseSpectator *) CBaseEntity::Instance( pEntity ) : NULL;
 
 	if (pPlayer)
 		pPlayer->SpectatorConnect( );
@@ -1121,8 +894,7 @@ A spectator has left the game
 */
 void SpectatorDisconnect( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBaseSpectator *pPlayer = (CBaseSpectator *)GET_PRIVATE(pEntity);
+	CBaseSpectator *pPlayer = pEntity ? (CBaseSpectator *) CBaseEntity::Instance( pEntity ) : NULL;
 
 	if (pPlayer)
 		pPlayer->SpectatorDisconnect( );
@@ -1137,8 +909,7 @@ A spectator has sent a usercmd
 */
 void SpectatorThink( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBaseSpectator *pPlayer = (CBaseSpectator *)GET_PRIVATE(pEntity);
+	CBaseSpectator *pPlayer = pEntity ? (CBaseSpectator *) CBaseEntity::Instance( pEntity ) : NULL;
 
 	if (pPlayer)
 		pPlayer->SpectatorThink( );
@@ -1165,28 +936,19 @@ NOTE:  Do not cache the values of pas and pvs, as they depend on reusable memory
 void SetupVisibility( edict_t *pViewEntity, edict_t *pClient, unsigned char **pvs, unsigned char **pas )
 {
 	Vector org;
-	edict_t *pView = pClient;
+	edict_t *pView = pViewEntity ? pViewEntity : pClient;
+
 	CBasePlayer *client = dynamic_cast<CBasePlayer *>( CBaseEntity::Instance( pClient ) );
 
-	// Find the client's PVS
-	if ( pViewEntity )
-	{
-		pView = pViewEntity;
-	}
+	if ( !client )
+		return;
 
-	if ( client && client->pev->iuser2 )
+	if ( client->pev->iuser2 )
 	{
 		CBasePlayer *target = client->GetObserver()->GetObserverTarget();
 
 		if ( target )
 			pView = target->edict();
-	}
-
-	if ( pClient->v.flags & FL_PROXY )
-	{
-		*pvs = NULL;	// the spectator proxy sees
-		*pas = NULL;	// and hears everything
-		return;
 	}
 
 	org = pView->v.origin + pView->v.view_ofs;
@@ -1197,9 +959,6 @@ void SetupVisibility( edict_t *pViewEntity, edict_t *pClient, unsigned char **pv
 
 	*pvs = ENGINE_SET_PVS ( (float *)&org );
 	*pas = ENGINE_SET_PAS ( (float *)&org );
-
-	if ( !client )
-		return;
 
 	if ( client->NextPortalVisibilityGeneration() & 1 )
 		client->ClearVisiblePortalSources();
@@ -1240,21 +999,11 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 {
 	int					i;
 
-	// don't send if flagged for NODRAW and it's not the host getting the message
-	if ( ( ent->v.effects & EF_NODRAW ) &&
-		 ( ent != host ) )
+	if ( ( ( ent->v.flags & FL_SPECTATOR ) || ent->v.effects == EF_NODRAW ) && ent != host )
 		return 0;
 
-	// Ignore ents without valid / visible models
 	if ( !ent->v.modelindex || !STRING( ent->v.model ) )
 		return 0;
-
-	// Don't send spectators to other players
-	if ( ( ent->v.flags & FL_SPECTATOR ) && ( ent != host ) )
-	{
-		return 0;
-	}
-
 
 	// Don't send entity to local client if the client says it's predicting the entity itself.
 	if ( ent->v.flags & FL_SKIPLOCALHOST )
@@ -1295,7 +1044,6 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 		if ( recipient->MatchesPortalVisibilitySet( pSet ) )
 		{
 			CBaseEntity *entity = CBaseEntity::Instance( ent );
-			int clientIndex = ENTINDEX( host );
 
 			if ( !( generation & 1 ) )
 			{
@@ -1303,7 +1051,7 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 					return 0;
 
 				if ( recipient->HasVisiblePortals( true ) )
-					entity->m_uiPortalVisibilityGeneration[clientIndex] = generation + 1;
+					entity->m_uiPortalVisibilityGeneration[ENTINDEX( host ) - 1] = generation + 1;
 			}
 			else
 			{
@@ -1311,7 +1059,7 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 
 				if ( !visible )
 				{
-					if ( entity->m_uiPortalVisibilityGeneration[clientIndex] != generation )
+					if ( entity->m_uiPortalVisibilityGeneration[ENTINDEX( host ) - 1] != generation )
 						return 0;
 
 					visible = true;
@@ -1401,29 +1149,28 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 		state->blending[i]   = ent->v.blending[i];
 	}
 
-	state->rendermode    = ent->v.rendermode;
-	state->renderamt     = ent->v.renderamt; 
-	state->renderfx      = ent->v.renderfx;
-	state->rendercolor.r = ent->v.rendercolor.x;
-	state->rendercolor.g = ent->v.rendercolor.y;
-	state->rendercolor.b = ent->v.rendercolor.z;
+	CEnvRenderIndividual *renderer = recipient ? recipient->GetEntityRenderOverride( ent ) : NULL;
 
-	if ( recipient )
+	if ( renderer )
 	{
-		CEnvRenderIndividual *renderer = recipient->GetEntityRenderOverride( ent );
+		state->rendermode = renderer->GetRenderMode( ent->v.rendermode );
+		state->renderamt = renderer->GetRenderAmt( (int) ent->v.renderamt );
+		state->renderfx = renderer->GetRenderFx( ent->v.renderfx );
 
-		if ( renderer )
-		{
-			state->rendermode = renderer->GetRenderMode( ent->v.rendermode );
-			state->renderamt = renderer->GetRenderAmt( (int) ent->v.renderamt );
-			state->renderfx = renderer->GetRenderFx( ent->v.renderfx );
+		const Vector &color = renderer->GetRenderColor( ent->v.rendercolor );
 
-			const Vector &color = renderer->GetRenderColor( ent->v.rendercolor );
-
-			state->rendercolor.r = (unsigned char) (int) color.x;
-			state->rendercolor.g = (unsigned char) (int) color.y;
-			state->rendercolor.b = (unsigned char) (int) color.z;
-		}
+		state->rendercolor.r = (byte) (int) color.x;
+		state->rendercolor.g = (byte) (int) color.y;
+		state->rendercolor.b = (byte) (int) color.z;
+	}
+	else
+	{
+		state->rendermode = ent->v.rendermode;
+		state->renderamt = (int) ent->v.renderamt;
+		state->renderfx = ent->v.renderfx;
+		state->rendercolor.r = (byte) (int) ent->v.rendercolor.x;
+		state->rendercolor.g = (byte) (int) ent->v.rendercolor.y;
+		state->rendercolor.b = (byte) (int) ent->v.rendercolor.z;
 	}
 
 	state->aiment = 0;
@@ -1444,29 +1191,29 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 		}
 	}
 
-	// HACK:  Somewhat...
-	// Class is overridden for non-players to signify a breakable glass object ( sort of a class? )
-	if ( !player )
-	{
-		state->playerclass  = ent->v.playerclass;
-	}
-
-	// Special stuff for players only
 	if ( player )
 	{
-		memcpy( state->basevelocity, ent->v.basevelocity, 3 * sizeof( float ) );
-
-		state->weaponmodel  = MODEL_INDEX( STRING( ent->v.weaponmodel ) );
-		state->gaitsequence = ent->v.gaitsequence;
+		state->basevelocity = ent->v.basevelocity;
+		state->weaponmodel = MODEL_INDEX( STRING( ent->v.weaponmodel ) );
 		state->spectator = ent->v.flags & FL_SPECTATOR;
-		state->friction     = ent->v.friction;
+		state->friction = ent->v.friction;
+		state->gravity = ent->v.gravity;
+		state->usehull = ( ent->v.flags & FL_DUCKING ) ? 1 : 0;
+		state->health = (int) ent->v.health;
+		state->iuser4 = ent->v.iuser4;
+		state->fuser4 = ent->v.fuser4;
 
-		state->gravity      = ent->v.gravity;
-//		state->team			= ent->v.team;
-//		
-		state->usehull      = ( ent->v.flags & FL_DUCKING ) ? 1 : 0;
-		state->health		= ent->v.health;
+		if ( ent->v.groundentity )
+			state->onground = ENTINDEX( ent->v.groundentity );
 	}
+	else
+		state->spectator = 1;
+
+	state->playerclass = ent->v.playerclass;
+	state->gaitsequence = ent->v.gaitsequence;
+	state->iuser1 = ent->v.iuser1;
+	state->fuser1 = ent->v.fuser1;
+	state->fuser2 = ent->v.fuser2;
 
 	return 1;
 }
@@ -1483,18 +1230,41 @@ Creates baselines used for network encoding, especially for player data since pl
 */
 void CreateBaseline( int player, int eindex, struct entity_state_s *baseline, struct edict_s *entity, int playermodelindex, vec3_t player_mins, vec3_t player_maxs )
 {
-	baseline->origin		= entity->v.origin;
-	baseline->angles		= entity->v.angles;
-	baseline->frame			= entity->v.frame;
-	baseline->skin			= (short)entity->v.skin;
+	baseline->origin = entity->v.origin;
+	baseline->angles = entity->v.angles;
+	baseline->velocity = entity->v.velocity;
+	baseline->frame = entity->v.frame;
+	baseline->skin = (short) entity->v.skin;
+	baseline->basevelocity = entity->v.basevelocity;
+	baseline->animtime = (int) ( 1000.0 * entity->v.animtime ) / 1000.0;
+	baseline->effects = entity->v.effects;
+	baseline->colormap = entity->v.colormap;
+	baseline->sequence = entity->v.sequence;
+	baseline->framerate = entity->v.framerate;
+	baseline->body = entity->v.body;
 
-	// render information
-	baseline->rendermode	= (byte)entity->v.rendermode;
-	baseline->renderamt		= (byte)entity->v.renderamt;
-	baseline->rendercolor.r	= (byte)entity->v.rendercolor.x;
-	baseline->rendercolor.g	= (byte)entity->v.rendercolor.y;
-	baseline->rendercolor.b	= (byte)entity->v.rendercolor.z;
-	baseline->renderfx		= (byte)entity->v.renderfx;
+	for ( int i = 0; i < 4; i++ )
+		baseline->controller[i] = entity->v.controller[i];
+
+	for ( int i = 0; i < 2; i++ )
+		baseline->blending[i] = entity->v.blending[i];
+
+	baseline->aiment = entity->v.aiment ? ENTINDEX( entity->v.aiment ) : 0;
+	baseline->gaitsequence = entity->v.gaitsequence;
+	baseline->iuser1 = entity->v.iuser1;
+	baseline->fuser1 = entity->v.fuser1;
+	baseline->fuser2 = entity->v.fuser2;
+
+	baseline->rendermode = (byte) entity->v.rendermode;
+	baseline->renderamt = (byte) (int) entity->v.renderamt;
+	baseline->rendercolor.r = (byte) (int) entity->v.rendercolor.x;
+	baseline->rendercolor.g = (byte) (int) entity->v.rendercolor.y;
+	baseline->rendercolor.b = (byte) (int) entity->v.rendercolor.z;
+	baseline->renderfx = (byte) entity->v.renderfx;
+
+	baseline->weaponmodel = entity->v.weaponmodel;
+	baseline->weaponanim = entity->v.weaponmodel;
+	baseline->friction = 1.0;
 
 	if ( player )
 	{
@@ -1503,14 +1273,12 @@ void CreateBaseline( int player, int eindex, struct entity_state_s *baseline, st
 
 		baseline->colormap		= eindex;
 		baseline->modelindex	= playermodelindex;
-		baseline->friction		= 1.0;
 		baseline->movetype		= MOVETYPE_WALK;
 
 		baseline->scale			= entity->v.scale;
 		baseline->solid			= SOLID_SLIDEBOX;
 		baseline->framerate		= 1.0;
 		baseline->gravity		= 1.0;
-
 	}
 	else
 	{
@@ -1526,6 +1294,35 @@ void CreateBaseline( int player, int eindex, struct entity_state_s *baseline, st
 		baseline->framerate		= entity->v.framerate;
 		baseline->gravity		= entity->v.gravity;
 	}
+
+	baseline->fov = entity->v.fov;
+
+	if ( entity->v.owner )
+	{
+		int owner = ENTINDEX( entity->v.owner );
+
+		if ( owner >= 1 && owner <= gpGlobals->maxClients )
+			baseline->owner = owner;
+	}
+	else
+		baseline->owner = 0;
+
+	if ( player )
+	{
+		baseline->basevelocity = entity->v.basevelocity;
+		baseline->weaponmodel = MODEL_INDEX( STRING( entity->v.weaponmodel ) );
+		baseline->gaitsequence = entity->v.gaitsequence;
+		baseline->spectator = entity->v.flags & FL_SPECTATOR;
+		baseline->friction = entity->v.friction;
+		baseline->gravity = entity->v.gravity;
+		baseline->usehull = ( entity->v.flags & FL_DUCKING ) ? 1 : 0;
+		baseline->health = (int) entity->v.health;
+		baseline->fuser4 = entity->v.fuser4;
+	}
+	else
+		baseline->spectator = 1;
+
+	baseline->playerclass = entity->v.playerclass;
 }
 
 typedef struct
@@ -1541,7 +1338,8 @@ typedef struct
 #define FIELD_ANGLES1			4
 #define FIELD_ANGLES2			5
 
-static entity_field_alias_t entity_field_alias[]=
+BOOL g_fEntityFieldsInitialized;
+entity_field_alias_t entity_field_alias[]=
 {
 	{ "origin[0]",			0 },
 	{ "origin[1]",			0 },
@@ -1573,12 +1371,11 @@ void Entity_Encode( struct delta_s *pFields, const unsigned char *from, const un
 {
 	entity_state_t *f, *t;
 	int localplayer = 0;
-	static int initialized = 0;
 
-	if ( !initialized )
+	if ( !g_fEntityFieldsInitialized )
 	{
 		Entity_FieldInit( pFields );
-		initialized = 1;
+		g_fEntityFieldsInitialized = TRUE;
 	}
 
 	f = (entity_state_t *)from;
@@ -1619,7 +1416,8 @@ void Entity_Encode( struct delta_s *pFields, const unsigned char *from, const un
 	}
 }
 
-static entity_field_alias_t player_field_alias[]=
+BOOL g_fPlayerFieldsInitialized;
+entity_field_alias_t player_field_alias[]=
 {
 	{ "origin[0]",			0 },
 	{ "origin[1]",			0 },
@@ -1644,12 +1442,11 @@ void Player_Encode( struct delta_s *pFields, const unsigned char *from, const un
 {
 	entity_state_t *f, *t;
 	int localplayer = 0;
-	static int initialized = 0;
 
-	if ( !initialized )
+	if ( !g_fPlayerFieldsInitialized )
 	{
 		Player_FieldInit( pFields );
-		initialized = 1;
+		g_fPlayerFieldsInitialized = TRUE;
 	}
 
 	f = (entity_state_t *)from;
@@ -1689,6 +1486,7 @@ void Player_Encode( struct delta_s *pFields, const unsigned char *from, const un
 #define CUSTOMFIELD_SEQUENCE		7
 #define CUSTOMFIELD_ANIMTIME		8
 
+BOOL g_fCustomEntityFieldsInitialized;
 entity_field_alias_t custom_entity_field_alias[]=
 {
 	{ "origin[0]",			0 },
@@ -1727,12 +1525,11 @@ void Custom_Encode( struct delta_s *pFields, const unsigned char *from, const un
 {
 	entity_state_t *f, *t;
 	int beamType;
-	static int initialized = 0;
 
-	if ( !initialized )
+	if ( !g_fCustomEntityFieldsInitialized )
 	{
 		Custom_Entity_FieldInit( pFields );
-		initialized = 1;
+		g_fCustomEntityFieldsInitialized = TRUE;
 	}
 
 	f = (entity_state_t *)from;
@@ -1784,52 +1581,42 @@ void RegisterEncoders( void )
 
 int GetWeaponData( struct edict_s *player, struct weapon_data_s *info )
 {
-	entvars_t *pev = &player->v;
-	CBasePlayer *pl = dynamic_cast< CBasePlayer *>( CBasePlayer::Instance( pev ) );
+	CBasePlayer *pl = (CBasePlayer *)CBaseEntity::Instance( &player->v );
 
 	memset( info, 0, MAX_WEAPONS * sizeof( weapon_data_t ) );
 
 	if ( !pl )
 		return 1;
 
-	// go through all of the weapons and make a list of the ones to pack
-	for ( int i = 0 ; i < MAX_ITEM_TYPES ; ++i )
+	for ( int i = 0; i < MAX_ITEM_TYPES; ++i )
+	{
+		for ( CBasePlayerItem *item = pl->m_rgpPlayerItems[i]; item; item = item->m_pNext )
 		{
-			// there's a weapon here. Should I pack it?
-			CBasePlayerItem *pPlayerItem = pl->m_rgpPlayerItems[ i ];
+			CBasePlayerWeapon *gun = (CBasePlayerWeapon *)item->GetWeaponPtr();
 
-			while ( pPlayerItem )
-			{
-			CBasePlayerWeapon *gun = dynamic_cast<CBasePlayerWeapon *>( pPlayerItem->GetWeaponPtr() );
-				if ( gun )
-			{
-				ItemInfo II;
+			if ( !gun )
+				continue;
 
-				memset( &II, 0, sizeof( II ) );
-					gun->GetItemInfo( &II );
+			ItemInfo II;
+			memset( &II, 0, sizeof( II ) );
+			gun->GetItemInfo( &II );
 
-					if ( (unsigned int) II.iId < MAX_WEAPONS )
-				{
-					weapon_data_t *item = &info[ II.iId ];
+			if ( (unsigned int) II.iId >= MAX_WEAPONS )
+				continue;
 
-						item->m_iId						= II.iId;
-						item->m_iClip					= gun->m_iClip;
+			weapon_data_t *data = &info[II.iId];
 
-						item->m_flTimeWeaponIdle		= V_max( gun->m_flTimeWeaponIdle, -0.001 );
-						item->m_flNextPrimaryAttack		= V_max( gun->m_flNextPrimaryAttack, -0.001 );
-						item->m_flNextSecondaryAttack	= V_max( gun->m_flNextSecondaryAttack, -0.001 );
-						item->m_fInReload				= gun->m_fInReload;
-						item->m_fInZoom = gun->m_fInZoom;
+			data->m_iId = II.iId;
+			data->m_iClip = gun->m_iClip;
+			data->m_flTimeWeaponIdle = V_max( -0.001, gun->m_flTimeWeaponIdle );
+			data->m_flNextPrimaryAttack = V_max( -0.001, gun->m_flNextPrimaryAttack );
+			data->m_flNextSecondaryAttack = V_max( -0.001, gun->m_flNextSecondaryAttack );
+			data->m_fInReload = gun->m_fInReload;
+			data->m_fInZoom = gun->m_fInZoom;
 
-					gun->GetWeaponData( item );
-
-
-//						item->m_flPumpTime				= V_max( gun->m_flPumpTime, -0.001 );
-					}
-				}
-				pPlayerItem = pPlayerItem->m_pNext;
-			}
+			gun->GetWeaponData( data );
 		}
+	}
 
 	return 1;
 }
@@ -1846,18 +1633,22 @@ void UpdateClientData( const edict_t *ent, int sendweapons, struct clientdata_s 
 {
 	if ( !ent || !ent->pvPrivateData )
 		return;
-	entvars_t *		pev	= (entvars_t *)&ent->v;
-	CBasePlayer *	pl	= dynamic_cast< CBasePlayer *>(CBasePlayer::Instance( pev ));
-	entvars_t *		pevOrg = NULL;
 
-	// if user is spectating different player in First person, override some vars
+	entvars_t *pev = (entvars_t *)&ent->v;
+	CBasePlayer *pl = dynamic_cast<CBasePlayer *>( CBaseEntity::Instance( pev ) );
+	entvars_t *pevOrg = NULL;
+
 	if ( pl && pl->pev->iuser1 == OBS_IN_EYE )
 	{
-		if ( pl->GetObserver()->GetObserverTarget() )
+		CBasePlayer *target = pl->GetObserver()->GetObserverTarget();
+
+		if ( target )
 		{
 			pevOrg = pev;
-			pev = pl->GetObserver()->GetObserverTarget()->pev;
-			pl = dynamic_cast< CBasePlayer *>(CBasePlayer::Instance( pev ) );
+			pev = target->pev;
+
+			CBaseEntity *entity = CBaseEntity::Instance( pev );
+			pl = entity && entity->IsPlayer() ? dynamic_cast<CBasePlayer *>( entity ) : NULL;
 		}
 	}
 
@@ -1882,7 +1673,7 @@ void UpdateClientData( const edict_t *ent, int sendweapons, struct clientdata_s 
 	cd->flSwimTime		= pev->flSwimTime;
 	cd->waterjumptime	= pev->teleport_time;
 
-	strcpy( cd->physinfo, ENGINE_GETPHYSINFO( ent ) );
+	UTIL_CopyString( cd->physinfo, ENGINE_GETPHYSINFO( ent ), sizeof( cd->physinfo ) );
 
 	cd->maxspeed		= pev->maxspeed;
 	cd->fov				= pev->fov;
@@ -1897,14 +1688,10 @@ void UpdateClientData( const edict_t *ent, int sendweapons, struct clientdata_s 
 		cd->iuser1			= pevOrg->iuser1;
 		cd->iuser2			= pevOrg->iuser2;
 
-		// the client draws the chased player's view model with this body
-		if ( pl && pl->m_pActiveItem )
-		{
-			CBasePlayerWeapon *chasedGun = (CBasePlayerWeapon *) pl->m_pActiveItem->GetWeaponPtr();
+		CBasePlayerItem *item = pl ? (CBasePlayerItem *)pl->m_pActiveItem : NULL;
 
-			if ( chasedGun )
-				cd->iuser3 = chasedGun->m_iBody;
-		}
+		if ( item )
+			cd->iuser3 = item->m_iBody;
 	}
 	else
 	{
@@ -1914,29 +1701,23 @@ void UpdateClientData( const edict_t *ent, int sendweapons, struct clientdata_s 
 
 	cd->fuser4			= pev->fuser4;
 
-#if defined( CLIENT_WEAPONS )
-	if ( sendweapons )
+	if ( sendweapons && pl )
 	{
-		if ( pl )
+		cd->m_flNextAttack = pl->m_flNextAttack;
+
+		CBasePlayerItem *item = pl->m_pActiveItem;
+		if ( item )
 		{
-			cd->m_flNextAttack	= pl->m_flNextAttack;
-
-			if ( pl->m_pActiveItem )
+			CBasePlayerWeapon *gun = (CBasePlayerWeapon *)item->GetWeaponPtr();
+			if ( gun && gun->UseDecrement() )
 			{
-				CBasePlayerWeapon *gun;
-				gun = (CBasePlayerWeapon *)pl->m_pActiveItem->GetWeaponPtr();
-				if ( gun && gun->UseDecrement() )
-				{
-					ItemInfo II;
-					memset( &II, 0, sizeof( II ) );
-					gun->GetItemInfo( &II );
-
-					cd->m_iId = II.iId;
-				}
+				ItemInfo II;
+				memset( &II, 0, sizeof( II ) );
+				gun->GetItemInfo( &II );
+				cd->m_iId = II.iId;
 			}
 		}
-	} 
-#endif
+	}
 }
 
 /*
@@ -1949,10 +1730,9 @@ This is the time to examine the usercmd for anything extra.  This call happens e
 */
 void CmdStart( const edict_t *player, const struct usercmd_s *cmd, unsigned int random_seed )
 {
-	entvars_t *pev = (entvars_t *)&player->v;
-	CBasePlayer *pl = dynamic_cast< CBasePlayer *>( CBasePlayer::Instance( pev ) );
+	CBasePlayer *pl = (CBasePlayer *)CBaseEntity::Instance( (entvars_t *)&player->v );
 
-	if( !pl )
+	if ( !pl )
 		return;
 
 	if ( pl->pev->groupinfo != 0 )
@@ -1972,11 +1752,11 @@ Each cmdstart is exactly matched with a cmd end, clean up any group trace flags,
 */
 void CmdEnd ( const edict_t *player )
 {
-	entvars_t *pev = (entvars_t *)&player->v;
-	CBasePlayer *pl = dynamic_cast< CBasePlayer *>( CBasePlayer::Instance( pev ) );
+	CBasePlayer *pl = (CBasePlayer *)CBaseEntity::Instance( (entvars_t *)&player->v );
 
-	if( !pl )
+	if ( !pl )
 		return;
+
 	if ( pl->pev->groupinfo != 0 )
 	{
 		UTIL_UnsetGroupTrace();
@@ -1993,15 +1773,7 @@ ConnectionlessPacket
 */
 int	ConnectionlessPacket( const struct netadr_s *net_from, const char *args, char *response_buffer, int *response_buffer_size )
 {
-	// Parse stuff from args
-	int max_buffer_size = *response_buffer_size;
-
-	// Zero it out since we aren't going to respond.
-	// If we wanted to response, we'd write data into response_buffer
 	*response_buffer_size = 0;
-
-	// Since we don't listen for anything here, just respond that it's a bogus message
-	// If we didn't reject the message, we'd return 1 for success instead.
 	return 0;
 }
 
@@ -2014,28 +1786,7 @@ GetHullBounds
 */
 int GetHullBounds( int hullnumber, float *mins, float *maxs )
 {
-	int iret = 0;
-
-	switch ( hullnumber )
-	{
-	case 0:				// Normal player
-		mins = VEC_HULL_MIN;
-		maxs = VEC_HULL_MAX;
-		iret = 1;
-		break;
-	case 1:				// Crouched player
-		mins = VEC_DUCK_HULL_MIN;
-		maxs = VEC_DUCK_HULL_MAX;
-		iret = 1;
-		break;
-	case 2:				// Point based hull
-		mins = Vector( 0, 0, 0 );
-		maxs = Vector( 0, 0, 0 );
-		iret = 1;
-		break;
-	}
-
-	return iret;
+	return hullnumber >= 0 && hullnumber <= 2;
 }
 
 /*
@@ -2048,16 +1799,6 @@ to be created during play ( e.g., grenades, ammo packs, projectiles, corpses, et
 */
 void CreateInstancedBaselines ( void )
 {
-	int iret = 0;
-	entity_state_t state;
-
-	memset( &state, 0, sizeof( state ) );
-
-	// Create any additional baselines here for things like grendates, etc.
-	// iret = ENGINE_INSTANCE_BASELINE( pc->pev->classname, &state );
-
-	// Destroy objects.
-	//UTIL_Remove( pc );
 }
 
 /*
@@ -2074,9 +1815,10 @@ int	InconsistentFile( const edict_t *player, const char *filename, char *disconn
 	if ( !stricmp( filename, "cl_dlls/client.dll" ) )
 	{
 		if ( player )
-			ALERT( at_console, "Dropped %s: Incorrect game version.\n", STRING( player->v.netname ) );
+			UTIL_LogPrintf( "Dropped %s: Incorrect game version.\n", GETPLAYERAUTHID( (edict_t *)player ) );
 
-		return sprintf( disconnect_message, "Server is running a different game version (%s) than you.\n", SVEN_GAME_VERSION_STRING );
+		sprintf( disconnect_message, "Server is running a different game version (%s) than you.\n", SVEN_GAME_VERSION_STRING );
+		return 1;
 	}
 
 	// Server doesn't care?
@@ -2084,7 +1826,7 @@ int	InconsistentFile( const edict_t *player, const char *filename, char *disconn
 		return 0;
 
 	// Default behavior is to kick the player
-	sprintf( disconnect_message, "Server is enforcing file consistency for %s\n", filename );
+	sprintf( disconnect_message, "Server is enforcing file consistency for \"%s\".\n", filename );
 
 	// Kick now with specified disconnect message.
 	return 1;
@@ -2103,5 +1845,5 @@ AllowLagCompensation
 */
 int AllowLagCompensation( void )
 {
-	return 1;
+	return 0;
 }

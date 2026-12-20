@@ -79,15 +79,19 @@ public:
 	void Move( playermove_t *ppmove, bool server );
 
 private:
+	unsigned char	m_Unresolved000[0xd0];
 	bool			m_bInitialized;
+	unsigned int	m_Unresolved0D4;
 	vec3_t			rgv3tStuckTable[54];
 	int				rgStuckLast[MAX_CLIENTS][2];
 	playermove_t	*pmove;
 	physent_t		*m_pLadder;
 	float			rgStuckCheckTime[MAX_CLIENTS][2];
+	unsigned char	m_Unresolved568[0x84];
 	int				rgOverlappingEntity[MAX_CLIENTS];
 };
 
 extern CPlayerMove g_Pmove;
+CPlayerMove *GetPmove( void );
 
 #endif

@@ -45,6 +45,7 @@ public:
 
 	bool UseDecrement( void ) { return true; }
 
+	int				m_iUnknown234;
 	int				m_iShell;
 	bool			m_fSpinning;
 	bool			m_fSpunUp;

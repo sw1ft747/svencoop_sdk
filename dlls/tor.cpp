@@ -9,7 +9,7 @@
 #include "weapons.h"
 #include "game.h"
 
-CBaseEntity *TorHandleEntity( EHANDLE &handle )
+static CBaseEntity *TorHandleEntity( EHANDLE &handle )
 {
 	edict_t *entry = handle.Get();
 
@@ -96,7 +96,7 @@ private:
 	Vector	m_vecTeleportPosition;
 	EHANDLE	m_hFriends[3];
 	float	m_flNextTeleportTime;
-	EHANDLE	m_hEffects[4];
+	CEntityHandle<CBeam>	m_hEffects[4];
 	int		m_iShockwave;
 	int		m_iEnergyBeam;
 
@@ -163,9 +163,9 @@ void CTor::Spawn( void )
 		m_FormattedName = m_fPlayerAlly ? MAKE_STRING( "Tor" ) : MAKE_STRING( "Xen Commander" );
 
 	m_afMoveShootCap = 0;
-	m_hSquadLeader = edict() && !edict()->free ? this : NULL;
+	m_hSquadLeader = this;
 	MonsterInit();
-	m_hSquadLeader = edict() && !edict()->free ? this : NULL;
+	m_hSquadLeader = this;
 
 	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
@@ -184,13 +184,13 @@ void CTor::Precache( void )
 	UTIL_PrecacheOther( "nihilanth_energy_ball" );
 
 	if ( !pev->model )
-		UTIL_PrecacheModel( this, m_fPlayerAlly ? "models/torf.mdl" : "models/tor.mdl" );
+		PrecacheModel_Intercept( this, m_fPlayerAlly ? "models/torf.mdl" : "models/tor.mdl" );
 
-	m_iMuzzleFlash = UTIL_PrecacheModel( this, "sprites/muz4.spr" );
-	m_iShockwave = UTIL_PrecacheModel( this, "sprites/shockwave.spr" );
-	m_iEnergyBeam = UTIL_PrecacheModel( this, "sprites/xenobeam.spr" );
-	UTIL_PrecacheModel( this, "sprites/exit1.spr" );
-	UTIL_PrecacheModel( this, "sprites/lgtning.spr" );
+	m_iMuzzleFlash = PrecacheModel_Intercept( this, "sprites/muz4.spr" );
+	m_iShockwave = PrecacheModel_Intercept( this, "sprites/shockwave.spr" );
+	m_iEnergyBeam = PrecacheModel_Intercept( this, "sprites/xenobeam.spr" );
+	PrecacheModel_Intercept( this, "sprites/exit1.spr" );
+	PrecacheModel_Intercept( this, "sprites/lgtning.spr" );
 	PrecacheSound_Intercept( this, "debris/beamstart8.wav" );
 	PrecacheSound_Intercept( this, "debris/beamstart7.wav" );
 	PrecacheSound_Intercept( this, "tor/tor-summon.wav" );
@@ -222,7 +222,7 @@ void CTor::Precache( void )
 
 void CTor::SetupFriendly( void )
 {
-	UTIL_SetModel( this, m_fPlayerAlly ? "models/torf.mdl" : "models/tor.mdl" );
+	SetModel_Intercept( edict(), m_fPlayerAlly ? "models/torf.mdl" : "models/tor.mdl" );
 }
 
 void CTor::SetObjectCollisionBox( void )
@@ -327,9 +327,6 @@ BOOL CTor::CheckMeleeAttack1( float dot, float distance )
 
 	while ( ( entity = UTIL_FindEntityInSphere( entity, pev->origin, 192 ) ) != NULL )
 	{
-		if ( entity->edict()->free )
-			break;
-
 		if ( IRelationship( entity ) > R_NO && ( entity->pev->flags & ( FL_CLIENT | FL_MONSTER ) ) && entity->IsAlive() )
 		{
 			enemies++;
@@ -571,7 +568,7 @@ void CTor::AddFriend( CBaseMonster *monster )
 	{
 		if ( TorHandleEntity( m_hFriends[i] ) == NULL || !TorHandleEntity( m_hFriends[i] )->IsAlive() )
 		{
-			m_hFriends[i] = monster->edict() && !monster->edict()->free ? monster : NULL;
+			m_hFriends[i] = monster;
 			m_iFriends++;
 			return;
 		}
@@ -585,9 +582,11 @@ void CTor::RemoveEffects( void )
 {
 	for ( unsigned int i = 0; i < ARRAYSIZE( m_hEffects ); i++ )
 	{
-		if ( TorHandleEntity( m_hEffects[i] ) != NULL )
+		CBeam *beam = m_hEffects[i];
+
+		if ( beam != NULL )
 		{
-			UTIL_Remove( TorHandleEntity( m_hEffects[i] ) );
+			UTIL_Remove( beam );
 			m_hEffects[i] = NULL;
 		}
 	}
@@ -640,9 +639,6 @@ void CTor::SonicBlast( void )
 
 	while ( ( entity = UTIL_FindEntityInSphere( entity, pev->origin, 384 ) ) != NULL )
 	{
-		if ( entity->edict()->free )
-			break;
-
 		if ( !entity->pev->takedamage || !( entity->pev->flags & ( FL_CLIENT | FL_MONSTER ) ) )
 			continue;
 
@@ -656,8 +652,8 @@ void CTor::SonicBlast( void )
 
 		entity->TakeDamage( pev, pev, damage, DMG_SONIC | DMG_ALWAYSGIB );
 
-		Vector targetCenter = entity->Center();
 		Vector center = Center();
+		Vector targetCenter = entity->Center();
 		Vector direction = ( targetCenter - ( center - Vector( 0, 0, 256 ) ) ).Normalize();
 
 		entity->pev->velocity = entity->pev->velocity + direction * 1000;
@@ -675,9 +671,6 @@ void CTor::ExplosionBlast( Vector origin )
 
 	while ( ( entity = UTIL_FindEntityInSphere( entity, origin, 128 ) ) != NULL )
 	{
-		if ( entity->edict()->free )
-			break;
-
 		if ( !entity->pev->takedamage || ( entity->pev->movetype != MOVETYPE_STEP && entity->pev->movetype != MOVETYPE_WALK ) )
 			continue;
 
@@ -706,6 +699,7 @@ Vector CTor::FindTeleportPosition( void )
 {
 	Vector result = g_vecZero;
 	int side = RANDOM_LONG( 0, 1 ) ? 1 : -1;
+	TraceResult trace, hull;
 
 	UTIL_MakeAimVectors( pev->angles );
 
@@ -713,17 +707,14 @@ Vector CTor::FindTeleportPosition( void )
 
 	for ( int i = 0; i < 3; i++ )
 	{
-		float right = RANDOM_FLOAT( 0, 1 );
 		float forward = RANDOM_FLOAT( -1, 1 );
+		float right = RANDOM_FLOAT( 0, 1 );
 		Vector end = start + ( gpGlobals->v_right * side * right + gpGlobals->v_forward * forward ) * 256;
-		TraceResult trace;
 
 		UTIL_TraceLine( start, end, ignore_monsters, ignore_glass, edict(), &trace );
 
 		if ( !( ( Center() - trace.vecEndPos ).Length() > 96 ) )
 			continue;
-
-		TraceResult hull;
 
 		UTIL_TraceHull( trace.vecEndPos, trace.vecEndPos + Vector( 0, 0, 10 ), dont_ignore_monsters, large_hull, NULL, &hull );
 
@@ -754,14 +745,15 @@ void CTor::MakeTeleportEffect( Vector origin )
 
 	for ( unsigned int i = 0; i < ARRAYSIZE( m_hEffects ); i++ )
 	{
-		CBeam *beam = CBeam::BeamCreate( "sprites/lgtning.spr", 50 );
+		m_hEffects[i] = CBeam::BeamCreate( "sprites/lgtning.spr", 50 );
 
-		m_hEffects[i] = beam && beam->edict() && !beam->edict()->free ? beam : NULL;
-
-		if ( TorHandleEntity( m_hEffects[i] ) == NULL )
+		if ( (CBeam *) m_hEffects[i] == NULL )
 			return;
 
-		beam->PointsInit( origin, EyePosition() );
+		m_hEffects[i]->PointsInit( origin, EyePosition() );
+
+		CBeam *beam = m_hEffects[i];
+
 		beam->SetBrightness( 150 );
 		beam->SetNoise( 80 );
 		beam->SetFlags( 0x80 );
@@ -800,7 +792,7 @@ void CTor::MakeGrunt( Vector origin )
 		grunt->m_flFallDamageTime = gpGlobals->time;
 		grunt->m_fFallDamageReady = true;
 		DispatchSpawn( grunt->edict() );
-		m_hSquadLeader = edict() && !edict()->free ? this : NULL;
+		m_hSquadLeader = this;
 		SquadAdd( grunt );
 		AddFriend( grunt );
 		grunt->MyMonsterPointer()->m_MonsterState = MONSTERSTATE_IDLE;
@@ -1092,12 +1084,11 @@ void CTor::HandleAnimEvent( MonsterEvent_t *event )
 			if ( TorHandleEntity( m_hEnemy.m_Handle ) == NULL )
 				break;
 
-			Vector angles;
+			Vector angles, direction;
 
 			if ( HasConditions( bits_COND_SEE_ENEMY ) )
 			{
-				Vector direction = m_vecEnemyLKP - pev->origin;
-
+				direction = m_vecEnemyLKP - pev->origin;
 				angles = UTIL_VecToAngles( direction );
 				direction = direction.Normalize();
 			}
@@ -1105,6 +1096,7 @@ void CTor::HandleAnimEvent( MonsterEvent_t *event )
 			{
 				angles = pev->angles;
 				UTIL_MakeAimVectors( angles );
+				direction = gpGlobals->v_forward;
 			}
 
 			AttackSound();
@@ -1131,8 +1123,8 @@ void CTor::HandleAnimEvent( MonsterEvent_t *event )
 			ShootAtEnemy( armPosition );
 
 			Vector start = pev->origin + Vector( 0, 0, 55 );
-			Vector bodyTarget = TorHandleEntity( m_hEnemy.m_Handle )->BodyTarget( start );
-			Vector target = bodyTarget - TorHandleEntity( m_hEnemy.m_Handle )->Center() + m_vecEnemyLKP;
+			Vector center = TorHandleEntity( m_hEnemy.m_Handle )->Center();
+			Vector target = TorHandleEntity( m_hEnemy.m_Handle )->BodyTarget( start ) - center + m_vecEnemyLKP;
 			TraceResult trace;
 
 			UTIL_TraceLine( start, target, dont_ignore_monsters, edict(), &trace );

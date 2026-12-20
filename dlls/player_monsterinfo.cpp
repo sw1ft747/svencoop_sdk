@@ -14,14 +14,15 @@
 // mp_allowplayerinfo and mp_allowmonsterinfo
 #define INFO_ALLIES_ONLY		2
 
-int CountCharacters( const char *text, char character )
+int UTIL_NumChars( const char *text, char character )
 {
 	if ( !text )
 		return 0;
 
 	int count = 0;
+	unsigned int length = strlen( text );
 
-	for ( unsigned int index = 0; index < strlen( text ); index++ )
+	for ( unsigned int index = 0; index < length; index++ )
 	{
 		if ( text[index] == character )
 			count++;
@@ -73,10 +74,10 @@ bool CBasePlayer::IsValidInfoEntity( CBaseEntity *entity )
 	if ( !entity )
 		return false;
 
-	CEnvRenderIndividual *renderer = GetEntityRenderOverride( EntityHandle<CBaseEntity>( entity ) );
+	EntityHandle<CBaseEntity> renderOverride( GetEntityRenderOverride( entity ) );
+	CBaseEntity *renderer = renderOverride;
 
-	if ( renderer && renderer->pev
-		&& renderer->pev->rendermode == kRenderTransTexture && renderer->pev->renderamt == 0.0f )
+	if ( renderer && renderer->pev->rendermode == kRenderTransTexture && renderer->pev->renderamt == 0.0f )
 	{
 		return false;
 	}
@@ -211,7 +212,7 @@ void CBasePlayer::UpdateMonsterInfo( void )
 	else
 		UTIL_FormatString( text, sizeof( text ), "%s\nStrength:  %d\n", name, health );
 
-	int lines = CountCharacters( text, '\n' );
+	int lines = UTIL_NumChars( text, '\n' );
 	hudtextparms_t parameters = {};
 
 	parameters.x = 0.04f;

@@ -18,12 +18,14 @@
 
 #include "pm_materials.h"
 #include "TypedEntityHandle.h"
+#include "CToPlayerCollisions.h"
 
-#ifndef CLIENT_DLL
 #include <unordered_map>
 #include <unordered_set>
 #include "EntityHandle.h"
+#include "donid.h"
 #include "VoteDefs.h"
+#include "ServerCryptData.h"
 
 enum DROP_TYPE : int;
 class CObserver;
@@ -31,10 +33,6 @@ class CPortal;
 class CEnvRenderIndividual;
 class CTriggerCamera;
 struct PlayerSlot;
-#else
-#include "VoteDefs.h"
-#include "CToPlayerCollisions.h"
-#endif
 
 #define PLAYER_FATAL_FALL_SPEED		1024// approx 60 feet
 #define PLAYER_MAX_SAFE_FALL_SPEED	580// approx 20 feet
@@ -91,7 +89,7 @@ struct PlayerSlot;
 #define	SOUND_FLASHLIGHT_ON		"items/flashlight1.wav"
 #define	SOUND_FLASHLIGHT_OFF	"items/flashlight1.wav"
 
-#define TEAM_NAME_LENGTH	16
+#define TEAM_NAME_LENGTH	64
 
 typedef enum
 {
@@ -126,7 +124,6 @@ enum sbar_data
 
 class CBasePlayer : public CBaseMonster
 {
-#ifndef CLIENT_DLL
 private:
 	struct HideHUDHandleHash
 	{
@@ -141,18 +138,11 @@ private:
 	typedef std::unordered_map<EHANDLE, int, HideHUDHandleHash, HideHUDHandleEqual> HideHUDMap;
 	typedef std::unordered_map<EntityHandle<CBaseEntity>, EntityHandle<CEnvRenderIndividual>,
 	                           EntityHandle<CBaseEntity>::Hash, EntityHandle<CBaseEntity>::Equal> EntityRenderOverrideMap;
-	HideHUDMap m_ActorHideHUD;
 
 	typedef std::unordered_set<EntityHandle<CPortal>, EntityHandle<CPortal>::Hash, EntityHandle<CPortal>::Equal> PortalSourceSet;
 	typedef std::unordered_set<EntityHandle<CBaseEntity>, EntityHandle<CBaseEntity>::Hash, EntityHandle<CBaseEntity>::Equal> PortalEntitySet;
 
-	// Portal visibility caches
-	PortalSourceSet	m_VisiblePortalSources;
-	PortalEntitySet	m_VisiblePortalEntities;
-	unsigned char	*m_pPortalVisibilitySet;
-	bool			m_bPortalVisibilityCached;
-	unsigned int	m_uiPortalVisibilityGeneration;
-
+#ifndef CLIENT_DLL
 	int GetHideHUD( void );
 #endif
 
@@ -160,43 +150,42 @@ public:
 	void SetOverriddenPlayerModel( const char *model );
 	void ResetOverriddenPlayerModel( bool restorePreviousModel, bool forceRestore );
 
-#ifndef CLIENT_DLL
-	CBasePlayer();
 	void OnCreate( void );
 	void OnDestroy( void );
+	virtual bool IsRevivable( void );
+	virtual void BeginRevive( float flTimeUntilRevive );
+	virtual void Revive( void );
+	void Teleport( Vector vecOrigin, Vector vecAngles );
+	CBasePlayer *MyPlayerPointer( void ) { return this; }
+	void Touch( CBaseEntity *pOther );
+
+	CBasePlayer()
+		: m_hSpawnPoint(), m_hChumtoad(), m_pentSndLast(), m_hVehicle(), m_hTank(),
+		  m_rgpPlayerItems(), m_pActiveItem(), m_pClientActiveItem(), m_pLastItem(),
+		  m_vecAutoAim( 0, 0, 0 ), m_EncryptedExtras(), m_hBarnacle(),
+		  m_vecRepelStart( 0, 0, 0 ), m_hRepelBeam(), m_vecViewModelPos( 0, 0, 0 ),
+		  m_vecClientViewModelPos( 0, 0, 0 ), m_hCamera()
+	{
+		m_bHideAllHUD = false;
+		m_bCameraMousePanelOpen = false;
+		m_flLastHUDMessageTime = 0;
+		m_iTextMenuId = -1;
+
+		ResetOverriddenPlayerModel( false, false );
+	}
+
+#ifndef CLIENT_DLL
 	void OnDisconnect( void );
 	void EXPORT ObserverThink( void );
-	virtual void EnteredObserver( void );
-	virtual void LeftObserver( void );
 	bool DropPlayerWeapon( void );
 	bool CanSpawn( void );
 	void EXPORT ForcedRespawnThink( void );
 	void SpawnDead( CBaseEntity *point );
-	virtual bool IsRevivable( void );
-	virtual void BeginRevive( float flTimeUntilRevive );
-	virtual void Revive( void );
 	static EntityHandle<CBaseEntity> SelectSpawnPoint( CBaseEntity *player );
 	void StartRepelDown( float speed );
 	void EndRepelDown( void );
 	void RepelDownThink( void );
 
-	float                     m_flRespawnDelayTime;
-	float                     m_flTimeOfLastDeath;
-	float                     m_flLastMove;
-	EHANDLE                   m_hSpawnPoint;
-	bool                      m_bDeadItemsPacked;
-	bool                      m_bRespawnMessageShown;
-
-	bool	m_bBarnacleMouth;
-	EHANDLE	m_hBarnacle;
-
-	float                     m_flLastClientPutInServerTime;
-	Vector                    m_vecRepelStart;
-	float                     m_flRepelSpeed;
-	CEntityHandle<CBaseEntity> m_hRepelBeam;
-	bool                      m_fRepelling;
-
-	void Teleport( Vector vecOrigin, Vector vecAngles );
 	void ClearVisiblePortalSources( void );
 	const PortalSourceSet &GetVisiblePortals( void ) const;
 	const PortalEntitySet &GetVisiblePortalSources( void ) const;
@@ -217,8 +206,6 @@ public:
 	CEnvRenderIndividual *GetEntityRenderOverride( EntityHandle<CBaseEntity> entity );
 	CEnvRenderIndividual *GetEntityRenderOverride( edict_t *entity );
 
-	CObserver *m_pObserver;
-
 	int GetCheats( void );
 	void KeyValue( KeyValueData *data );
 	void OnKeyValueUpdate( const char *key );
@@ -235,7 +222,7 @@ public:
 	bool GetCheat( int iCheat );
 	bool SetCheat( int iCheat, bool fEnable, bool fNotify );
 	bool GetWeaponsBlocked( void );
-	bool HasSuit( void );
+	bool HasSuit( void ) const;
 	void SetHasSuit( bool fHasSuit );
 	void ClearTrain( void );
 	void ClearGeiger( void );
@@ -245,87 +232,55 @@ public:
 	CBaseEntity *CreatePlayerItem( const char *pszItemName );
 	void SendCurrentWeapon( int iState, int iId, int iClip, int iClip2 );
 	void SendNoCurrentWeapon( void );
+	void SendWeaponList( void );
 	void OpenVGUIMenu( int iMenu );
 	void SetViewMode( int iMode );
 	void ShowForcedRespawnMessage( int iSeconds );
-	virtual void VoteStarted( VOTETYPE type );
-	virtual bool CanStartNextVote( VOTETYPE type );
-	virtual void Vote( VOTEINPUT input, const char *text );
-	virtual bool HasVoted();
-	virtual void ResetVote();
-	virtual VOTEINPUT LastVoteInput();
-	virtual void InitVote();
-	virtual float TimeToStartNextVote();
 
-	void CachePVS( unsigned char *pvs ) { m_pCachedPVS = pvs; }
-	bool IsPVS( unsigned char *pvs ) const { return pvs && m_pCachedPVS == pvs; }
-	void BeginFrame( void ) { ++m_iFrame; }
-	int GetFrame( void ) const { return m_iFrame; }
-
-	unsigned char *m_pCachedPVS;
-	int       m_iFrame;
-
-	float     m_flNextMiscCommandTime;
-	float     m_flNextNpcCommandTime;
-	float     m_flNextStuckKillTime;
-	bool      m_fDonorExtras;
-	float     m_flNextVoteTime;
-	VOTEINPUT m_iLastVoteInput;
-	bool      m_bHasVoted;
-
-	// Cheat bits maintained by key-value updates
-	int		m_iKeyValueCheats;
-	int		m_iCheats;
-	float	m_flMaxSpeed;
-	float	m_flMaxSpeedOverride;
-	float	m_flNextClientCommandTime;
-	bool	m_fWeaponsBlocked;
-
-#else
-	virtual float GetLogFrequency( void );
-	virtual bool CanStartNextVote( VOTETYPE type );
-	virtual void Vote( VOTEINPUT input, const char *text );
-	virtual VOTEINPUT LastVoteInput();
-	virtual float TimeToStartNextVote();
-
-	CToPlayerCollisions	m_PlayerCollisions;
+	void CachePVS( unsigned char *pvs ) { SetPortalVisibilitySet( pvs ); }
+	bool IsPVS( unsigned char *pvs ) const { return MatchesPortalVisibilitySet( pvs ); }
+	void BeginFrame( void ) { NextPortalVisibilityGeneration(); }
+	int GetFrame( void ) const { return GetPortalVisibilityGeneration(); }
 #endif
 
 	virtual float GetPointsForDamage( float flDamage );
-	virtual bool IsMoving( void );
-
-	// Grapple firing, rappel preference, and release state
-	bool	m_fGrappleFired;
+	virtual int IsMoving( void ) const;
 
 #ifndef CLIENT_DLL
-	bool	m_fGrappleRappelMode;
-	bool	m_fGrappleActive;
-
 	static float PlCountBalanceCalc( void );
-	void LogPlayerStats( void );
 	void InitScoreInfo( void );
 	void SendScoreInfo( edict_t *recipient );
 	void SendScoreInfoToOtherPlayer( edict_t *recipient, int playerIndex, const char *classificationTag );
-
-	int	m_iHideXtra;
-	int	m_iAdminLevel;
-	int	m_iHideAdmin;
 #endif
 
-	
 	// Spectator camera
 	void	Observer_FindNextPlayer( bool bReverse );
 	void	Observer_HandleButtons();
 	void	Observer_SetMode( int iMode );
 	void	Observer_CheckTarget();
 	void	Observer_CheckProperties();
-	EHANDLE	m_hObserverTarget;
-	float	m_flNextObserverInput;
-	int		m_iObserverWeapon;	// weapon of current tracked target
-	int		m_iObserverLastMode;// last used observer mode
-	virtual int IsObserver( void ) { return pev->iuser1 != 0; }
+
+	bool         m_bTextMenuInputReceived;
+	int          m_iTextMenuId;
+	unsigned int m_uiTextMenuPage;
+	float        m_flTextMenuExpireTime;
+	int          m_iTextMenuValidSlots;
 
 	int					random_seed;    // See that is shared between client & server for shared weapons code
+	bool                      m_bRespawnMessageShown;
+	float m_flLastHUDMessageTime;
+	float m_flNextSBarUpdateTime;
+	float	m_flNextClientCommandTime;
+	float     m_flNextMiscCommandTime;
+	float                     m_flTimeOfLastDeath;
+	float                     m_flRespawnDelayTime;
+	EHANDLE                   m_hSpawnPoint;
+	bool                      m_bDeadItemsPacked;
+	bool      m_fDonorExtras;
+	EHANDLE                    m_hChumtoad;
+	float                     m_flLastMove;
+	float     m_flNextNpcCommandTime;
+	float m_flNextChatTime;
 
 	int					m_iPlayerSound;// the index of the sound list slot reserved for this player
 	int					m_iTargetVolume;// ideal sound volume. 
@@ -341,14 +296,14 @@ public:
 	int					m_afButtonPressed;
 	int					m_afButtonReleased;
 	
-	edict_t			   *m_pentSndLast;			// last sound entity to modify player room type
+	CEntityHandle<CBaseEntity> m_pentSndLast;
 	float				m_flSndRoomtype;		// last roomtype set by sound entity
 	float				m_flSndRange;			// dist from player to sound entity
 
 	float				m_flFallVelocity;
 	
 	int					m_rgItems[MAX_ITEMS];
-	int					m_fKnownItem;		// True when a new item needs to be added
+	bool					m_fKnownItem;
 	int					m_fNewAmmo;			// True when a new item has been added
 
 	unsigned int		m_afPhysicsFlags;	// physics flags - set when 'normal' physics should be revisited or overriden
@@ -362,6 +317,9 @@ public:
 	float				m_flDuckTime;		// how long we've been ducking
 	float				m_flWallJumpTime;	// how long until next walljump
 
+	float	m_flMaxSpeed;
+	float	m_flMaxSpeedOverride;
+
 	float				m_flSuitUpdate;					// when to play next suit update
 	int					m_rgSuitPlayList[CSUITPLAYLIST];// next sentencenum to play for suit update
 	int					m_iSuitPlayNext;				// next sentence slot for queue storage;
@@ -374,89 +332,130 @@ public:
 	float				m_flgeigerDelay;		// delay per update of range msg to client
 	int					m_igeigerRangePrev;
 
-#ifdef CLIENT_DLL
 	int					m_iStepLeft;			// alternate left/right foot stepping sound
-	char				m_szTextureName[CBTEXTURENAMEMAX];	// current texture name we're standing on
+	char				m_szTextureName[16];
 	char				m_chTextureType;		// current texture type
-#endif
 
 	int					m_idrowndmg;			// track drowning damage taken
 	int					m_idrownrestored;		// track drowning damage restored
 
-#ifndef CLIENT_DLL
-	int					m_bitsLastDamageType = 0;
-#endif
 	int					m_bitsHUDDamage;		// Damage bits for the current fame. These get sent to 
 												// the hude via the DAMAGE message
 	bool				m_fInitHUD;				// True when deferred HUD restart msg needs to be sent
-	BOOL				m_fGameHUDInitialized;
-	float				m_flNextTimeEndUpdate;
+	bool				m_fGameHUDInitialized;
+	float				m_flHUDInitTime;
 	int					m_iTrain;				// Train control position
-	BOOL				m_fWeapon;				// Set this to FALSE to force a reset of the current weapon HUD info
+	bool				m_fWeapon;
 
-	CEntityHandle<CBaseEntity> m_hTank; // the tank which the player is currently controlling,  NULL if no tank
-#ifndef CLIENT_DLL
 	CEntityHandle<CBaseEntity> m_hVehicle;
-	EHANDLE                    m_hChumtoad;
 	PlayerSlot                *m_pVehicleSlot;
-#endif
+	CEntityHandle<CBaseEntity> m_hTank;
 
 	float				m_fDeadTime;			// the time at which the player died  (used in PlayerDeathThink())
 
-	BOOL			m_fNoPlayerSound;	// a debugging feature. Player makes no sound if this is true. 
-#ifdef CLIENT_DLL
-	BOOL			m_fLongJump; // does this player have the longjump module?
-#else
+	bool			m_fNoPlayerSound;
 	bool			m_fLongJump;
-#endif
 
 	float       m_tSneaking;
 	int			m_iUpdateTime;		// stores the number of frame ticks before sending HUD update messages
 	int			m_iClientHealth;	// the health currently known by the client.  If this changes, send a new
-	int			m_iClientBattery;	// the Battery currently known by the client.  If this changes, send a new
-	int			m_iClientFrags;		// frags and armor last put on the scoreboard
 	int			m_iClientArmor;
+	int			m_iClientBattery;	// the Battery currently known by the client.  If this changes, send a new
+	int			m_iFOV;
+	int			m_iClientFOV;
+	int			m_iClientFrags;		// frags and armor last put on the scoreboard
+	int		m_iKeyValueCheats;
+	int		m_iCheats;
+
+private:
+	HideHUDMap m_ActorHideHUD;
+
+public:
 	int			m_iHideHUD;		// the players hud weapon info is to be hidden
 	int			m_iClientHideHUD;
-	int			m_iFOV;			// field of view
-	int			m_iClientFOV;	// client's known FOV
-	// usable player items 
-#ifdef CLIENT_DLL
-	CBasePlayerItem	*m_rgpPlayerItems[MAX_ITEM_TYPES];
-	CBasePlayerItem *m_pActiveItem;
-	CBasePlayerItem *m_pClientActiveItem;  // client version of the active item
-	CBasePlayerItem *m_pLastItem;
-#else
+	bool                      m_bHideAllHUD;
+
 	CEntityHandle<CBasePlayerItem> m_rgpPlayerItems[MAX_ITEM_TYPES];
 	CEntityHandle<CBasePlayerItem> m_pActiveItem;
 	CEntityHandle<CBasePlayerItem> m_pClientActiveItem;
 	CEntityHandle<CBasePlayerItem> m_pLastItem;
 
-	float m_flNextWeaponPickup[MAX_WEAPONS];	// Per-weapon pickup deadline
-#endif
+	int m_rgAmmo[MAX_AMMO_SLOTS];
+	int m_rgAmmoLast[MAX_AMMO_SLOTS];
 
-	bool			m_fConnected;		// set when the client is put in the server
-	// shared ammo slots
-	int	m_rgAmmo[MAX_AMMO_SLOTS];
-	int	m_rgAmmoLast[MAX_AMMO_SLOTS];
-	int	m_rgMaxAmmo[MAX_AMMO_SLOTS];
-
-	Vector				m_vecAutoAim;
-	BOOL				m_fOnTarget;
-	int					m_iDeaths;
-	float				m_iRespawnFrames;	// used in PlayerDeathThink() to make sure players can always respawn
-
-	int m_lastx, m_lasty;  // These are the previous update's crosshair angles, DON"T SAVE/RESTORE
-
-	int m_nCustomSprayFrames;// Custom clan logo frames for this player
-	float	m_flNextDecalTime;// next time this player can spray a decal
-
+	Vector m_vecAutoAim;
+	bool m_fOnTarget;
+	int m_iDeaths;
+	int m_lastx;
+	int m_lasty;
+	int m_nCustomSprayFrames;
+	float m_flNextDecalTime;
+	float m_flNextTimeEndUpdate;
 	char m_szTeamName[TEAM_NAME_LENGTH];
 
+	bool m_bPlayerExtrasDirty;
+	float m_flNextPlayerExtrasRefresh;
+	extrasinfo_s m_Extras;
+	servercryptdata_t m_EncryptedExtras;
+	int m_iHideXtra;
+	int m_iAdminLevel;
+	int m_iHideAdmin;
+	int m_iWeaponAutoSwitch;
+
+	bool m_bBarnacleMouth;
+	EHANDLE m_hBarnacle;
+	bool m_fWeaponsBlocked;
+	bool m_fOverridePlayerModel;
+	bool m_fOverridePlayerModelAcknowledged;
+	char m_szOverriddenPlayerModel[64];
+
+	Vector m_vecRepelStart;
+	float m_flRepelSpeed;
+	CEntityHandle<CBaseEntity> m_hRepelBeam;
+	bool m_fRepelling;
+	int m_bitsLastDamageType = 0;
+	bool m_fConnected;
+	char m_szAnimExtention[32];
+	CObserver *m_pObserver;
+	unsigned char m_UnknownD30;
+	float m_flNextWeaponPickup[MAX_WEAPONS];
+
+	float m_flNextVoteTime;
+	VOTEINPUT m_iLastVoteInput;
+	bool m_bHasVoted;
+	float m_flNextLogTime;
+	CToPlayerCollisions m_PlayerCollisions;
+	float m_flVoiceEnabled;
+	bool m_fGrappleFired;
+	bool m_fGrappleRappelMode;
+	bool m_fGrappleActive;
+	bool m_fIsImpostor;
+	int m_iPlayerClass;
+	Vector m_vecViewModelPos;
+	Vector m_vecClientViewModelPos;
+	bool m_bViewModelPos;
+	bool m_bClientViewModelPos;
+	int m_rgMaxAmmo[MAX_AMMO_SLOTS];
+
+private:
+	PortalSourceSet m_VisiblePortalSources;
+	PortalEntitySet m_VisiblePortalEntities;
+	unsigned char *m_pPortalVisibilitySet = NULL;
+	bool m_bPortalVisibilityCached = false;
+	unsigned int m_uiPortalVisibilityGeneration = 0;
+
+public:
+	float m_flLastClientPutInServerTime = 0;
+
+private:
+	EntityRenderOverrideMap m_EntityRenderOverrides;
+
+public:
+	CEntityHandle<CTriggerCamera> m_hCamera;
+	bool m_bCameraMousePanelOpen;
+
 	virtual void Spawn( void );
-#ifndef CLIENT_DLL
 	virtual void SpecialSpawn( void );
-#endif
 	void Pain( void );
 
 //	virtual void Think( void );
@@ -464,11 +463,13 @@ public:
 	virtual void Duck( void );
 	virtual void PreThink( void );
 	virtual void PostThink( void );
+	virtual void EnteredObserver( void );
+	virtual void LeftObserver( void );
+	virtual bool IsObserver( void ) const { return pev->iuser1 != 0; }
+	virtual bool IsConnected( void ) const { return m_fConnected; }
 	virtual Vector GetGunPosition( void );
 	virtual bool TakeHealth( float flHealth, int bitsDamageType, int health_cap = 0 );
-#ifndef CLIENT_DLL
 	virtual bool TakeArmor( float flArmor, int bitsDamageType, int armor_cap = 0 );
-#endif
 	virtual void TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType);
 	virtual int TakeDamage( entvars_t* pevInflictor, entvars_t* pevAttacker, float flDamage, int bitsDamageType);
 	virtual void	Killed( entvars_t *pevAttacker, int iGib );
@@ -487,7 +488,6 @@ public:
 	virtual void StopSneaking( void ) { m_tSneaking = gpGlobals->time + 30; }
 	virtual BOOL IsSneaking( void ) { return m_tSneaking <= gpGlobals->time; }
 	virtual BOOL IsAlive( void ) { return (pev->deadflag == DEAD_NO) && pev->health > 0 && IsConnected(); }
-	virtual bool IsConnected( void ) { return m_fConnected; }
 
 	void DeployWeapon( void );
 	void HolsterWeapon( void );
@@ -507,7 +507,7 @@ public:
 #else
 	void RemoveAllItems( bool removeSuit = false, bool removeLongJump = false );
 #endif
-	BOOL SwitchWeapon( CBasePlayerItem *pWeapon );
+	bool SwitchWeapon( CBasePlayerItem *pWeapon );
 
 	// JOHN:  sends custom messages if player HUD data has changed  (eg health, ammo)
 	virtual void UpdateClientData( void );
@@ -517,8 +517,8 @@ public:
 	// Player is moved across the transition by other means
 	virtual int		ObjectCaps( void ) { return CBaseMonster :: ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
 	virtual void	Precache( void );
-	BOOL			IsOnLadder( void );
-	BOOL			FlashlightIsOn( void );
+	bool			IsOnLadder( void ) const;
+	bool			FlashlightIsOn( void ) const;
 	void			FlashlightTurnOn( void );
 	void			FlashlightTurnOff( void );
 	
@@ -528,11 +528,11 @@ public:
 	int Classify ( void );
 	void SetAnimation( PLAYER_ANIM playerAnim, int iParam = 0 );
 	void SetWeaponAnimType( const char *szExtention );
-	char m_szAnimExtention[32];
 
 	// custom player functions
 	virtual void ImpulseCommands( void );
 	void CheatImpulseCommands( int iImpulse );
+	void SprayCustomDecal( void );
 
 	void StartDeathCam( void );
 #ifndef CLIENT_DLL
@@ -544,20 +544,16 @@ public:
 	void AddPointsToTeam( int score, bool bAllowNegativeScore );
 	BOOL AddPlayerItem( CBasePlayerItem *pItem );
 	bool RemovePlayerItem( CBasePlayerItem *pItem );
-#ifdef CLIENT_DLL
-	void DropPlayerItem( char *pszItemName );
-#else
 	CBaseEntity *DropPlayerItem( char *pszItemName );
+#ifndef CLIENT_DLL
 	CBasePlayerItem *DropPlayerAmmo( const char *itemName, bool giveToPlayer, bool secondary );
-	CBasePlayerItem *FindItem( const char *pszItemName );
 	CBasePlayerItem *FindPlayerItem( char *pszItemName );
 	CBaseEntity *DropItem( CBaseEntity *item, int primaryAmmo, int secondaryAmmo,
 		bool throwForward, DROP_TYPE dropType );
-	CBasePlayer *MyPlayerPointer( void ) { return this; }
 #endif
-	BOOL HasPlayerItem( CBasePlayerItem *pCheckItem );
-	BOOL HasNamedPlayerItem( const char *pszItemName );
-	BOOL HasWeapons( void );// do I have ANY weapons?
+	bool HasPlayerItem( CBasePlayerItem *pCheckItem );
+	CBasePlayerItem *HasNamedPlayerItem( const char *pszItemName );
+	bool HasWeapons( void );
 	void SelectPrevItem( int iItem );
 	void SelectNextItem( int iItem );
 	void SelectLastItem(void);
@@ -567,17 +563,17 @@ public:
 	void GiveNamedItem( const char *szName, int iFlags = 0, int iAmmoCount = 0 );
 	void GiveItem( CBaseEntity *item );
 	bool IsExclusiveHoldItemActive( void );
-	void EnableControl(BOOL fControl);
+	void EnableControl( bool fControl );
 
 	int  GiveAmmo( int iAmount, const char *szName, int iMax, bool fFromWeapon = true, int *piAmountGiven = NULL );
-	void SendAmmoUpdate(void);
+	void SendAmmoUpdate( void );
 
 	void WaterMove( void );
 	void EXPORT PlayerDeathThink( void );
 	void PlayerUse( void );
 
 	void CheckSuitUpdate();
-	void SetSuitUpdate(const char *name, int fgroup, int iNoRepeat);
+	void SetSuitUpdate(const char *name, bool fgroup, int iNoRepeat);
 	void UpdateGeigerCounter( void );
 	void CheckTimeBasedDamage( void );
 
@@ -614,40 +610,28 @@ public:
 	void SetCustomDecalFrames( int nFrames );
 	int GetCustomDecalFrames( void );
 
-	void TabulateAmmo( void );
-
-	float m_flStartCharge;
-	float m_flAmmoStartCharge;
-	float m_flPlayAftershock;
-	float m_flNextAmmoBurn;// while charging, when to absorb another unit of player's ammo?
-	
-	//Player ID
-	int   m_izSBarState[ SBAR_END ];
-	float m_flNextSBarUpdateTime;
-	float m_flStatusBarDisappearDelay;
-	char  m_SbarString0[ SBAR_STRING_SIZE ];
-	char  m_SbarString1[ SBAR_STRING_SIZE ];
-	
-	float m_flNextChatTime;
+	virtual bool IsValidInfoEntity( CBaseEntity *entity );
+	virtual void LevelEnd( void );
+	virtual void VoteStarted( VOTETYPE type );
+	virtual bool CanStartNextVote( VOTETYPE type );
+	virtual void Vote( VOTEINPUT input, const char *text );
+	virtual bool HasVoted();
+	virtual void ResetVote();
+	virtual VOTEINPUT LastVoteInput();
+	virtual void InitVote();
+	virtual float TimeToStartNextVote();
+	virtual void ResetView( void );
+	virtual float GetLogFrequency( void );
+	virtual bool LogPlayerStats( void );
 
 #ifndef CLIENT_DLL
-	bool	m_fOverridePlayerModel;
-	bool	m_fOverridePlayerModelAcknowledged;
-	char	m_szOverriddenPlayerModel[64];
-
-private:
-	EntityRenderOverrideMap m_EntityRenderOverrides;
-
-public:
-	virtual bool IsValidInfoEntity( CBaseEntity *entity );
 	void UpdateMonsterInfo( void );
 	bool IsImpostor( const char *name );
 
-	bool m_fIsImpostor;
-
-	CEntityHandle<CTriggerCamera> m_hCamera;
-	bool                         m_bCameraMousePanelOpen;
-
+	void ResetHUD( void );
+	void InitHUD( bool reset, bool initGameRules );
+	void SendMOTD( void );
+	void SendGildedUzis( void );
 	void SetVModelPos( const Vector &position );
 	void ResetVModelPos( void );
 	void SendVModelPos( int mode, const Vector &position );
@@ -656,24 +640,7 @@ public:
 	void ShowMenu( int validSlots, int displayTime, bool needMore, char *text );
 	void ShowMenu( int validSlots, int displayTime, char *text, int menuId, unsigned int page );
 
-	int m_iPlayerClass;
-
-	Vector m_vecViewModelPos;
-	Vector m_vecClientViewModelPos;
-	bool   m_bViewModelPos;
-	bool   m_bClientViewModelPos;
-
-	float m_flLastHUDMessageTime;
-
-	bool         m_bTextMenuInputReceived;
-	int          m_iTextMenuId;
-	unsigned int m_uiTextMenuPage;
-	float        m_flTextMenuExpireTime;
-	int          m_iTextMenuValidSlots;
-
 	void SetItemPickupTimes( float time );
-
-	int m_iWeaponAutoSwitch;
 #endif
 };
 
@@ -684,6 +651,6 @@ public:
 
 
 extern int	gmsgHudText;
-extern BOOL gInitHUD;
+extern bool gInitHUD;
 
 #endif // PLAYER_H

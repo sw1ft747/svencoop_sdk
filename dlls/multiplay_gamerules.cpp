@@ -62,13 +62,11 @@
 #endif
 
 extern DLL_GLOBAL CGameRules	*g_pGameRules;
-extern DLL_GLOBAL BOOL	g_fGameOver;
+extern DLL_GLOBAL bool	g_fGameOver;
 extern int gmsgDeathMsg;	// client dll messages
 extern int gmsgScoreInfo;
-extern int gmsgMOTD;
 extern int gmsgServerName;
 
-extern int g_teamplay;
 
 #define ITEM_RESPAWN_TIME	30
 #define WEAPON_RESPAWN_TIME	20
@@ -76,8 +74,6 @@ extern int g_teamplay;
 
 int CountPlayers( void );
 void ClassFileParser( void );
-
-float g_flIntermissionStartTime = 0;
 
 CVoiceGameMgr	g_VoiceGameMgr;
 
@@ -117,7 +113,7 @@ CHalfLifeMultiplay :: CHalfLifeMultiplay()
 	CVAR_SET_STRING( "sv_notransition", "" );
 	CVAR_SET_STRING( "mp_nextmap", "" );
 	SvenForceRespawn = false;
-	g_flIntermissionStartTime = 0;
+	m_flIntermissionStartTime = 0;
 
 	// 11/8/98
 	// Modified by YWB:  Server .cfg file is now a cvar, so that
@@ -674,7 +670,7 @@ void CHalfLifeMultiplay :: Think ( void )
 	if ( g_fGameOver )   // someone else quit the game already
 	{
 		// check to see if we should change levels now
-		if ( m_flIntermissionEndTime < gpGlobals->time && ( g_flIntermissionStartTime + MIN_INTERMISSION_TIME ) < gpGlobals->time )
+		if ( m_flIntermissionEndTime < gpGlobals->time && ( m_flIntermissionStartTime + MIN_INTERMISSION_TIME ) < gpGlobals->time )
 			ChangeLevel(); // intermission is over
 
 		return;
@@ -898,7 +894,6 @@ BOOL CHalfLifeMultiplay :: ClientConnected( edict_t *pEntity, const char *pszNam
 	return allow;
 }
 
-extern int gmsgSayText;
 extern int gmsgGameMode;
 
 void CHalfLifeMultiplay :: UpdateGameMode( CBasePlayer *pPlayer )
@@ -910,42 +905,22 @@ void CHalfLifeMultiplay :: UpdateGameMode( CBasePlayer *pPlayer )
 
 void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 {
-	// notify other clients of player joining the game
-	UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "%s has joined the game\n", 
-		( pl->pev->netname && STRING(pl->pev->netname)[0] != 0 ) ? STRING(pl->pev->netname) : "unconnected" ) );
-
-	// team match?
-	if ( g_teamplay )
-	{
-		UTIL_LogPrintf( "\"%s<%i><%s><%s>\" entered the game\n",  
-			STRING( pl->pev->netname ), 
-			GETPLAYERUSERID( pl->edict() ),
-			GETPLAYERAUTHID( pl->edict() ),
-			g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( pl->edict() ), "model" ) );
-	}
-	else
-	{
-		UTIL_LogPrintf( "\"%s<%i><%s><%i>\" entered the game\n",  
-			STRING( pl->pev->netname ), 
-			GETPLAYERUSERID( pl->edict() ),
-			GETPLAYERAUTHID( pl->edict() ),
-			GETPLAYERUSERID( pl->edict() ) );
-	}
-
-	UpdateGameMode( pl );
-
-	// Send a score update to enable the HUD scoreboard
 	pl->InitScoreInfo();
+	pl->SendGildedUzis();
+	pl->m_fDonorExtras = false;
+	pl->ResetView();
+	pl->m_flTimeOfLastDeath = 0;
 
-	// loop through all active players and send their score info to the new client
+	CServer *server = CServer::GetInstance();
+
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
-		// FIXME:  Probably don't need to cast this just to read m_iDeaths
 		CBasePlayer *plr = (CBasePlayer *)UTIL_PlayerByIndex( i );
 
 		if ( plr )
 		{
 			plr->SendScoreInfo( pl->edict() );
+			server->SendPlayerExtras( plr, pl );
 
 			MESSAGE_BEGIN( MSG_ONE, gmsgSpectator, NULL, pl->edict() );
 				WRITE_BYTE( i );
@@ -956,16 +931,18 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 
 	memset( pl->m_flNextWeaponPickup, 0, sizeof( pl->m_flNextWeaponPickup ) );
 
-	CVoteManager &votes = CServer::GetInstance()->GetVoteManager();
+	CVoteManager &votes = server->GetVoteManager();
 
 	SendMapInfo( pl, votes.GetMapInVoteList( 0 ) ? "votemaplist"
 	                                          : CVAR_GET_STRING( "mapcyclefile" ) );
 
-	SendMOTDToClient( pl->edict() );
+	pl->InitVote();
 
 	MESSAGE_BEGIN( MSG_ONE, gmsgTimeEnd, NULL, pl->edict() );
-		WRITE_LONG( (int) ( CVAR_GET_FLOAT( "mp_timelimit" ) * 60.0f - gpGlobals->time ) );
+		WRITE_LONG( (int) ( timelimit.value * 60.0f - gpGlobals->time ) );
 	MESSAGE_END();
+
+	pl->m_flNextVoteTime = 0;
 
 	MESSAGE_BEGIN( MSG_ONE, gmsgServerVer, NULL, pl->edict() );
 		WRITE_STRING( SVEN_GAME_VERSION_STRING );
@@ -975,8 +952,33 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 		WRITE_STRING( SVEN_BUILD_STRING );
 	MESSAGE_END();
 
+	MESSAGE_BEGIN( MSG_ONE, gmsgServerName, NULL, pl->edict() );
+		WRITE_STRING( CVAR_GET_STRING( "hostname" ) );
+	MESSAGE_END();
+
 	MESSAGE_BEGIN( MSG_ONE, gmsgNextMap, NULL, pl->edict() );
 		WRITE_STRING( CVAR_GET_STRING( "mp_nextmap_cycle" ) );
+	MESSAGE_END();
+
+	const char *teamNames[] = { "", "Blue", "Red", "Yellow", "Green" };
+	const int teamColors[][3] =
+	{
+		{ 101, 128, 152 },
+		{ 31, 95, 255 },
+		{ 255, 31, 31 },
+		{ 255, 255, 95 },
+		{ 31, 255, 95 }
+	};
+
+	MESSAGE_BEGIN( MSG_ONE, gmsgTeamNames, NULL, pl->edict() );
+		WRITE_BYTE( ARRAYSIZE( teamNames ) );
+		for ( int i = 0; i < ARRAYSIZE( teamNames ); i++ )
+		{
+			WRITE_STRING( teamNames[i] );
+			WRITE_COORD( teamColors[i][0] );
+			WRITE_COORD( teamColors[i][1] );
+			WRITE_COORD( teamColors[i][2] );
+		}
 	MESSAGE_END();
 
 	if ( g_fGameOver )
@@ -998,52 +1000,42 @@ void CHalfLifeMultiplay :: ClientDisconnected( edict_t *pClient )
 	else
 		m_flEmptyServerTime = -1.0f;
 
-	if ( pClient )
+	if ( !pClient )
 	{
-		MESSAGE_BEGIN( MSG_ALL, gmsgSpectator );
-			WRITE_BYTE( ENTINDEX( pClient ) );
-			WRITE_BYTE( 0 );
-		MESSAGE_END();
+		FireTargets( "game_playerleave", NULL, NULL, USE_TOGGLE, 0 );
+		UTIL_LogPrintf( "Unknown player disconnected\n" );
+		return;
+	}
 
-		CBasePlayer *pPlayer = (CBasePlayer *)CBaseEntity::Instance( pClient );
+	MESSAGE_BEGIN( MSG_ALL, gmsgSpectator );
+		WRITE_BYTE( ENTINDEX( pClient ) );
+		WRITE_BYTE( 0 );
+	MESSAGE_END();
 
-		if ( pPlayer )
-		{
-			FireTargets( "game_playerleave", pPlayer, pPlayer, USE_TOGGLE, 0 );
+	CBasePlayer *player = (CBasePlayer *)CBaseEntity::Instance( pClient );
 
-			// team match?
-			if ( g_teamplay )
-			{
-				UTIL_LogPrintf( "\"%s<%i><%s><%s>\" disconnected\n",  
-					STRING( pPlayer->pev->netname ), 
-					GETPLAYERUSERID( pPlayer->edict() ),
-					GETPLAYERAUTHID( pPlayer->edict() ),
-					g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "model" ) );
-			}
-			else
-			{
-				UTIL_LogPrintf( "\"%s<%i><%s><%i>\" disconnected\n",  
-					STRING( pPlayer->pev->netname ), 
-					GETPLAYERUSERID( pPlayer->edict() ),
-					GETPLAYERAUTHID( pPlayer->edict() ),
-					GETPLAYERUSERID( pPlayer->edict() ) );
-			}
+	FireTargets( "game_playerleave", player, player, USE_TOGGLE, 0 );
 
-			pPlayer->RemoveAllItems( TRUE );// destroy all of the players weapons and items
+	if ( !player )
+		return;
 
-			for ( int i = 1; i <= gpGlobals->maxClients; i++ )
-			{
-				CBasePlayer *pOther = (CBasePlayer *) UTIL_PlayerByIndex( i );
+	player->ResetView();
+	player->RemoveAllItems( true, true );
 
-				if ( !pOther || pOther == pPlayer )
-					continue;
+	CBaseEntity *other = NULL;
 
-				CObserver *pObserver = pOther->GetObserver();
+	while ( ( other = UTIL_FindEntityByClassname( other, "player" ) ) != NULL )
+	{
+		if ( !other->pev || !other->edict() || other->edict()->free || FNullEnt( other->edict() ) )
+			break;
 
-				if ( pObserver->GetObserverTarget() == pPlayer )
-					pObserver->ResetObserverTarget();
-			}
-		}
+		if ( other == player )
+			continue;
+
+		CObserver *observer = ( (CBasePlayer *)other )->GetObserver();
+
+		if ( observer->GetObserverTarget() == player )
+			observer->ResetObserverTarget();
 	}
 }
 
@@ -1082,10 +1074,6 @@ void CHalfLifeMultiplay :: PlayerThink( CBasePlayer *pPlayer )
 {
 	if ( g_fGameOver )
 	{
-		// check for button presses
-		if ( pPlayer->m_afButtonPressed & ( IN_DUCK | IN_ATTACK | IN_ATTACK2 | IN_USE | IN_JUMP ) )
-			m_iEndIntermissionButtonHit = TRUE;
-
 		// clear attack/use commands from player
 		pPlayer->m_afButtonPressed = 0;
 		pPlayer->pev->button = 0;
@@ -1477,28 +1465,28 @@ int CHalfLifeMultiplay :: WeaponShouldRespawn( CBasePlayerItem *pWeapon )
 // CanHaveWeapon - returns FALSE if the player is not allowed
 // to pick up this weapon
 //=========================================================
-BOOL CHalfLifeMultiplay::CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pItem )
+bool CHalfLifeMultiplay::CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pItem )
 {
 	if ( pPlayer->pev->deadflag != DEAD_NO )
-		return FALSE;
+		return false;
 
 	if ( pPlayer->IsExclusiveHoldItemActive() && pItem->m_bExclusiveHold )
-		return FALSE;
+		return false;
 
 	float pickupTime = pPlayer->m_flNextWeaponPickup[pItem->m_iId];
 
 	if ( pickupTime != 0 && pickupTime > gpGlobals->time &&
 		!( pItem->pev->spawnflags & ( SF_CREATEDWEAPON | SF_GIVENITEM ) ) )
-		return FALSE;
+		return false;
 
 	if ( CVAR_GET_FLOAT( "mp_weaponstay" ) > 0 &&
 		!( pItem->pev->spawnflags & SF_CREATEDWEAPON ) &&
 		!( pItem->iFlags() & ITEM_FLAG_LIMITINWORLD ) )
 		{
-			CBasePlayerItem *it = pPlayer->FindItem( STRING( pItem->pev->classname ) );
+			CBasePlayerItem *it = pPlayer->HasNamedPlayerItem( STRING( pItem->pev->classname ) );
 
 		if ( it && !it->CanHaveDuplicates() )
-			return FALSE;
+			return false;
 	}
 
 	return CGameRules::CanHavePlayerItem( pPlayer, pItem );
@@ -1543,12 +1531,6 @@ float CHalfLifeMultiplay::FlItemRespawnTime( CItem *pItem )
 Vector CHalfLifeMultiplay::VecItemRespawnSpot( CItem *pItem )
 {
 	return pItem->pev->origin;
-}
-
-float CGameRules::FlInventoryRespawnTime( CItemInventory *item )
-{
-	// The single-player rules share the inventory respawn policy
-	return gpGlobals->time + item->m_RespawnDelay.GetRespawnTime( 30.0f, false );
 }
 
 float CHalfLifeMultiplay::FlInventoryRespawnTime( CItemInventory *item )
@@ -1683,7 +1665,7 @@ void CHalfLifeMultiplay :: GoToIntermission( void )
 	MESSAGE_BEGIN(MSG_ALL, SVC_INTERMISSION);
 	MESSAGE_END();
 
-	g_flIntermissionStartTime = gpGlobals->time;
+	m_flIntermissionStartTime = gpGlobals->time;
 
 	// bounds check
 	float flChatTime = V_max( MIN_INTERMISSION_TIME, V_min( MAX_INTERMISSION_TIME, CVAR_GET_FLOAT( "mp_chattime" ) ) );
@@ -2233,52 +2215,3 @@ void CHalfLifeMultiplay :: ChangeLevel( void )
 		SERVER_COMMAND( szCommands );
 	}
 }
-
-#define MAX_MOTD_CHUNK	  60
-#define MAX_MOTD_LENGTH   1536 // (MAX_MOTD_CHUNK * 4)
-
-void CHalfLifeMultiplay :: SendMOTDToClient( edict_t *client )
-{
-	// read from the MOTD.txt file
-	int length, char_count = 0;
-	char *pFileList;
-	char *aFileList = pFileList = (char*)LOAD_FILE_FOR_ME( (char *)CVAR_GET_STRING( "motdfile" ), &length );
-
-	// send the server name
-	MESSAGE_BEGIN( MSG_ONE, gmsgServerName, NULL, client );
-		WRITE_STRING( CVAR_GET_STRING("hostname") );
-	MESSAGE_END();
-
-	// Send the message of the day
-	// read it chunk-by-chunk,  and send it in parts
-
-	while ( pFileList && *pFileList && char_count < MAX_MOTD_LENGTH )
-	{
-		char chunk[MAX_MOTD_CHUNK+1];
-		
-		if ( strlen( pFileList ) < MAX_MOTD_CHUNK )
-		{
-			strcpy( chunk, pFileList );
-		}
-		else
-		{
-			strncpy( chunk, pFileList, MAX_MOTD_CHUNK );
-			chunk[MAX_MOTD_CHUNK] = 0;		// strncpy doesn't always append the null terminator
-		}
-
-		char_count += strlen( chunk );
-		if ( char_count < MAX_MOTD_LENGTH )
-			pFileList = aFileList + char_count; 
-		else
-			*pFileList = 0;
-
-		MESSAGE_BEGIN( MSG_ONE, gmsgMOTD, NULL, client );
-			WRITE_BYTE( *pFileList ? FALSE : TRUE );	// FALSE means there is still more message to come
-			WRITE_STRING( chunk );
-		MESSAGE_END();
-	}
-
-	FREE_FILE( aFileList );
-}
-	
-

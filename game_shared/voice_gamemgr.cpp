@@ -16,7 +16,7 @@
 
 
 
-#define UPDATE_INTERVAL	0.3
+const double UPDATE_INTERVAL = 0.3;
 
 
 // These are stored off as CVoiceGameMgr is created and deleted.
@@ -38,35 +38,7 @@ cvar_t voice_serverdebug = { "voice_serverdebug", "0" };
 // Muted players still can't talk to each other.
 cvar_t sv_alltalk = { "sv_alltalk", "0", FCVAR_SERVER };
 
-// ------------------------------------------------------------------------ //
-// Static helpers.
-// ------------------------------------------------------------------------ //
-
-// Find a player with a case-insensitive name search.
-static CBasePlayer* FindPlayerByName(const char *pTestName)
-{
-	for (int i = 1; i <= gpGlobals->maxClients; i++)
-	{
-		edict_t* pEdict = g_engfuncs.pfnPEntityOfEntIndex(i);
-
-		if (pEdict)
-		{
-			CBaseEntity* pEnt = CBaseEntity::Instance(pEdict);
-
-			if (pEnt && pEnt->IsPlayer())
-			{
-				const char* pNetName = STRING(pEnt->pev->netname);
-
-				if (stricmp(pNetName, pTestName) == 0)
-					return static_cast<CBasePlayer*>(pEnt);
-			}
-		}
-	}
-
-	return nullptr;
-}
-
-static void VoiceServerDebug( char const* pFmt, ... )
+void VoiceServerDebug( char const* pFmt, ... )
 {
 	char msg[4096];
 	va_list marker;
@@ -129,9 +101,10 @@ void CVoiceGameMgr :: SetHelper( IVoiceGameMgrHelper* pHelper )
 void CVoiceGameMgr :: Update( double frametime )
 {
 	// Only update periodically.
-	m_UpdateInterval += frametime;
+	long double interval = (long double)m_UpdateInterval + frametime;
+	m_UpdateInterval = interval;
 
-	if (m_UpdateInterval < UPDATE_INTERVAL)
+	if (interval < UPDATE_INTERVAL)
 		return;
 
 	UpdateMasks();
@@ -223,7 +196,7 @@ void CVoiceGameMgr :: UpdateMasks( void )
 	{
 		CBaseEntity* pEnt = UTIL_PlayerByIndex(iClient + 1);
 
-		if (!pEnt || !pEnt->IsPlayer())
+		if (!pEnt)
 			continue;
 
 		// Request the state of their "VModEnable" cvar.

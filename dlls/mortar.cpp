@@ -27,6 +27,7 @@
 #include "weapons.h"
 #include "decals.h"
 #include "soundent.h"
+#include "game.h"
 
 class CFuncMortarField : public CBaseToggle
 {
@@ -114,9 +115,9 @@ void CFuncMortarField :: Precache( void )
 {
 	CBaseEntity::Precache();
 
-	PRECACHE_SOUND ("weapons/mortar.wav");
-	PRECACHE_SOUND ("weapons/mortarhit.wav");
-	PRECACHE_MODEL( "sprites/lgtning.spr" );
+	PrecacheSound_Intercept( this, "weapons/mortar.wav" );
+	PrecacheSound_Intercept( this, "weapons/mortarhit.wav" );
+	PrecacheModel_Intercept( this, "sprites/lgtning.spr" );
 }
 
 
@@ -186,7 +187,7 @@ void CFuncMortarField :: FieldUse( CBaseEntity *pActivator, CBaseEntity *pCaller
 		t += RANDOM_FLOAT( 0.2, 0.5 );
 
 		if (i == 0)
-			CSoundEnt::InsertSound ( bits_SOUND_DANGER, tr.vecEndPos, 400, 0.3 );
+			CSoundEnt::InsertSound ( bits_SOUND_DANGER, tr.vecEndPos, 400, 0.3, this );
 	}
 }
 
@@ -206,23 +207,21 @@ LINK_ENTITY_TO_CLASS( monster_mortar, CMortar );
 
 void CMortar::Spawn( )
 {
+	Precache( );
+
 	pev->movetype	= MOVETYPE_NONE;
 	pev->solid		= SOLID_NOT;
 
-	pev->dmg		= 200;
+	pev->dmg		= sk_mortar.value;
 
 	SetThink( &CMortar::MortarExplode );
 	pev->nextthink = 0;
-
-	Precache( );
-
-
 }
 
 
 void CMortar::Precache( )
 {
-	m_spriteTexture = PRECACHE_MODEL( "sprites/lgtning.spr" );
+	m_spriteTexture = PrecacheModel_Intercept( this, "sprites/lgtning.spr" );
 }
 
 void CMortar::MortarExplode( void )
@@ -279,7 +278,6 @@ void CMortar::MortarExplode( void )
 	UTIL_TraceLine( pev->origin + Vector( 0, 0, 1024 ), pev->origin - Vector( 0, 0, 1024 ), dont_ignore_monsters, ENT(pev), &tr );
 
 	Explode( &tr, DMG_BLAST | DMG_MORTAR );
-	UTIL_ScreenShake( tr.vecEndPos, 25.0, 150.0, 1.0, 750 );
 
 #if 0
 	int pitch = RANDOM_LONG(95,124);

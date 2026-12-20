@@ -67,7 +67,7 @@ void CAttackVectors::CalculateAttackVectors( CBaseEntity *entity )
 
 	edict_t *edict = entity->pev->pContainingEntity;
 
-	if ( !edict || edict->free || !ENTINDEX( edict ) )
+	if ( !edict || edict->free || !OFFSET( edict ) )
 		return;
 
 	Vector size = entity->pev->absmax - entity->pev->absmin;

@@ -178,7 +178,7 @@ bool CObserver::HasCorpse( void )
 	return (CBaseEntity *) m_hDeadBody != NULL;
 }
 
-bool CObserver::CanControlObserverMode( void )
+bool CObserver::CanControlObserverMode( void ) const
 {
 	return m_fCanControlObserverMode;
 }
@@ -332,7 +332,7 @@ void CObserver::CheckTarget( void )
 		return;
 	}
 
-	if ( !target->IsAlive() && gpGlobals->time > (float) ( (double) m_hObserverTarget->m_fDeadTime + 2.0 ) )
+	if ( !target->IsAlive() && gpGlobals->time > m_hObserverTarget->m_fDeadTime + 2.0 )
 		FindNextPlayer( false );
 }
 
@@ -562,10 +562,7 @@ void CObserver::Think( void )
 void CBasePlayer::Observer_FindNextPlayer( bool bReverse )
 {
 	m_pObserver->FindNextPlayer( bReverse );
-
-
-
-	}
+}
 
 // Handle buttons in observer mode
 void CBasePlayer::Observer_HandleButtons()
@@ -581,7 +578,7 @@ void CBasePlayer::Observer_CheckTarget()
 void CBasePlayer::Observer_CheckProperties()
 {
 	m_pObserver->CheckProperties();
-		}
+}
 
 // Attempt to change the observer mode
 void CBasePlayer::Observer_SetMode( int iMode )

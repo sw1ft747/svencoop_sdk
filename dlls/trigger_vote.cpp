@@ -7,11 +7,6 @@
 
 LINK_ENTITY_TO_CLASS( trigger_vote, CTriggerVote );
 
-CTriggerVote::CTriggerVote()
-    : m_iszYesString( 0 ), m_iszNoString( 0 )
-{
-}
-
 void CTriggerVote::KeyValue( KeyValueData *data )
 {
 	if ( !stricmp( data->szKeyName, "m_iszYesString" ) )

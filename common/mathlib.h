@@ -69,6 +69,7 @@ void _VectorCopy(vec_t* in, vec_t* out);
 
 int VectorCompare( const vec_t* v1, const vec_t* v2 );
 float Length( const vec_t* v );
+float Distance( const vec_t* v1, const vec_t* v2 );
 void CrossProduct( const vec_t* v1, const vec_t* v2, vec_t* cross );
 float VectorNormalize( vec_t* v );		// returns vector length
 void VectorInverse( vec_t* v );
@@ -76,6 +77,7 @@ void VectorScale( const vec_t* in, vec_t scale, vec_t* out );
 int Q_log2( int val );
 
 void R_ConcatRotations( float in1[3][3], float in2[3][3], float out[3][3] );
+void ConcatTransforms( float in1[3][4], float in2[3][4], float out[3][4] );
 void R_ConcatTransforms( float in1[3][4], float in2[3][4], float out[3][4] );
 
 // Here are some "manual" INLINE routines for doing floating point to integer conversions
@@ -152,7 +154,7 @@ void VectorTransform( const vec_t* in1, float(*in2)[4], vec_t* out );
 
 void NormalizeAngles( float* angles );
 void InterpolateAngles( float* start, float* end, float* output, float frac );
-float AngleBetweenVectors( const vec3_t v1, const vec3_t v2 );
+float AngleBetweenVectors( const vec_t* v1, const vec_t* v2 );
 
 
 void VectorMatrix( vec_t* forward, vec_t* right, vec_t* up);

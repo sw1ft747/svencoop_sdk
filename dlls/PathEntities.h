@@ -1,12 +1,11 @@
 #ifndef PATHENTITIES_H
 #define PATHENTITIES_H
 
-class CPathWaypoint : public CBaseEntity
+class CPathWaypoint : public CPointEntity
 {
 public:
 	void Spawn( void );
 	void KeyValue( KeyValueData *data );
-	int ObjectCaps( void ) { return 0; }
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
 	void EXPORT UpdateOccupantCount( void );
 	CPathWaypoint *GetNextWaypoint( void );

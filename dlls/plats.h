@@ -10,12 +10,20 @@
 class CBasePlatTrain : public CBaseToggle
 {
 public:
+	CBasePlatTrain()
+	{
+		m_StartStopVars.m_iszFireOnStart = 0;
+		m_StartStopVars.m_iFireOnStartTriggerState = USE_TOGGLE;
+		m_StartStopVars.m_iszFireOnStop = 0;
+		m_StartStopVars.m_iFireOnStopTriggerState = USE_TOGGLE;
+	}
+
 	virtual int	ObjectCaps( void ) { return CBaseEntity :: ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
 	void KeyValue( KeyValueData* pkvd);
 	void Precache( void );
 
 	// This is done to fix spawn flag collisions between this class and a derived class
-	virtual BOOL IsTogglePlat( void ) { return (pev->spawnflags & SF_PLAT_TOGGLE) ? TRUE : FALSE; }
+	virtual bool IsTogglePlat( void ) const { return ( pev->spawnflags & SF_PLAT_TOGGLE ) != 0; }
 
 	virtual int	Save( CSave &save );
 	virtual int	Restore( CRestore &restore );
@@ -40,13 +48,7 @@ public:
 class CFuncTrain : public CBasePlatTrain
 {
 public:
-	CFuncTrain()
-	{
-		m_StartStopVars.m_iszFireOnStart = 0;
-		m_StartStopVars.m_iFireOnStartTriggerState = USE_TOGGLE;
-		m_StartStopVars.m_iszFireOnStop = 0;
-		m_StartStopVars.m_iFireOnStopTriggerState = USE_TOGGLE;
-	}
+	CFuncTrain() : m_hCurrentTarget() {}
 
 	void Spawn( void );
 	void Precache( void );
@@ -71,6 +73,7 @@ public:
 	bool	m_activated;
 	bool	m_bRandomNextTarget;
 	int		m_iObeyTriggerMode;
+	float	m_flLastBlockTime;
 };
 
 #endif

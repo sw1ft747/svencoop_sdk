@@ -57,8 +57,8 @@ void CSqkNest::Spawn( void )
 	if ( IRelationshipByClass( CLASS_PLAYER ) > R_NO )
 		m_fPlayerAlly = false;
 
-	if ( !m_fCustomModel )
-		UTIL_SetModel( this, "models/w_sqknest.mdl" );
+	if ( !SetupModel() )
+		SetModel_Intercept( edict(), "models/w_sqknest.mdl" );
 
 	UTIL_SetSize( pev, Vector( -12, -12, 0 ), Vector( 12, 12, 16 ) );
 	pev->solid = SOLID_BBOX;
@@ -88,7 +88,7 @@ void CSqkNest::Spawn( void )
 
 	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -96,8 +96,8 @@ void CSqkNest::Spawn( void )
 void CSqkNest::Precache( void )
 {
 	CBaseEntity::Precache();
-	UTIL_PrecacheModel( this, "models/w_sqknest.mdl" );
-	m_iGibModelIndex = UTIL_PrecacheModel( this, "models/fleshgibs.mdl" );
+	PrecacheModel_Intercept( this, "models/w_sqknest.mdl" );
+	m_iGibModelIndex = PrecacheModel_Intercept( this, "models/fleshgibs.mdl" );
 
 	for ( int i = 0; i < ARRAYSIZE( pStepSounds ); i++ )
 		PrecacheSound_Intercept( this, pStepSounds[i] );
@@ -120,7 +120,7 @@ int CSqkNest::ObjectCaps( void )
 float CSqkNest::GetPointsForDamage( float damage )
 {
 	//ScoreIncrement = (Damage / MonsterCustomHealth) * (MonstersDefaultScore * (MonstersCustomHealth / MonstersDefaultHealth) )
-	return ( damage / pev->max_health ) * ( pev->max_health / sk_sqknest_health.value );
+	return pev->max_health / sk_sqknest_health.value * ( damage / pev->max_health );
 }
 
 BOOL CSqkNest::CheckRangeAttack1( float dot, float distance )
@@ -365,7 +365,7 @@ void CSqkNest::StartTask( Task_t *task )
 			UTIL_MakeVectors( pev->angles );
 
 			Vector forward = gpGlobals->v_forward;
-			Vector right = gpGlobals->v_right;
+			Vector up = gpGlobals->v_up;
 			Vector start = GetGunPosition();
 			Vector goal = start + forward * 10000;
 			Vector end = g_vecZero;
@@ -386,7 +386,7 @@ void CSqkNest::StartTask( Task_t *task )
 					goal = start - forward * 10000;
 				else
 				{
-					Vector normal = CrossProduct( CrossProduct( trace.vecPlaneNormal, right ), right );
+					Vector normal = CrossProduct( CrossProduct( trace.vecPlaneNormal, up ), up );
 
 					goal = trace.vecEndPos + ( forward - normal * ( DotProduct( forward, normal ) * 2 ) ) * 10000;
 				}

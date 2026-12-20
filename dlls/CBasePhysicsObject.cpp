@@ -76,7 +76,7 @@ const char *CBasePhysicsObject::GetBounceSound( void )
 		return "debris/wood2.wav";
 
 	case BOUNCE_MATERIAL_WEAPON:
-		return CClassicMode::GetInstance()->IsEnabled()
+		return CClassicModeWrapper::isEnabled()
 		    ? "hlclassic/items/weapondrop1.wav" : "items/weapondrop1.wav";
 	}
 
@@ -177,7 +177,7 @@ void CBasePhysicsObject::DefaultTouch( CBaseEntity *other )
 				float volume = scale * 0.4 + 0.15;
 				int pitch = (int) ( (float) ( RANDOM_LONG( 0, 20 ) + 90 ) + scale * 25.0f );
 
-				EMIT_SOUND_DYN( ENT( pev ), CHAN_ITEM, sound, volume, 1.0f, 0, pitch );
+				EMIT_SOUND_DYN( ENT( pev ), CHAN_ITEM, sound, volume, 1.0f, 0, pitch, 0, false, g_vecZero );
 			}
 
 			float scale;

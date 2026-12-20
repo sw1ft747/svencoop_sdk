@@ -141,9 +141,9 @@ void CGMan :: Precache()
 {
 	if ( !pev->model )
 	{
-		UTIL_PrecacheModel( this, CClassicMode::GetInstance()->IsEnabled()
-		                              ? "models/hlclassic/gman.mdl"
-		                              : "models/gman.mdl" );
+		PrecacheModel_Intercept( this, CClassicMode::GetInstance()->IsEnabled()
+		                                   ? "models/hlclassic/gman.mdl"
+		                                   : "models/gman.mdl" );
 	}
 
 	CBaseEntity::Precache();

@@ -114,7 +114,6 @@ public:
 	int  Classify ( void );
 	void HandleAnimEvent( MonsterEvent_t *pEvent );
 	BOOL CheckRangeAttack1 ( float flDot, float flDist );
-	BOOL CheckRangeAttack2 ( float flDot, float flDist );
 	int TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType );
 
 	virtual float GetDamageAmount( void ) { return sk_headcrab_dmg_bite.value; }
@@ -123,13 +122,6 @@ public:
 	Schedule_t* GetScheduleOfType ( int Type );
 
 	CUSTOM_SCHEDULES;
-
-	static const char *pIdleSounds[];
-	static const char *pAlertSounds[];
-	static const char *pPainSounds[];
-	static const char *pAttackSounds[];
-	static const char *pDeathSounds[];
-	static const char *pBiteSounds[];
 };
 LINK_ENTITY_TO_CLASS( monster_headcrab, CHeadCrab );
 
@@ -141,36 +133,36 @@ DEFINE_CUSTOM_SCHEDULES( CHeadCrab )
 
 IMPLEMENT_CUSTOM_SCHEDULES( CHeadCrab, CBaseMonster );
 
-const char *CHeadCrab::pIdleSounds[] = 
+const char *pHeadCrabIdleSounds[] =
 {
 	"headcrab/hc_idle1.wav",
 	"headcrab/hc_idle2.wav",
 	"headcrab/hc_idle3.wav",
 };
-const char *CHeadCrab::pAlertSounds[] = 
+const char *pHeadCrabAlertSounds[] =
 {
 	"headcrab/hc_alert1.wav",
 };
-const char *CHeadCrab::pPainSounds[] = 
+const char *pHeadCrabPainSounds[] =
 {
 	"headcrab/hc_pain1.wav",
 	"headcrab/hc_pain2.wav",
 	"headcrab/hc_pain3.wav",
 };
-const char *CHeadCrab::pAttackSounds[] = 
+const char *pHeadCrabAttackSounds[] =
 {
 	"headcrab/hc_attack1.wav",
 	"headcrab/hc_attack2.wav",
 	"headcrab/hc_attack3.wav",
 };
 
-const char *CHeadCrab::pDeathSounds[] = 
+const char *pHeadCrabDeathSounds[] =
 {
 	"headcrab/hc_die1.wav",
 	"headcrab/hc_die2.wav",
 };
 
-const char *CHeadCrab::pBiteSounds[] = 
+const char *pHeadCrabBiteSounds[] =
 {
 	"headcrab/hc_headbite.wav",
 };
@@ -227,7 +219,7 @@ void CHeadCrab :: HandleAnimEvent( MonsterEvent_t *pEvent )
 			Vector vecJumpDir;
 			if (m_hEnemy != NULL)
 			{
-				float gravity = g_psv_gravity->value;
+				float gravity = CVAR_GET_FLOAT( "sv_gravity" );
 				if (gravity <= 1)
 					gravity = 1;
 
@@ -269,7 +261,7 @@ void CHeadCrab :: HandleAnimEvent( MonsterEvent_t *pEvent )
 			}
 
 			int iSound = RANDOM_LONG(0,1);
-			EMIT_SOUND_DYN( edict(), CHAN_VOICE, pAttackSounds[iSound], GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
+			EMIT_SOUND_DYN( edict(), CHAN_VOICE, pHeadCrabAttackSounds[iSound], GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
 
 			pev->velocity = vecJumpDir;
 			m_flNextAttack = gpGlobals->time + 2;
@@ -296,7 +288,7 @@ void CHeadCrab :: Spawn()
 		else
 			SET_MODEL(ENT(pev), "models/headcrab.mdl");
 	}
-	UTIL_SetSize(pev, Vector(-12, -12, 0), Vector(12, 12, 24));
+	UTIL_SetSize(pev, Vector(-12, -12, 0), Vector(12, 12, 20));
 
 	pev->solid			= SOLID_SLIDEBOX;
 	pev->movetype		= MOVETYPE_STEP;
@@ -308,6 +300,7 @@ void CHeadCrab :: Spawn()
 	pev->yaw_speed		= 5;//!!! should we put this in the monster's changeanim function since turn rates may vary with state/anim?
 	m_flFieldOfView		= 0.5;// indicates the width of this monster's forward view cone ( as a dotproduct result )
 	m_MonsterState		= MONSTERSTATE_NONE;
+	m_afMoveShootCap	= 0;
 
 	if ( pev->body < 0 )
 		pev->body = RANDOM_LONG( 0, 11 );
@@ -319,7 +312,7 @@ void CHeadCrab :: Spawn()
 
 	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -331,17 +324,31 @@ void CHeadCrab :: Precache()
 {
 	CBaseEntity::Precache();
 
-	PRECACHE_SOUND_ARRAY(pIdleSounds);
-	PRECACHE_SOUND_ARRAY(pAlertSounds);
-	PRECACHE_SOUND_ARRAY(pPainSounds);
-	PRECACHE_SOUND_ARRAY(pAttackSounds);
-	PRECACHE_SOUND_ARRAY(pDeathSounds);
-	PRECACHE_SOUND_ARRAY(pBiteSounds);
+	for ( int i = 0; i < ARRAYSIZE( pHeadCrabIdleSounds ); i++ )
+		PrecacheSound_Intercept( this, pHeadCrabIdleSounds[i] );
 
-	if ( CClassicMode::GetInstance()->IsEnabled() )
-		PRECACHE_MODEL( "models/hlclassic/headcrab.mdl" );
-	else
-		PRECACHE_MODEL( "models/headcrab.mdl" );
+	for ( int i = 0; i < ARRAYSIZE( pHeadCrabAlertSounds ); i++ )
+		PrecacheSound_Intercept( this, pHeadCrabAlertSounds[i] );
+
+	for ( int i = 0; i < ARRAYSIZE( pHeadCrabPainSounds ); i++ )
+		PrecacheSound_Intercept( this, pHeadCrabPainSounds[i] );
+
+	for ( int i = 0; i < ARRAYSIZE( pHeadCrabAttackSounds ); i++ )
+		PrecacheSound_Intercept( this, pHeadCrabAttackSounds[i] );
+
+	for ( int i = 0; i < ARRAYSIZE( pHeadCrabDeathSounds ); i++ )
+		PrecacheSound_Intercept( this, pHeadCrabDeathSounds[i] );
+
+	for ( int i = 0; i < ARRAYSIZE( pHeadCrabBiteSounds ); i++ )
+		PrecacheSound_Intercept( this, pHeadCrabBiteSounds[i] );
+
+	if ( !pev->model )
+	{
+		if ( CClassicMode::GetInstance()->IsEnabled() )
+			UTIL_PrecacheModel( this, "models/hlclassic/headcrab.mdl" );
+		else
+			UTIL_PrecacheModel( this, "models/headcrab.mdl" );
+	}
 }	
 
 
@@ -389,7 +396,10 @@ void CHeadCrab :: LeapTouch ( CBaseEntity *pOther )
 	// Don't hit if back on ground
 	if ( !FBitSet( pev->flags, FL_ONGROUND ) )
 	{
-		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, RANDOM_SOUND_ARRAY(pBiteSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
+		if ( DotProduct( pOther->pev->origin - pev->origin, pev->velocity ) <= 0 )
+			return;
+
+		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, RANDOM_SOUND_ARRAY(pHeadCrabBiteSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
 		
 		pOther->TakeDamage( pev, pev, GetDamageAmount(), DMG_SLASH );
 	}
@@ -411,13 +421,11 @@ void CHeadCrab :: PrescheduleThink ( void )
 
 void CHeadCrab :: StartTask ( Task_t *pTask )
 {
-	m_iTaskStatus = TASKSTATUS_RUNNING;
-
 	switch ( pTask->iTask )
 	{
 	case TASK_RANGE_ATTACK1:
 		{
-			EMIT_SOUND_DYN( edict(), CHAN_WEAPON, pAttackSounds[0], GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
+			EMIT_SOUND_DYN( edict(), CHAN_WEAPON, pHeadCrabAttackSounds[0], GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
 			m_IdealActivity = ACT_RANGE_ATTACK1;
 			SetTouch ( &CHeadCrab::LeapTouch );
 			break;
@@ -442,14 +450,6 @@ BOOL CHeadCrab :: CheckRangeAttack1 ( float flDot, float flDist )
 	return FALSE;
 }
 
-//=========================================================
-// CheckRangeAttack2
-//=========================================================
-BOOL CHeadCrab :: CheckRangeAttack2 ( float flDot, float flDist )
-{
-	return CBaseMonster::CheckRangeAttack2( flDot, flDist );
-}
-
 int CHeadCrab :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType )
 {
 	// Don't take any acid damage -- BigMomma's mortar is acid
@@ -465,7 +465,7 @@ int CHeadCrab :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, fl
 #define CRAB_ATTN_IDLE (float)1.5
 void CHeadCrab :: IdleSound ( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY(pIdleSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY(pHeadCrabIdleSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
 }
 
 //=========================================================
@@ -473,7 +473,7 @@ void CHeadCrab :: IdleSound ( void )
 //=========================================================
 void CHeadCrab :: AlertSound ( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY(pAlertSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY(pHeadCrabAlertSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
 }
 
 //=========================================================
@@ -481,7 +481,7 @@ void CHeadCrab :: AlertSound ( void )
 //=========================================================
 void CHeadCrab :: PainSound ( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY(pPainSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY(pHeadCrabPainSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
 }
 
 //=========================================================
@@ -489,7 +489,7 @@ void CHeadCrab :: PainSound ( void )
 //=========================================================
 void CHeadCrab :: DeathSound ( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY(pDeathSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, RANDOM_SOUND_ARRAY(pHeadCrabDeathSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
 }
 
 Schedule_t* CHeadCrab :: GetScheduleOfType ( int Type )
@@ -512,14 +512,14 @@ class CBabyCrab : public CHeadCrab
 public:
 	void Killed( entvars_t *pevAttacker, int iGib )
 	{
-		CBaseEntity *pOwner = pev->owner ? CBaseEntity::Instance( pev->owner ) : NULL;
+		CBaseEntity *pOwner = CBaseEntity::Instance( pev->owner );
 
-		if ( pOwner && FClassnameIs( pOwner->pev, "monster_bigmomma" ) )
+		if ( pOwner && FClassnameIs( pOwner->edict(), "monster_bigmomma" ) )
 		{
 			CBaseEntity *pAttacker = CBaseEntity::Instance( pevAttacker );
 
 			if ( pAttacker && IRelationship( pAttacker ) > R_NO )
-				pOwner->MyMonsterPointer()->PushEnemy( pAttacker, pAttacker->pev->origin );
+				static_cast<CBaseMonster *>( pOwner )->PushEnemy( pAttacker, pAttacker->pev->origin );
 		}
 
 		CBaseMonster::Killed( pevAttacker, iGib );
@@ -573,7 +573,7 @@ void CBabyCrab :: Precache( void )
 	CHeadCrab::Precache();
 
 	if ( !pev->model )
-		PRECACHE_MODEL( "models/baby_headcrab.mdl" );
+		UTIL_PrecacheModel( this, "models/baby_headcrab.mdl" );
 }
 
 

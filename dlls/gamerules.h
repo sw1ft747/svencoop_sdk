@@ -106,7 +106,7 @@ public:
 	virtual void PlayerKilled( CBasePlayer *pVictim, entvars_t *pKiller, entvars_t *pInflictor ) = 0;// Called each time a player dies
 	virtual void DeathNotice( CBasePlayer *pVictim, entvars_t *pKiller, entvars_t *pInflictor )=  0;// Call this from within a GameRules class to report an obituary.
 // Weapon retrieval
-	virtual BOOL CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon );// The player is touching an CBasePlayerItem, do I give it to him?
+	virtual bool CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon );
 	virtual void PlayerGotWeapon( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon ) = 0;// Called each time a player picks up a weapon from the ground
 
 // Weapon spawn/respawn control
@@ -122,12 +122,11 @@ public:
 // Item spawn/respawn control
 	virtual int ItemShouldRespawn( CItem *pItem ) = 0;// Should this item respawn?
 	virtual float FlItemRespawnTime( CItem *pItem ) = 0;// when may this item respawn?
+	virtual float FlInventoryRespawnTime( CItemInventory *item ) = 0;
 	virtual Vector VecItemRespawnSpot( CItem *pItem ) = 0;// where in the world should this item respawn?
 
-	virtual float FlInventoryRespawnTime( CItemInventory *item );
-
 // Ammo retrieval
-	virtual BOOL CanHaveAmmo( CBasePlayer *pPlayer, const char *pszAmmoName, int iMaxCarry, int *pEffectiveMax = NULL );// can this player take more of this ammo?
+	bool CanHaveAmmo( CBasePlayer *pPlayer, const char *pszAmmoName, int iMaxCarry, int *pEffectiveMax = NULL );
 	virtual bool CanHaveAmmo( CBasePlayer *player, int ammoIndex, int maxCarry, int *effectiveMax );
 	virtual void PlayerGotAmmo( CBasePlayer *pPlayer, char *szName, int iCount ) = 0;// called each time a player picks up some ammo in the world
 
@@ -153,11 +152,10 @@ public:
 	virtual int GetTeamIndex( const char *pTeamName ) { return -1; }
 	virtual const char *GetIndexedTeamName( int teamIndex ) { return ""; }
 	virtual BOOL IsValidTeam( const char *pTeamName ) { return TRUE; }
-	virtual void ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTeamName, BOOL bKill, BOOL bGib ) {}
+	virtual void ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTeamName, bool bKill, bool bGib ) {}
 	virtual const char *SetDefaultPlayerTeam( CBasePlayer *pPlayer ) { return ""; }
 
 // Sounds
-	virtual BOOL PlayTextureSounds( void ) { return TRUE; }
 	virtual BOOL PlayFootstepSounds( CBasePlayer *pl, float fvol ) { return TRUE; }
 
 // Monsters
@@ -240,6 +238,7 @@ public:
 // Item spawn/respawn control
 	virtual int ItemShouldRespawn( CItem *pItem );
 	virtual float FlItemRespawnTime( CItem *pItem );
+	virtual float FlInventoryRespawnTime( CItemInventory *item );
 	virtual Vector VecItemRespawnSpot( CItem *pItem );
 
 // Ammo retrieval
@@ -333,7 +332,7 @@ public:
 
 // Weapon retrieval
 	virtual void PlayerGotWeapon( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon );
-	virtual BOOL CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon );// The player is touching an CBasePlayerItem, do I give it to him?
+	virtual bool CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon );
 
 // Weapon spawn/respawn control
 	virtual int WeaponShouldRespawn( CBasePlayerItem *pWeapon );
@@ -348,9 +347,8 @@ public:
 // Item spawn/respawn control
 	virtual int ItemShouldRespawn( CItem *pItem );
 	virtual float FlItemRespawnTime( CItem *pItem );
-	virtual Vector VecItemRespawnSpot( CItem *pItem );
-
 	virtual float FlInventoryRespawnTime( CItemInventory *item );
+	virtual Vector VecItemRespawnSpot( CItem *pItem );
 
 // Ammo retrieval
 	virtual void PlayerGotAmmo( CBasePlayer *pPlayer, char *szName, int iCount );
@@ -374,7 +372,6 @@ public:
 	virtual const char *GetTeamID( CBaseEntity *pEntity ) {return "";}
 	virtual int PlayerRelationship( CBaseEntity *pPlayer, CBaseEntity *pTarget );
 
-	virtual BOOL PlayTextureSounds( void ) { return FALSE; }
 	virtual BOOL PlayFootstepSounds( CBasePlayer *pl, float fvol );
 
 // Monsters
@@ -384,14 +381,14 @@ public:
 	virtual void EndMultiplayerGame( void ) { GoToIntermission(); }
 
 protected:
-	virtual void ChangeLevel( void );
-	virtual void GoToIntermission( void );
-	float m_flIntermissionEndTime;
+	void ChangeLevel( void );
+	void GoToIntermission( void );
 	float m_flNextBodyqueHideTime;
-	BOOL m_iEndIntermissionButtonHit;
-	void SendMOTDToClient( edict_t *client );
-
+	unsigned int m_Unresolved08;
+	unsigned int m_Unresolved0C;
 	float m_flEmptyServerTime;
+	float m_flIntermissionStartTime;
+	float m_flIntermissionEndTime;
 };
 
 extern DLL_GLOBAL CGameRules*	g_pGameRules;

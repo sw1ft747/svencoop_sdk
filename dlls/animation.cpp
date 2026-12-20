@@ -26,6 +26,7 @@ typedef unsigned char byte;
 
 #include "studio.h"
 #include "ModelUtils.h"
+#include "server_support.h"
 
 #ifndef ACTIVITY_H
 #include "activity.h"
@@ -169,11 +170,9 @@ int LookupSequence( void *pmodel, const char *label )
 }
 
 
-int IsSoundEvent( int eventNumber )
+bool IsSoundEvent( int eventNumber )
 {
-	if ( eventNumber == SCRIPT_EVENT_SOUND || eventNumber == SCRIPT_EVENT_SOUND_VOICE )
-		return 1;
-	return 0;
+	return eventNumber == SCRIPT_EVENT_SOUND || eventNumber == SCRIPT_EVENT_SOUND_VOICE;
 }
 
 
@@ -209,7 +208,7 @@ void SequencePrecache( void *pmodel, const char *pSequenceName )
 					ALERT( at_error, "Bad sound event %d in sequence %s :: %s (sound is \"%s\")\n", pevent[i].event, pstudiohdr->name, pSequenceName, pevent[i].options );
 				}
 
-				PRECACHE_SOUND( (char *)(gpGlobals->pStringBase + ALLOC_STRING(pevent[i].options) ) );
+				PRECACHE_SOUND( gpGlobals->pStringBase + AllocStringLocal( pevent[i].options ) );
 			}
 		}
 	}

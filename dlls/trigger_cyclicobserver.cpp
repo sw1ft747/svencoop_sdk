@@ -6,14 +6,6 @@
 
 LINK_ENTITY_TO_CLASS( trigger_cyclicobserver, CTriggerCyclicObserver );
 
-CTriggerCyclicObserver::CTriggerCyclicObserver() : m_Mode( 0 )
-{
-}
-
-CTriggerCyclicObserver::~CTriggerCyclicObserver()
-{
-}
-
 void CTriggerCyclicObserver::KeyValue( KeyValueData *data )
 {
 	if ( !stricmp( data->szKeyName, "m_Mode" ) )

@@ -9,10 +9,8 @@ public:
 
 	virtual void WorldInit( void );
 	virtual void Materialize( void );
-	void EXPORT CallMaterialize( void ) { Materialize(); }
 	virtual void TouchedWorld( bool firstTouch );
 	virtual void EXPORT Kill( void );
-	void EXPORT CallKill( void ) { Kill(); }
 	virtual const char *GetBounceSound( void );
 	virtual void FallInit( void );
 

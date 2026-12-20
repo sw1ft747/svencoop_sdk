@@ -166,6 +166,8 @@ public:
 	float		m_flLastSaidSmelled;// last time we talked about something that stinks
 	float		m_flStopTalkTime;// when in the future that I'll be done saying this sentence.
 
+	unsigned char	m_unusedStorage[4];// four bytes the reference leaves uninitialised here
+
 	EHANDLE		m_hTalkTarget;	// who to look at while talking
 	CUSTOM_SCHEDULES;
 };

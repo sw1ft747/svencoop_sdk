@@ -84,11 +84,17 @@ Vector VecCheckToss ( entvars_t *pev, const Vector &vecSpot1, Vector vecSpot2, f
 	Vector			vecScale;
 	Vector			vecGrenadeVel;
 	Vector			vecTemp;
-	float			flGravity = g_psv_gravity->value * flGravityAdj;
+	float			flGravity = CVAR_GET_FLOAT( "sv_gravity" ) * flGravityAdj;
 
 	if (vecSpot2.z - vecSpot1.z > 500)
 	{
 		// to high, fail
+		return g_vecZero;
+	}
+
+	if ((vecSpot1 - vecSpot2).Length2D() > 1024)
+	{
+		// too far, fail
 		return g_vecZero;
 	}
 
@@ -139,7 +145,7 @@ Vector VecCheckToss ( entvars_t *pev, const Vector &vecSpot1, Vector vecSpot2, f
 	vecApex  = vecSpot1 + vecGrenadeVel * time1;
 	vecApex.z = vecMidPoint.z;
 
-	UTIL_TraceLine(vecSpot1, vecApex, dont_ignore_monsters, ENT(pev), &tr);
+	UTIL_TraceLine(vecSpot1, vecApex, ignore_monsters, ENT(pev), &tr);
 	if (tr.flFraction != 1.0)
 	{
 		// fail!
@@ -164,7 +170,7 @@ Vector VecCheckToss ( entvars_t *pev, const Vector &vecSpot1, Vector vecSpot2, f
 // 
 Vector VecCheckThrow ( entvars_t *pev, const Vector &vecSpot1, Vector vecSpot2, float flSpeed, float flGravityAdj )
 {
-	float			flGravity = g_psv_gravity->value * flGravityAdj;
+	float			flGravity = CVAR_GET_FLOAT( "sv_gravity" ) * flGravityAdj;
 
 	Vector vecGrenadeVel = (vecSpot2 - vecSpot1);
 

@@ -1,10 +1,6 @@
 #include "CAutoString.h"
 #include <string.h>
 
-CAutoString::CAutoString() : m_pszString(NULL)
-{
-}
-
 CAutoString::CAutoString(const char *text) : m_pszString(NULL)
 {
 	if (!text)

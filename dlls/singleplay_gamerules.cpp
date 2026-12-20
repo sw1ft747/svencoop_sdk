@@ -23,11 +23,10 @@
 #include	"gamerules.h"
 #include	"skill.h"
 #include	"items.h"
-#include "CASServerManager.h"
-#include "CMap.h"
+#include	"item_inventory.h"
 
 extern DLL_GLOBAL CGameRules	*g_pGameRules;
-extern DLL_GLOBAL BOOL	g_fGameOver;
+extern DLL_GLOBAL bool	g_fGameOver;
 extern int gmsgDeathMsg;	// client dll messages
 extern int gmsgScoreInfo;
 extern int gmsgMOTD;
@@ -37,9 +36,6 @@ extern int gmsgMOTD;
 CHalfLifeRules::CHalfLifeRules( void )
 {
 	RefreshSkillData();
-
-	CASServerManager::GetInstance()->OnMapBegin();
-	CMap::GetInstance()->LoadMapScriptConfigs();
 }
 
 //=========================================================
@@ -251,6 +247,11 @@ int CHalfLifeRules::ItemShouldRespawn( CItem *pItem )
 float CHalfLifeRules::FlItemRespawnTime( CItem *pItem )
 {
 	return -1;
+}
+
+float CHalfLifeRules::FlInventoryRespawnTime( CItemInventory *item )
+{
+	return gpGlobals->time + item->m_RespawnDelay.GetRespawnTime( 30.0f, false );
 }
 
 //=========================================================

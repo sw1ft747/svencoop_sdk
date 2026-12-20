@@ -76,7 +76,7 @@ bool CASWaypointManager::RegisterConditions( const CString &name, asIScriptFunct
 	else if ( Find( nameData, NULL ) )
 	{
 		CASLog::GetInstance()->Error( AS_LOG_DEFAULT,
-			"CWaypointManager::RegisterConditions: pair name \"%s\" is already in use!\n", nameData );
+			"CWaypointManager::RegisterConditions: pair name \"\" is already in use!\n", nameData );
 	}
 	else if ( nameLength > 0x80 )
 	{

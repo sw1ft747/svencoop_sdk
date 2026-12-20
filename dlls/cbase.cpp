@@ -15,6 +15,7 @@
 #include	"extdll.h"
 #include	"util.h"
 #include	"cbase.h"
+#include	"player.h"
 #include	"saverestore.h"
 #include	"client.h"
 #include	"decals.h"
@@ -27,6 +28,7 @@
 #include "CScriptDictionary.h"
 #include "CMap.h"
 #include "server_entvars.h"
+#include "server_support.h"
 #include "ICustomEntity.h"
 #include "CASHook.h"
 
@@ -72,7 +74,7 @@ extern Vector VecBModelOrigin( entvars_t* pevBModel );
 extern DLL_GLOBAL Vector		g_vecAttackDir;
 extern DLL_GLOBAL int			g_iSkillLevel;
 
-static DLL_FUNCTIONS gFunctionTable = 
+DLL_FUNCTIONS gFunctionTable =
 {
 	GameDLLInit,				//pfnGameInit
 	DispatchSpawn,				//pfnSpawn
@@ -136,20 +138,28 @@ static DLL_FUNCTIONS gFunctionTable =
 	AllowLagCompensation,		//pfnAllowLagCompensation
 };
 
-static NEW_DLL_FUNCTIONS gNewFunctionTable =
+void DispatchCvarValue( const edict_t *, const char * )
+{
+}
+
+void DispatchCvarValue2( const edict_t *, int, const char *, const char * )
+{
+}
+
+NEW_DLL_FUNCTIONS gNewFunctionTable =
 {
 	DispatchOnFreeEntPrivateData,	//pfnOnFreeEntPrivateData
 	GameDLLUninit,				//pfnGameShutdown
 	DispatchShouldCollide,			//pfnShouldCollide
-	NULL,							//pfnCvarValue
-	NULL,							//pfnCvarValue2
+	DispatchCvarValue,
+	DispatchCvarValue2,
 };
 
-static void SetObjectCollisionBox( entvars_t *pev );
+void SetObjectCollisionBox( entvars_t *pev );
 
 extern "C" {
 
-	int GetEntityAPI( DLL_FUNCTIONS *pFunctionTable, int interfaceVersion )
+int GetEntityAPI( DLL_FUNCTIONS *pFunctionTable, int interfaceVersion )
 {
 	if ( !pFunctionTable || interfaceVersion != INTERFACE_VERSION )
 	{
@@ -202,18 +212,12 @@ void DispatchOnFreeEntPrivateData( edict_t *pent )
 }
 
 CBaseEntity::CBaseEntity()
+	: m_hGoalEnt(), m_pLink(), m_pSightLink(), m_hHealer()
 {
-	m_pCustomKeyvalues = new CCustomKeyvalues( DEFAULT_CUSTOM_KEYVALUES_MAX_HEIGHT );
-	m_flCreationTime = 0.0f;
-	m_iExtraSpawnFlags = 0;
-	m_iszOnDestroy = 0;
-	m_pUserData = NULL;
-	m_pSoundReplacementMap = NULL;
-	m_hHealer = NULL;
-	m_fCustomModel = false;
-	m_uiEntityFlags = 0;
 	m_vecLastOrigin = Vector( 0, 0, 0 );
-	memset( m_uiPortalVisibilityGeneration, 0, sizeof( m_uiPortalVisibilityGeneration ) );
+	m_vecOriginalRenderColor = Vector( 0, 0, 0 );
+	m_flCreationTime = 0.0f;
+	m_pCustomKeyvalues = new CCustomKeyvalues( DEFAULT_CUSTOM_KEYVALUES_MAX_HEIGHT );
 }
 
 CBaseEntity::~CBaseEntity()
@@ -274,25 +278,37 @@ const char *CBaseEntity::SOUNDREPLACEMENT_Find( const char *sample )
 	return replacement ? replacement : sample;
 }
 
-void CBaseEntity::AddEntityFlag( int mask )
+void *CBaseEntity::GetPlayerKeyValue( CBasePlayer *pPlayer, const char *szKeyName, entvartype_s &type )
 {
-	m_uiEntityFlags |= (unsigned int) mask;
-}
+	if ( FStrEq( szKeyName, "authid" ) )
+	{
+		type = VAR_STRING;
 
-void CBaseEntity::RemoveEntityFlag( int mask )
-{
-	// Deliberately multiplies rather than masks
-	m_uiEntityFlags *= (unsigned int) ~mask;
-}
+		if ( !m_iszAuthId )
+		{
+			const char *authId = GETPLAYERAUTHID( pev ? edict() : NULL );
 
-bool CBaseEntity::HasEntityFlag( int mask ) const
-{
-	return ( m_uiEntityFlags & (unsigned int) mask ) != 0;
-}
+			if ( authId && *authId )
+				m_iszAuthId = AllocStringLocal( GETPLAYERAUTHID( pev ? edict() : NULL ) );
+		}
 
-void CBaseEntity::ClearEntityFlags( void )
-{
-	m_uiEntityFlags = 0;
+		return &m_iszAuthId;
+	}
+
+	if ( FStrEq( szKeyName, "adminlevel" ) )
+	{
+		type = VAR_INTEGER;
+		return &pPlayer->m_iAdminLevel;
+	}
+
+	if ( FStrEq( szKeyName, "xtralevel" ) )
+	{
+		type = VAR_INTEGER;
+		return &pPlayer->m_Extras.iLevel;
+	}
+
+	type = VAR_INVALID;
+	return NULL;
 }
 
 bool CBaseEntity::MandatoryKeyValue( KeyValueData *pkvd )
@@ -368,10 +384,7 @@ void CBaseEntity::OnDestroy( void )
 			module->CallFunction( false, STRING( m_iszOnDestroy ), 0, this );
 	}
 
-	if ( m_pUserData )
-		m_pUserData->Release();
-
-	m_pUserData = NULL;
+	ClearUserData( false );
 }
 
 void CBaseEntity::SetOnDestroyFunction( const char *name )
@@ -382,19 +395,10 @@ void CBaseEntity::SetOnDestroyFunction( const char *name )
 		return;
 	}
 
-	char declaration[512] = { 0 };
-	int length = _snprintf( declaration, sizeof( declaration ), "%s %s(%s)", "void", name, "CBaseEntity@" );
+	char declaration[512];
 
-	declaration[sizeof( declaration ) - 1] = 0;
-
-	if ( length < 0 || length >= (int) sizeof( declaration ) )
-	{
-		CASLog::GetInstance()->Error( AS_LOG_DEFAULT, "%s: function name '%s' is too long!\n",
-			pev ? STRING( pev->classname ) : "", name );
-		return;
-	}
-
-	m_iszOnDestroy = AllocStringLocal( declaration );
+	if ( FormatASFunction( declaration, sizeof( declaration ), "void", name, "CBaseEntity@", true ) )
+		m_iszOnDestroy = AllocStringLocal( declaration );
 }
 
 int CBaseEntity::FormatASFunction( char *buffer, unsigned int size, const char *returnType,
@@ -403,7 +407,7 @@ int CBaseEntity::FormatASFunction( char *buffer, unsigned int size, const char *
 	if ( !buffer || !size || !returnType || !*returnType || !name || !*name || !parameters )
 		return 0;
 
-	int length = _snprintf( buffer, size, "%s %s(%s)", returnType, name, parameters );
+	int length = UTIL_FormatString( buffer, size, "%s %s(%s)", returnType, name, parameters );
 
 	bool truncated = length < 0 || (unsigned int) length >= size;
 
@@ -549,7 +553,7 @@ void DispatchKeyValue( edict_t *pentKeyvalue, KeyValueData *pkvd )
 
 	// If the key was an entity variable, or there's no class set yet, don't look for the object, it may
 	// not exist yet.
-	if ( pkvd->fHandled || pkvd->szClassName == NULL || pentKeyvalue->free )
+	if ( pkvd->fHandled == TRUE || pkvd->szClassName == NULL || pentKeyvalue->free )
 		return;
 
 	// Get the actualy entity object
@@ -564,7 +568,7 @@ void DispatchKeyValue( edict_t *pentKeyvalue, KeyValueData *pkvd )
 
 // HACKHACK -- this is a hack to keep the node graph entity from "touching" things (like triggers)
 // while it builds the graph
-BOOL gTouchDisabled = FALSE;
+bool gTouchDisabled = false;
 void DispatchTouch( edict_t *pentTouched, edict_t *pentOther )
 {
 	if ( gTouchDisabled )
@@ -581,9 +585,12 @@ void DispatchTouch( edict_t *pentTouched, edict_t *pentOther )
 void DispatchUse( edict_t *pentUsed, edict_t *pentOther )
 {
 	CBaseEntity *pEntity = ( pentUsed && !pentUsed->free ) ? (CBaseEntity *) GET_PRIVATE( pentUsed ) : NULL;
+	if ( !pEntity )
+		return;
+
 	CBaseEntity *pOther = ( pentOther && !pentOther->free ) ? (CBaseEntity *) GET_PRIVATE( pentOther ) : NULL;
 
-	if (pEntity && !(pEntity->pev->flags & FL_KILLME) )
+	if ( !(pEntity->pev->flags & FL_KILLME) )
 		pEntity->Use( pOther, pOther, USE_TOGGLE, 0 );
 }
 
@@ -602,10 +609,12 @@ void DispatchThink( edict_t *pent )
 void DispatchBlocked( edict_t *pentBlocked, edict_t *pentOther )
 {
 	CBaseEntity *pEntity = ( pentBlocked && !pentBlocked->free ) ? (CBaseEntity *) GET_PRIVATE( pentBlocked ) : NULL;
+	if ( !pEntity )
+		return;
+
 	CBaseEntity *pOther = ( pentOther && !pentOther->free ) ? (CBaseEntity *) GET_PRIVATE( pentOther ) : NULL;
 
-	if (pEntity)
-		pEntity->Blocked( pOther );
+	pEntity->Blocked( pOther );
 }
 
 void DispatchSave( edict_t *pent, SAVERESTOREDATA *pSaveData )
@@ -872,31 +881,33 @@ edict_t * EHANDLE::Set( edict_t *pent )
 };
 
 
-EHANDLE :: operator CBaseEntity *() 
-{ 
-	return (CBaseEntity *)GET_PRIVATE( Get( ) ); 
-};
+EHANDLE :: operator CBaseEntity *()
+{
+	edict_t *pent = Get();
+	return pent && !pent->free ? (CBaseEntity *)GET_PRIVATE( pent ) : NULL;
+}
 
 
 CBaseEntity * EHANDLE :: operator = (CBaseEntity *pEntity)
 {
-	if (pEntity)
-	{
-		m_pent = ENT( pEntity->pev );
-		if (m_pent)
-			m_serialnumber = m_pent->serialnumber;
-	}
-	else
-	{
-		m_pent = NULL;
-		m_serialnumber = 0;
-	}
-	return pEntity;
+	m_pent = NULL;
+	m_serialnumber = 0;
+
+	if ( !pEntity || !pEntity->pev )
+		return NULL;
+
+	edict_t *pent = ENT( pEntity->pev );
+
+	if ( !pent || pent->free )
+		return NULL;
+
+	Set( pent );
+	return (CBaseEntity *)GET_PRIVATE( pent );
 }
 
 CBaseEntity * EHANDLE :: operator -> ()
 {
-	return (CBaseEntity *)GET_PRIVATE( Get( ) ); 
+	return (CBaseEntity *) *this;
 }
 
 
@@ -919,7 +930,11 @@ bool CBaseEntity :: TakeHealth( float flHealth, int bitsDamageType, int health_c
 			if ( pev->health >= flCap )
 				return false;
 
-			pev->health = V_min( pev->health + flHealth, flCap );
+			pev->health += flHealth;
+
+			if ( pev->health > flCap )
+				pev->health = flCap;
+
 			return true;
 		}
 
@@ -953,7 +968,11 @@ bool CBaseEntity :: TakeArmor( float flArmor, int bitsDamageType, int armor_cap 
 		if ( pev->armorvalue >= flCap )
 			return false;
 
-		pev->armorvalue = V_min( pev->armorvalue + flArmor, flCap );
+		pev->armorvalue += flArmor;
+
+		if ( pev->armorvalue > flCap )
+			pev->armorvalue = flCap;
+
 		return true;
 	}
 	else if ( flArmor >= 0 && pev->armorvalue >= flCap )
@@ -1022,7 +1041,7 @@ bool CBaseEntity :: IsPointEnt( void )
 bool CBaseEntity::FVisibleFromPos( const Vector &start, const Vector &end )
 {
 	TraceResult trace;
-	edict_t *entity = ENT( pev );
+	edict_t *entity = pev ? ENT( pev ) : NULL;
 
 	trace.vecEndPos = Vector( 0.0f, 0.0f, 0.0f );
 	trace.vecPlaneNormal = Vector( 0.0f, 0.0f, 0.0f );
@@ -1099,7 +1118,7 @@ void CBaseEntity::GetDamagePoints( entvars_t *inflictor, entvars_t *attacker, fl
 		return;
 
 	float previous = recipient->pev->frags;
-	float amount = pev->health < damage ? pev->health : damage;
+	float amount = pev->health > damage ? damage : pev->health;
 	double points = (double) GetPointsForDamage( amount ) * (double) multiplier;
 
 	recipient->pev->frags = (float) ( (double) previous + points );
@@ -1118,8 +1137,10 @@ bool CBaseEntity :: BlockedByEntity( CBaseEntity *pOther, float flDamage )
 		pOther->CriticalRemove();
 	}
 
-	if ( flDamage != 0 )
+	if ( flDamage > 0 )
 		pOther->TakeDamage( pev, pev, flDamage, DMG_CRUSH );
+	else if ( flDamage < 0 )
+		pOther->TakeHealth( -flDamage, DMG_CRUSH );
 
 	return pOther->pev->health > 0;
 }
@@ -1364,14 +1385,27 @@ BOOL CBaseEntity :: IsInWorld( void )
 	return TRUE;
 }
 
-int CBaseEntity::ShouldToggle( USE_TYPE useType, BOOL currentState )
+bool CBaseEntity::ShouldToggle( USE_TYPE useType, bool currentState )
 {
 	if ( useType != USE_TOGGLE && useType != USE_SET )
 	{
 		if ( (currentState && useType == USE_ON) || (!currentState && useType == USE_OFF) )
-			return 0;
+			return false;
 	}
-	return 1;
+	return true;
+}
+
+const char *UseTypeStr( USE_TYPE useType )
+{
+	switch ( useType )
+	{
+	case USE_OFF: return "USE_OFF";
+	case USE_ON: return "USE_ON";
+	case USE_SET: return "USE_SET";
+	case USE_TOGGLE: return "USE_TOGGLE";
+	case USE_KILL: return "USE_KILL";
+	default: return "UNDEFINED";
+	}
 }
 
 

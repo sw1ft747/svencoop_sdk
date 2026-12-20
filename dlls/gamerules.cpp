@@ -29,10 +29,8 @@
 #include "server_support.h"
 #include "CSpawnPoints.h"
 
-extern edict_t *EntSelectSpawnPoint( CBaseEntity *pPlayer );
-
 DLL_GLOBAL CGameRules*	g_pGameRules = NULL;
-extern DLL_GLOBAL BOOL	g_fGameOver;
+extern DLL_GLOBAL bool	g_fGameOver;
 extern int gmsgDeathMsg;	// client dll messages
 extern int gmsgMOTD;
 
@@ -40,6 +38,7 @@ int g_teamplay = 0;
 
 short g_sBarnacleParalyze;
 short g_sDisableAutoclimb;
+char g_szRulesGameDescription[64];
 
 CGameRules::~CGameRules()
 {
@@ -47,18 +46,14 @@ CGameRules::~CGameRules()
 
 const char *CGameRules::GetGameDescription( void )
 {
-	static char gameDescription[64];
-
-	UTIL_FormatString( gameDescription, sizeof( gameDescription ), "%s %s", "Sven Co-op", SVEN_GAME_VERSION_STRING );
-	return gameDescription;
+	UTIL_FormatString( g_szRulesGameDescription, sizeof( g_szRulesGameDescription ), "%s %s", "Sven Co-op", SVEN_GAME_VERSION_STRING );
+	return g_szRulesGameDescription;
 }
 
-//=========================================================
-//=========================================================
-BOOL CGameRules::CanHaveAmmo( CBasePlayer *pPlayer, const char *pszAmmoName, int iMaxCarry, int *pEffectiveMax )
+bool CGameRules::CanHaveAmmo( CBasePlayer *pPlayer, const char *pszAmmoName, int iMaxCarry, int *pEffectiveMax )
 {
 	if ( !pszAmmoName )
-		return FALSE;
+		return false;
 
 	return CanHaveAmmo( pPlayer, CBasePlayer::GetAmmoIndex( pszAmmoName ), iMaxCarry, pEffectiveMax );
 }
@@ -69,7 +64,7 @@ BOOL CGameRules::CanHaveAmmo( CBasePlayer *pPlayer, const char *pszAmmoName, int
 bool PM_HACK_GetBarnacleParalyze( void )
 {
 	if ( g_sBarnacleParalyze == PM_CVAR_CACHE_UNSET )
-		g_sBarnacleParalyze = (short) CVAR_GET_POINTER( "mp_barnacle_paralyze" )->value;
+		g_sBarnacleParalyze = (short) floorf( CVAR_GET_POINTER( "mp_barnacle_paralyze" )->value );
 
 	return g_sBarnacleParalyze > 0;
 }
@@ -77,7 +72,7 @@ bool PM_HACK_GetBarnacleParalyze( void )
 bool PM_HACK_GetDisableAutoClimb( void )
 {
 	if ( g_sDisableAutoclimb == PM_CVAR_CACHE_UNSET )
-		g_sDisableAutoclimb = (short) CVAR_GET_POINTER( "mp_disable_autoclimb" )->value;
+		g_sDisableAutoclimb = (short) floorf( CVAR_GET_POINTER( "mp_disable_autoclimb" )->value );
 
 	return g_sDisableAutoclimb > 0;
 }
@@ -125,24 +120,24 @@ EntityHandle<CBaseEntity> CGameRules :: GetPlayerSpawnSpot( CBasePlayer *pPlayer
 
 //=========================================================
 //=========================================================
-BOOL CGameRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon )
+bool CGameRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon )
 {
-	CBasePlayerItem *owned = pPlayer->FindItem( pWeapon->pev ? STRING( pWeapon->pev->classname ) : "" );
+	CBasePlayerItem *owned = pPlayer->HasNamedPlayerItem( pWeapon->pev ? STRING( pWeapon->pev->classname ) : "" );
 	const char *ammoName = pWeapon->pszAmmo1();
-	bool canHaveAmmo = ammoName && CanHaveAmmo( pPlayer, CBasePlayer::GetAmmoIndex( ammoName ), pWeapon->iMaxAmmo1(), NULL );
+	bool canHaveAmmo = ammoName && CanHaveAmmo( pPlayer, ammoName, pWeapon->iMaxAmmo1(), NULL );
 
 	if ( owned )
 	{
 		if ( !canHaveAmmo && !owned->CanHaveDuplicates() )
-			return FALSE;
+			return false;
 
 		if ( CVAR_GET_FLOAT( "mp_weaponstay" ) > 0 && !( pWeapon->pev->spawnflags & SF_CREATEDWEAPON ) )
 		{
 			if ( !owned->CanHaveDuplicates() )
-				return FALSE;
+				return false;
 		}
 		else if ( pWeapon->m_bIsNotAmmoItem )
-			return FALSE;
+			return false;
 	}
 
 	if ( ( pWeapon->iFlags() & ITEM_FLAG_EXHAUSTIBLE ) && pWeapon->PrimaryAmmoIndex() > 0 )
@@ -151,7 +146,7 @@ BOOL CGameRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeap
 		return pPlayer->m_rgAmmo[pWeapon->PrimaryAmmoIndex()] < maxAmmo;
 	}
 
-	return TRUE;
+	return true;
 }
 
 //=========================================================

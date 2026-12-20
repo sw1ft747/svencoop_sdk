@@ -154,16 +154,6 @@ DEFINE_CUSTOM_SCHEDULES( COtis )
 
 IMPLEMENT_CUSTOM_SCHEDULES( COtis, CTalkMonster );
 
-CBaseEntity *OtisHandleEntity( EHANDLE &handle )
-{
-	edict_t *entity = handle.Get();
-
-	if ( !entity || entity->free )
-		return NULL;
-
-	return (CBaseEntity *) GET_PRIVATE( entity );
-}
-
 void COtis::Spawn( void )
 {
 	Precache();
@@ -208,7 +198,7 @@ void COtis::Spawn( void )
 		m_FormattedName = MAKE_STRING( IsPlayerAlly() ? "Otis" : "Otto" );
 
 	MonsterInit();
-	SetUse( &CBaseMonster::CallFollowerPlayerUse );
+	SetUse( &CBaseMonster::FollowerPlayerUse );
 }
 
 void COtis::Precache( void )
@@ -217,7 +207,7 @@ void COtis::Precache( void )
 	CTalkMonster::Precache();
 
 	if ( !pev->model )
-		UTIL_PrecacheModel( this, IsPlayerAlly() ? "models/otis.mdl" : "models/otisf.mdl" );
+		PrecacheModel_Intercept( this, IsPlayerAlly() ? "models/otis.mdl" : "models/otisf.mdl" );
 
 	PrecacheSound_Intercept( this, "otis/ot_attack.wav" );
 	PrecacheSound_Intercept( this, "barney/ba_pain1.wav" );
@@ -226,7 +216,7 @@ void COtis::Precache( void )
 	PrecacheSound_Intercept( this, "barney/ba_die1.wav" );
 	PrecacheSound_Intercept( this, "barney/ba_die2.wav" );
 	PrecacheSound_Intercept( this, "barney/ba_die3.wav" );
-	m_iShell = UTIL_PrecacheModel( this, "models/shell.mdl" );
+	m_iShell = PrecacheModel_Intercept( this, "models/shell.mdl" );
 }
 
 void COtis::KeyValue( KeyValueData *data )
@@ -285,7 +275,7 @@ BOOL COtis::CheckRangeAttack1( float dot, float distance )
 
 	TraceResult trace;
 	Vector origin = pev->origin + Vector( 0, 0, 55 );
-	CBaseEntity *enemy = OtisHandleEntity( m_hEnemy.m_Handle );
+	CBaseEntity *enemy = m_hEnemy;
 	Vector target = ( enemy->BodyTarget( origin ) - enemy->Center() ) + m_vecEnemyLKP;
 
 	UTIL_TraceLine( origin, target, dont_ignore_monsters, edict(), &trace );
@@ -301,10 +291,10 @@ void COtis::OtisFirePistol( void )
 
 	FireBullets( 1, origin, direction, VECTOR_CONE_6DEGREES, 1024, BULLET_MONSTER_EAGLE );
 
-	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 );
+	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 )
+	                     + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 )
+	                     + gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
 
-	shellVelocity = shellVelocity + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 );
-	shellVelocity = shellVelocity + gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
 	EjectBrass( origin - direction * -17, shellVelocity, pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
 
 	int pitch = RANDOM_LONG( 0, 20 );
@@ -328,7 +318,7 @@ void COtis::DeclineFollowing( void )
 
 void COtis::AlertSound( void )
 {
-	if ( OtisHandleEntity( m_hEnemy.m_Handle ) && FOkToSpeak() )
+	if ( (CBaseEntity *) m_hEnemy && FOkToSpeak() )
 		PlaySentence( "OT_ATTACK", RANDOM_FLOAT( 2.8f, 3.2f ), VOL_NORM, ATTN_NORM );
 }
 
@@ -339,20 +329,38 @@ void COtis::PainSound( void )
 
 	m_painTime = gpGlobals->time + RANDOM_FLOAT( 0.5f, 0.75f );
 
-	const char *sounds[] = { "barney/ba_pain1.wav", "barney/ba_pain2.wav", "barney/ba_pain3.wav" };
-	int sound = RANDOM_LONG( 0, 2 );
+	switch ( RANDOM_LONG( 0, 2 ) )
+	{
+		case 0:
+			EMIT_SOUND_DYN( edict(), CHAN_VOICE, "barney/ba_pain1.wav", VOL_NORM, ATTN_NORM, 0, GetVoicePitch(), 0, false, g_vecZero );
+			break;
 
-	if ( sound >= 0 && sound < ARRAYSIZE( sounds ) )
-		EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[sound], VOL_NORM, ATTN_NORM, 0, GetVoicePitch(), 0, false, g_vecZero );
+		case 1:
+			EMIT_SOUND_DYN( edict(), CHAN_VOICE, "barney/ba_pain2.wav", VOL_NORM, ATTN_NORM, 0, GetVoicePitch(), 0, false, g_vecZero );
+			break;
+
+		case 2:
+			EMIT_SOUND_DYN( edict(), CHAN_VOICE, "barney/ba_pain3.wav", VOL_NORM, ATTN_NORM, 0, GetVoicePitch(), 0, false, g_vecZero );
+			break;
+	}
 }
 
 void COtis::DeathSound( void )
 {
-	const char *sounds[] = { "barney/ba_die1.wav", "barney/ba_die2.wav", "barney/ba_die3.wav" };
-	int sound = RANDOM_LONG( 0, 2 );
+	switch ( RANDOM_LONG( 0, 2 ) )
+	{
+		case 0:
+			EMIT_SOUND_DYN( edict(), CHAN_VOICE, "barney/ba_die1.wav", VOL_NORM, ATTN_NORM, 0, GetVoicePitch(), 0, false, g_vecZero );
+			break;
 
-	if ( sound >= 0 && sound < ARRAYSIZE( sounds ) )
-		EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[sound], VOL_NORM, ATTN_NORM, 0, GetVoicePitch(), 0, false, g_vecZero );
+		case 1:
+			EMIT_SOUND_DYN( edict(), CHAN_VOICE, "barney/ba_die2.wav", VOL_NORM, ATTN_NORM, 0, GetVoicePitch(), 0, false, g_vecZero );
+			break;
+
+		case 2:
+			EMIT_SOUND_DYN( edict(), CHAN_VOICE, "barney/ba_die3.wav", VOL_NORM, ATTN_NORM, 0, GetVoicePitch(), 0, false, g_vecZero );
+			break;
+	}
 }
 
 void COtis::TalkInit( void )
@@ -405,7 +413,7 @@ void COtis::RunTask( Task_t *task )
 
 	if ( task->iTask == TASK_RANGE_ATTACK1 )
 	{
-		CBaseEntity *enemy = OtisHandleEntity( m_hEnemy.m_Handle );
+		CBaseEntity *enemy = m_hEnemy;
 
 		if ( enemy && enemy->IsPlayer() )
 			pev->framerate = 1.5f;
@@ -471,7 +479,7 @@ int COtis::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float damage, 
 	if ( m_MonsterState == MONSTERSTATE_PRONE || !( attacker->flags & FL_CLIENT ) )
 		return result;
 
-	CBaseEntity *enemy = OtisHandleEntity( m_hEnemy.m_Handle );
+	CBaseEntity *enemy = m_hEnemy;
 
 	if ( !enemy )
 	{
@@ -547,7 +555,7 @@ Schedule_t *COtis::GetScheduleOfType( int type )
 	switch ( type )
 	{
 		case SCHED_ARM_WEAPON:
-			if ( OtisHandleEntity( m_hEnemy.m_Handle ) )
+			if ( (CBaseEntity *) m_hEnemy )
 				return slOtisEnemyDraw;
 			break;
 
@@ -612,9 +620,9 @@ Schedule_t *COtis::GetSchedule( void )
 			if ( HasConditions( bits_COND_LIGHT_DAMAGE | bits_COND_HEAVY_DAMAGE ) )
 				return GetScheduleOfType( SCHED_SMALL_FLINCH );
 
-			if ( ( !OtisHandleEntity( m_hEnemy.m_Handle ) || !HasConditions( bits_COND_SEE_ENEMY ) ) && IsPlayerFollowing() )
+			if ( ( !( (CBaseEntity *) m_hEnemy ) || !HasConditions( bits_COND_SEE_ENEMY ) ) && IsPlayerFollowing() )
 			{
-				if ( !OtisHandleEntity( m_hTargetEnt.m_Handle )->IsAlive() )
+				if ( !m_hTargetEnt->IsAlive() )
 				{
 					StopPlayerFollowing( false );
 					return CBaseMonster::GetSchedule();
@@ -670,11 +678,11 @@ void CDeadOtis::KeyValue( KeyValueData *data )
 	{
 		m_iPose = atoi( data->szValue );
 
-		if ( m_iPose < 0 )
-			m_iPose = 0;
-
 		if ( m_iPose > 4 )
 			m_iPose = 4;
+
+		if ( m_iPose < 0 )
+			m_iPose = 0;
 
 		data->fHandled = TRUE;
 	}
@@ -686,15 +694,15 @@ void CDeadOtis::KeyValue( KeyValueData *data )
 
 void CDeadOtis::Spawn( void )
 {
-	if ( !pev->model )
+	if ( pev->model )
 	{
-		UTIL_PrecacheModel( this, "models/otis.mdl" );
-		SetModel_Intercept( edict(), "models/otis.mdl" );
+		PrecacheModel_Intercept( this, STRING( pev->model ) );
+		SetModel_Intercept( edict(), STRING( pev->model ) );
 	}
 	else
 	{
-		UTIL_PrecacheModel( this, STRING( pev->model ) );
-		SetModel_Intercept( edict(), STRING( pev->model ) );
+		PrecacheModel_Intercept( this, "models/otis.mdl" );
+		SetModel_Intercept( edict(), "models/otis.mdl" );
 	}
 
 	m_bloodColor = BLOOD_COLOR_RED;
@@ -703,11 +711,11 @@ void CDeadOtis::Spawn( void )
 	pev->effects = 0;
 	pev->yaw_speed = 8;
 
-	if ( m_iPose < 0 )
-		m_iPose = 0;
-
 	if ( m_iPose > 4 )
 		m_iPose = 4;
+
+	if ( m_iPose < 0 )
+		m_iPose = 0;
 
 	pev->sequence = LookupSequence( m_szPoses[m_iPose] );
 

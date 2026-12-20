@@ -10,12 +10,9 @@
 
 #define SF_PATH_CONDITION_CONTROLLER_START_OFF 1
 
-LINK_ENTITY_TO_CLASS( path_condition, CPathCondition );
-LINK_ENTITY_TO_CLASS( path_condition_controller, CPathConditionController );
-
 void CPathCondition::KeyValue( KeyValueData *data )
 {
-	if ( FStrEq( data->szKeyName, "conditions_reference" ) )
+	if ( !stricmp( data->szKeyName, "conditions_reference" ) )
 	{
 		m_pConditions = CASWaypointManager::GetInstance()->GetConditions( data->szValue );
 		data->fHandled = TRUE;
@@ -56,7 +53,7 @@ bool CPathCondition::IsValid( CBaseMonster *monster )
 		m_pConditions->m_pStartFunction->Call( &start, 0, this, monster );
 	}
 
-	return m_fEnabled;
+	return true;
 }
 
 CPathWaypoint *CPathCondition::GetStartingPoint( void )

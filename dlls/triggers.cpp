@@ -56,7 +56,7 @@
 #define SF_TRIGGER_FIRE_ON_ENTER 16
 #define SF_TRIGGER_FIRE_ON_EXIT 32
 
-extern DLL_GLOBAL BOOL		g_fGameOver;
+extern DLL_GLOBAL bool		g_fGameOver;
 
 extern void SetMovedir(entvars_t* pev);
 extern Vector VecBModelOrigin( entvars_t* pevBModel );

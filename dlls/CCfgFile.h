@@ -24,7 +24,6 @@ public:
 	CCfgCommand *Find(const char *command);
 	bool ApplyCfgOnSkill(void);
 	bool ApplyCfgOnMap(void);
-	void LoadMapScripts(void);
 	bool ApplyCfgOnPlayer( CBasePlayer *player );
 	void GiveWeaponToPlayer( CBasePlayer *player, CCfgCommand *command, const char *name );
 	void GiveAmmoToPlayer( CBasePlayer *player, CCfgCommand *command,

@@ -47,7 +47,7 @@ public:
 	static	TYPEDESCRIPTION m_SaveData[];
 
 	// Sounds are shared by the flock
-	static  void PrecacheFlockSounds( void );
+	static  void PrecacheFlockSounds( CBaseEntity *entity );
 
 	int		m_cFlockSize;
 	float	m_flFlockRadius;
@@ -158,8 +158,11 @@ void CFlockingFlyerFlock :: KeyValue( KeyValueData *pkvd )
 //=========================================================
 void CFlockingFlyerFlock :: Spawn( )
 {
-	Precache( );
-	SpawnFlock();
+	if ( CVAR_GET_POINTER( "sv_lan" )->value != 0 )
+	{
+		Precache( );
+		SpawnFlock();
+	}
 
 	REMOVE_ENTITY(ENT(pev));		// dump the spawn ent
 }
@@ -169,19 +172,19 @@ void CFlockingFlyerFlock :: Spawn( )
 void CFlockingFlyerFlock :: Precache( )
 {
 	//PRECACHE_MODEL("models/aflock.mdl");		
-	PRECACHE_MODEL("models/boid.mdl");		
+	PrecacheModel_Intercept( this, "models/boid.mdl" );
 
-	PrecacheFlockSounds();
+	PrecacheFlockSounds( this );
 }
 
 
-void CFlockingFlyerFlock :: PrecacheFlockSounds( void )
+void CFlockingFlyerFlock :: PrecacheFlockSounds( CBaseEntity *entity )
 {
-	PRECACHE_SOUND("boid/boid_alert1.wav" );
-	PRECACHE_SOUND("boid/boid_alert2.wav" );
+	PrecacheSound_Intercept( entity, "boid/boid_alert1.wav" );
+	PrecacheSound_Intercept( entity, "boid/boid_alert2.wav" );
 
-	PRECACHE_SOUND("boid/boid_idle1.wav" );
-	PRECACHE_SOUND("boid/boid_idle2.wav" );
+	PrecacheSound_Intercept( entity, "boid/boid_idle1.wav" );
+	PrecacheSound_Intercept( entity, "boid/boid_idle2.wav" );
 }
 
 //=========================================================
@@ -198,6 +201,9 @@ void CFlockingFlyerFlock :: SpawnFlock( void )
 	for ( iCount = 0 ; iCount < m_cFlockSize ; iCount++ )
 	{
 		pBoid = GetClassPtr( (CFlockingFlyer *)NULL );
+
+		if ( !pBoid )
+			break;
 
 		if ( !pLeader ) 
 		{
@@ -248,8 +254,8 @@ void CFlockingFlyer :: Spawn( )
 void CFlockingFlyer :: Precache( )
 {
 	//PRECACHE_MODEL("models/aflock.mdl");
-	PRECACHE_MODEL("models/boid.mdl");
-	CFlockingFlyerFlock::PrecacheFlockSounds();
+	PrecacheModel_Intercept( this, "models/boid.mdl" );
+	CFlockingFlyerFlock::PrecacheFlockSounds( this );
 }
 
 //=========================================================
@@ -339,7 +345,8 @@ void CFlockingFlyer :: SpawnCommonCode( )
 	m_flFieldOfView	= 0.2;
 
 	//SET_MODEL(ENT(pev), "models/aflock.mdl");
-	SET_MODEL(ENT(pev), "models/boid.mdl");
+	if ( !SetupModel() )
+		SetModel_Intercept( edict(), "models/boid.mdl" );
 
 //	UTIL_SetSize(pev, Vector(0,0,0), Vector(0,0,0));
 	UTIL_SetSize(pev, Vector(-5,-5,0), Vector(5,5,2));

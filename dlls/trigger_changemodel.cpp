@@ -71,19 +71,8 @@ void CTriggerChangeModel::Use( CBaseEntity *activator, CBaseEntity *caller, USE_
 
 	CBaseEntity *entity = NULL;
 
-	for ( ;; )
+	while ( ( entity = UTIL_FindEntityByTargetname( entity, STRING( pev->target ) ) ) != NULL )
 	{
-		edict_t *start = entity && entity->pev ? entity->edict() : NULL;
-		edict_t *found = FIND_ENTITY_BY_TARGETNAME( start, STRING( pev->target ) );
-
-		if ( !found || found->free || FNullEnt( found ) || found->free )
-			break;
-
-		entity = CBaseEntity::Instance( found );
-
-		if ( !entity )
-			break;
-
 		if ( IsValidChangeModelTarget( entity ) )
 			ChangeModel( entity );
 	}

@@ -13,8 +13,6 @@ public:
 
 	void MakePlayerIntouchable(CBasePlayer *player, float time);
 
-	// Not implemented yet: the player lookup needs the full downcast and
-	// connection interfaces
 	void MakeAllPlayersIntouchable(float time);
 
 	void MakeAllPlayersSolid(void);

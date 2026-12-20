@@ -117,7 +117,12 @@ inline void MESSAGE_BEGIN( int msg_dest, int msg_type, const float *pOrigin = NU
 #define CVAR_SET_FLOAT	(*g_engfuncs.pfnCVarSetFloat)
 #define CVAR_SET_STRING	(*g_engfuncs.pfnCVarSetString)
 #define CVAR_GET_POINTER (*g_engfuncs.pfnCVarGetPointer)
+#ifdef CLIENT_DLL
+void AlertMessage( ALERT_TYPE type, char *format, ... );
+#define ALERT			AlertMessage
+#else
 #define ALERT			(*g_engfuncs.pfnAlertMessage)
+#endif
 #define ENGINE_FPRINTF	(*g_engfuncs.pfnEngineFprintf)
 #define ALLOC_PRIVATE	(*g_engfuncs.pfnPvAllocEntPrivateData)
 inline void *GET_PRIVATE( edict_t *pent )

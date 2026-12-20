@@ -33,6 +33,14 @@ public:
 
 	CUSTOM_SCHEDULES;
 
+	static const char *pIdleSounds[];
+	static const char *pAlertSounds[];
+	static const char *pPainSounds[];
+	static const char *pAttackSounds[];
+	static const char *pDeathSounds[];
+	static const char *pBiteSounds[];
+
+	unsigned char m_unusedStorage[4];// four bytes the reference leaves uninitialised here
 	float m_flExpireTime;
 	bool  m_fExplosiveLeap;
 	bool  m_fDetonated;

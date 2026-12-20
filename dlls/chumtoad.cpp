@@ -5,6 +5,7 @@
 #include "schedule.h"
 #include "soundent.h"
 #include "user_messages.h"
+#include "server_support.h"
 
 enum
 {
@@ -73,7 +74,7 @@ void CChumtoad::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/chumtoad.mdl" );
+		SetModel_Intercept( ENT( pev ), "models/chumtoad.mdl" );
 
 	UTIL_SetSize( pev, Vector( -8, -8, 0 ), Vector( 8, 8, 12 ) );
 	pev->solid = SOLID_SLIDEBOX;
@@ -103,7 +104,7 @@ void CChumtoad::Spawn( void )
 		{
 			char name[128];
 
-			snprintf( name, sizeof( name ), "%s's Chumtoad", STRING( m_hChumtoadOwner->pev->netname ) );
+			UTIL_FormatString( name, "%s's Chumtoad", STRING( m_hChumtoadOwner->pev->netname ) );
 			m_FormattedName = AllocStringLocal( name );
 		}
 		else
@@ -116,7 +117,7 @@ void CChumtoad::Spawn( void )
 		StartPlayerFollowing( m_hChumtoadOwner, false );
 	else if ( !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -124,7 +125,7 @@ void CChumtoad::Spawn( void )
 void CChumtoad::Precache( void )
 {
 	CBaseMonster::Precache();
-	UTIL_PrecacheModel( this, "models/chumtoad.mdl" );
+	PrecacheModel_Intercept( this, "models/chumtoad.mdl" );
 	PrecacheSound_Intercept( this, "ambience/disgusting.wav" );
 	PrecacheSound_Intercept( this, "doors/aliendoor1.wav" );
 }
@@ -194,7 +195,7 @@ bool CChumtoad::EmitCloud( void )
 
 	if ( gmsgToxicCloud > 0 && gpGlobals->time >= m_flNextCloudMessage )
 	{
-		( *g_engfuncs.pfnMessageBegin )( MSG_PVS, gmsgToxicCloud, pev->origin, NULL );
+		MESSAGE_BEGIN( MSG_PVS, gmsgToxicCloud, pev->origin );
 		WRITE_COORD( pev->origin.x );
 		WRITE_COORD( pev->origin.y );
 		WRITE_COORD( pev->origin.z );

@@ -2,12 +2,12 @@
 #define CAUTOSTRING_H
 
 #include <functional>
+#include <stddef.h>
 
 class CAutoString
 {
 public:
-	CAutoString();
-	explicit CAutoString(const char *text);
+	explicit CAutoString(const char *text = NULL);
 	~CAutoString();
 
 	const char *c_str() const;

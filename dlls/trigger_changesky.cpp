@@ -35,7 +35,7 @@ TYPEDESCRIPTION CTriggerChangeSky::m_SaveData[] = {
 
 IMPLEMENT_SAVERESTORE( CTriggerChangeSky, CBaseDelay );
 
-static bool CanChangeSkyFor( CBaseEntity *entity )
+bool CanChangeSkyFor( CBaseEntity *entity )
 {
 	if ( !entity || !entity->pev )
 		return false;

@@ -7,14 +7,14 @@
 #include <xmmintrin.h>
 #endif
 
-static const size_t RGBA_STRING_LENGTH = 512;
+const size_t RGBA_STRING_LENGTH = 512;
 
 unsigned char RGBAComponentFromFloat(float value)
 {
 #if defined(_M_IX86) || defined(__SSE__)
 	return (unsigned char)_mm_cvtt_ss2si(_mm_set_ss(value));
 #else
-	static const float INTEGER_CONVERSION_BOUNDARY = 2147483648.0f;
+	const float INTEGER_CONVERSION_BOUNDARY = 2147483648.0f;
 
 	if (!(value >= -INTEGER_CONVERSION_BOUNDARY && value < INTEGER_CONVERSION_BOUNDARY))
 		return 0;
@@ -25,6 +25,9 @@ unsigned char RGBAComponentFromFloat(float value)
 
 void ConstructRGBA(RGBA *color)
 {
+	if (!color)
+		return;
+
 	new(color) RGBA;
 	color->r = 0;
 	color->g = 0;
@@ -34,6 +37,9 @@ void ConstructRGBA(RGBA *color)
 
 void ConstructRGBAComp(unsigned char r, unsigned char g, unsigned char b, unsigned char a, RGBA *color)
 {
+	if (!color)
+		return;
+
 	new(color) RGBA;
 	color->r = r;
 	color->g = g;
@@ -43,6 +49,9 @@ void ConstructRGBAComp(unsigned char r, unsigned char g, unsigned char b, unsign
 
 void ConstructRGBAFromVector(const Vector &components, unsigned char a, RGBA *color)
 {
+	if (!color)
+		return;
+
 	new(color) RGBA;
 	color->r = RGBAComponentFromFloat(components.x);
 	color->g = RGBAComponentFromFloat(components.y);
@@ -52,7 +61,8 @@ void ConstructRGBAFromVector(const Vector &components, unsigned char a, RGBA *co
 
 void CopyConstructRGBA(const RGBA &other, void *memory)
 {
-	new(memory) RGBA(other);
+	if (memory)
+		new(memory) RGBA(other);
 }
 
 void DestructRGBA(void *memory)
