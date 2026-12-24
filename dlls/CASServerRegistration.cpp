@@ -1,14 +1,13 @@
 #include "CASServerRegistration.h"
 #include "CASServerManager.h"
 #include "CASDebugger.h"
-#include "ASDebugEntities.h"
+#include "ASEntityDependencies.h"
 #include "ASMath.h"
 #include "ASEngine.h"
 #include "ASDateTime.h"
 #include "ASNetworkMessage.h"
 
 void RegisterSCScriptEdict(CASDocumentation *documentation);
-void RegisterSCScriptEntityDependencies(CASDocumentation *documentation);
 void RegisterSCScriptEngineFuncs(CASDocumentation *documentation);
 void RegisterSCScriptModelFuncs(CASDocumentation *documentation);
 void RegisterSCScriptEntities(CASDocumentation *documentation);
@@ -35,41 +34,6 @@ void RegisterSCScriptClientSayParameters(CASDocumentation *documentation);
 void RegisterSCScriptClassicMode(CASDocumentation *documentation);
 void RegisterSCScriptSurvivalMode(CASDocumentation *documentation);
 
-namespace
-{
-struct EntityToStringCallback_t
-{
-	const char					*name;
-	CDebugger::ToStringCallback	callback;
-};
-
-const EntityToStringCallback_t entityCallbacks[] =
-{
-	{ "CBaseEntity", SCScriptEntityToString },
-	{ "CBaseDelay", SCScriptEntityToString },
-	{ "CBaseAnimating", SCScriptEntityToString },
-	{ "CBaseToggle", SCScriptEntityToString },
-	{ "CBasePlayerItem", SCScriptEntityToString },
-	{ "CBasePlayerWeapon", SCScriptEntityToString },
-	{ "CBasePlayerAmmo", SCScriptEntityToString },
-	{ "CItemInventory", SCScriptEntityToString },
-	{ "CItem", SCScriptEntityToString },
-	{ "CGrenade", SCScriptEntityToString },
-	{ "CBaseMonster", SCScriptEntityToString },
-	{ "CCineMonster", SCScriptEntityToString },
-	{ "CBasePlayer", SCScriptPlayerEntityToString },
-	{ "CSprite", SCScriptEntityToString },
-	{ "CPathTrack", SCScriptEntityToString },
-	{ "CBeam", SCScriptEntityToString },
-	{ "CLaser", SCScriptEntityToString },
-	{ "CBaseTank", SCScriptEntityToString },
-	{ "CPathCondition", SCScriptEntityToString },
-	{ "CBaseButton", SCScriptEntityToString },
-	{ "CBaseDoor", SCScriptEntityToString },
-	{ "CGib", SCScriptEntityToString }
-};
-}
-
 CASServerRegistration::CASServerRegistration()
 {
 }
@@ -84,11 +48,11 @@ void CASServerRegistration::RegisterToStringCallbacks(asIScriptEngine *engine)
 
 	CASDebugger *debugger = CASServerManager::GetInstance()->m_pDebugger;
 
-	for (unsigned int index = 0; index < sizeof(entityCallbacks) / sizeof(entityCallbacks[0]); index++)
+	for (unsigned int index = 0; index < g_uiASEntityTypeCount; index++)
 	{
 		debugger->RegisterToStringCallback(
-		    CASServerManager::GetInstance()->GetTypeInfoByName(entityCallbacks[index].name),
-		    entityCallbacks[index].callback);
+		    CASServerManager::GetInstance()->GetTypeInfoByName(g_ASEntityTypes[index].name),
+		    g_ASEntityTypes[index].callback);
 	}
 }
 

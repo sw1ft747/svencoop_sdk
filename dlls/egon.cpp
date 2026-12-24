@@ -81,11 +81,11 @@ void CEgon::Precache( void )
 
 	bool classic = CClassicMode::GetInstance()->IsEnabled();
 
-	UTIL_PrecacheModel( this, classic ? "models/hlclassic/w_egon.mdl" : "models/w_egon.mdl");
-	UTIL_PrecacheModel( this, classic ? "models/hlclassic/v_egon.mdl" : "models/v_egon.mdl");
-	UTIL_PrecacheModel( this, classic ? "models/hlclassic/p_egon.mdl" : "models/p_egon.mdl");
-	UTIL_PrecacheModel( this, EGON_BEAM_SPRITE );
-	UTIL_PrecacheModel( this, EGON_FLARE_SPRITE );
+	PrecacheModel_Intercept( this, classic ? "models/hlclassic/w_egon.mdl" : "models/w_egon.mdl");
+	PrecacheModel_Intercept( this, classic ? "models/hlclassic/v_egon.mdl" : "models/v_egon.mdl");
+	PrecacheModel_Intercept( this, classic ? "models/hlclassic/p_egon.mdl" : "models/p_egon.mdl");
+	PrecacheModel_Intercept( this, EGON_BEAM_SPRITE );
+	PrecacheModel_Intercept( this, EGON_FLARE_SPRITE );
 	PrecacheSound_Intercept( this, "items/9mmclip1.wav");
 	PrecacheSound_Intercept( this, EGON_SOUND_OFF );
 	PrecacheSound_Intercept( this, EGON_SOUND_RUN );
@@ -352,9 +352,9 @@ void CEgon::CreateBeams( unsigned int count )
 		}
 
 		beam->SetScrollRate( 25 );
-		beam->SetBrightness( 150 );
+		beam->SetBrightness( 160 );
 		beam->pev->spawnflags |= SF_BEAM_TEMPORARY;
-		beam->SetColor( 80, 80, 255 );
+		beam->SetColor( 72, 72, 255 );
 		beam->SetNoise( 8 );
 
 		CEntityHandle<CBeam> handle;
@@ -366,9 +366,13 @@ void CEgon::CreateBeams( unsigned int count )
 	if ( count && !m_Sprite )
 	{
 		m_Sprite = CSprite::SpriteCreate( EGON_FLARE_SPRITE, pev->origin, FALSE );
-		m_Sprite->SetScale( 1.0f );
-		m_Sprite->SetTransparency( kRenderGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
-		m_Sprite->pev->spawnflags |= SF_SPRITE_TEMPORARY;
+
+		if ( m_Sprite )
+		{
+			m_Sprite->SetScale( 1.0f );
+			m_Sprite->SetTransparency( kRenderGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
+			m_Sprite->pev->spawnflags |= SF_SPRITE_TEMPORARY;
+		}
 	}
 }
 
@@ -439,7 +443,7 @@ void CEgon::UpdateEffect( PortalTraceResult &trace )
 		UTIL_SetOrigin( m_Sprite->pev, trace.vecEndPos );
 		m_Sprite->SetScale( trace.m_flScale );
 		m_Sprite->pev->frame += gpGlobals->frametime * 8;
-	if ( m_Sprite->pev->frame >= m_Sprite->Frames() + 1 )
+	if ( m_Sprite->pev->frame >= m_Sprite->Frames() )
 			m_Sprite->pev->frame = 0;
 	}
 }

@@ -20,6 +20,7 @@ public:
 
 private:
 	friend class CASDirectoryList;
+	friend class CASVirtualFileSystem;
 	friend class CWriteFileSystemToFile;
 	friend class CCreateWritableDirectories;
 	friend class CClearTempDirectories;

@@ -7,6 +7,7 @@
 #include "CASMethod.h"
 #include "CASObjectType.h"
 #include "CASDocumentation.h"
+#include "CASClassRegistration.h"
 #include "CASServerManager.h"
 #include "CASReflection.h"
 #include "CASLog.h"
@@ -198,14 +199,7 @@ template <class T>
 void RegisterCallable(CASDocumentation *documentation, const char *description, const char *name)
 {
 	documentation->RegisterObjectType(description, name, sizeof(T), asOBJ_REF);
-	documentation->RegisterObjectBehaviour("AddRef", name, asBEHAVE_ADDREF, "void AddRef()", asMETHODPR(T, AddRef, () const, void), asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour(
-		"Release",
-		name,
-		asBEHAVE_RELEASE,
-		"void Release()",
-		asMETHODPR(T, Release, () const, void),
-		asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<T>(documentation, name);
 	RegisterCasts<CASBaseCallable, T>(documentation, "Callable", name);
 	documentation->RegisterObjectMethod(
 		"Gets this instance's namespace.",
@@ -382,14 +376,7 @@ void RegisterSCScriptReflectionArguments(CASDocumentation *documentation)
 		"Arguments@ Arguments(?& in, ?& in, ?& in, ?& in, ?& in, ?& in, ?& in, ?& in)",
 		asFUNCTION(ArgumentsConstructArguments),
 		asCALL_GENERIC);
-	documentation->RegisterObjectBehaviour("AddRef", "Arguments", asBEHAVE_ADDREF, "void AddRef()", asMETHOD(CASArguments, AddRef), asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour(
-		"Release",
-		"Arguments",
-		asBEHAVE_RELEASE,
-		"void Release()",
-		asMETHOD(CASArguments, Release),
-		asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<CASArguments>(documentation, "Arguments");
 	documentation->RegisterObjectMethod(
 		"Assignment operator",
 		"Arguments",
@@ -593,20 +580,7 @@ void RegisterSCScriptReflectionMethod(CASDocumentation *documentation)
 void RegisterSCScriptReflectionObjectType(CASDocumentation *documentation)
 {
 	documentation->RegisterObjectType("Represents an object type", "ObjectType", 0, asOBJ_REF);
-	documentation->RegisterObjectBehaviour(
-		"AddRef",
-		"ObjectType",
-		asBEHAVE_ADDREF,
-		"void AddRef()",
-		asMETHOD(CASObjectType, AddRef),
-		asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour(
-		"Release",
-		"ObjectType",
-		asBEHAVE_RELEASE,
-		"void Release()",
-		asMETHOD(CASObjectType, Release),
-		asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<CASObjectType>(documentation, "ObjectType");
 	documentation->RegisterObjectMethod(
 		"Gets the number of methods this object type has.",
 		"ObjectType",
@@ -672,20 +646,7 @@ void RegisterSCScriptReflection(CASDocumentation *documentation)
 	documentation->RegisterEnumValue("Argument is an enum type.", "ArgumentType", "AT_ENUM", 32);
 	RegisterSCScriptReflectionArguments(documentation);
 	documentation->RegisterObjectType("Reflection return value.", "ReturnValue", sizeof(CASReturnValue), asOBJ_REF);
-	documentation->RegisterObjectBehaviour(
-		"AddRef",
-		"ReturnValue",
-		asBEHAVE_ADDREF,
-		"void AddRef()",
-		asMETHOD(CASReturnValue, AddRef),
-		asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour(
-		"Release",
-		"ReturnValue",
-		asBEHAVE_RELEASE,
-		"void Release()",
-		asMETHOD(CASReturnValue, Release),
-		asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<CASReturnValue>(documentation, "ReturnValue");
 	documentation->RegisterObjectMethod(
 		"Returns whether there is a return value or not.",
 		"ReturnValue",

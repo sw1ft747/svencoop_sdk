@@ -303,8 +303,8 @@ void CASBaseManager::OnMapBegin(void)
 	}
 
 	m_pMapModule = new CASModuleHandle(ModuleType::MAP, "MapModule");
+	m_flNextGarbageCollect = UTIL_GetCurrentTime() + GARBAGE_COLLECT_INTERVAL;
 	m_iPhase = SCRIPT_PHASE_MAP_BEGIN;
-	m_flNextGarbageCollect = gpGlobals->time + GARBAGE_COLLECT_INTERVAL;
 }
 
 bool CASBaseManager::IsScriptLifecycleEntered(void) const

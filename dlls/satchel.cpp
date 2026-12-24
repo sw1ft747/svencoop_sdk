@@ -108,7 +108,7 @@ void CSatchelCharge :: Spawn( void )
 	else
 		SET_MODEL( edict(), SatchelClassicMode() ? "models/hlclassic/w_satchel.mdl" : "models/w_satchel.mdl");
 	//UTIL_SetSize(pev, Vector( -16, -16, -4), Vector(16, 16, 32));	// Old box -- size of headcrab monsters/players get blocked by this
-	UTIL_SetSize(pev, Vector( -4, -4, -4), Vector(4, 4, 4));	// Uses point-sized, and can be stepped over
+	UTIL_SetSize(pev, Vector( -3, -3, 0), Vector(3, 3, 8));	// Uses point-sized, and can be stepped over
 	UTIL_SetOrigin( pev, pev->origin );
 
 	SetTouch( &CSatchelCharge::SatchelSlide );
@@ -127,7 +127,7 @@ void CSatchelCharge :: Spawn( void )
 
 void CSatchelCharge::SatchelSlide( CBaseEntity *pOther )
 {
-	if ( pOther->IsPlayer() && pOther->IsAlive() )
+	if ( pOther->IsPlayer() && pOther->IsMoving() )
 	{
 		if ( m_flSlideTime <= gpGlobals->time )
 		{
@@ -584,6 +584,9 @@ void CSatchel::SetWeaponData( weapon_data_s *data )
 void DeactivateSatchels( CBasePlayer *pOwner )
 {
 	edict_t *pFind; 
+
+	if ( !pOwner )
+		return;
 
 	pFind = FIND_ENTITY_BY_CLASSNAME( NULL, "monster_satchel" );
 

@@ -102,7 +102,7 @@ void CASBLOB::Resize(unsigned int size)
 		buffer = new unsigned char[size];
 
 		if (m_pBuffer)
-			memmove(buffer, m_pBuffer, size < m_uiWriteOffset ? size : m_uiWriteOffset);
+			memcpy(buffer, m_pBuffer, size < m_uiWriteOffset ? size : m_uiWriteOffset);
 
 		if (m_uiWriteOffset < size)
 			memset(buffer + m_uiWriteOffset, 0, size - m_uiWriteOffset);
@@ -150,7 +150,7 @@ bool CASBLOB::ReadData(void *data, unsigned int size)
 		m_uiReadOffset + size > m_uiWriteOffset)
 		return false;
 
-	memmove(data, m_pBuffer + m_uiReadOffset, size);
+	memcpy(data, m_pBuffer + m_uiReadOffset, size);
 	m_uiReadOffset += size;
 	return true;
 }
@@ -286,12 +286,14 @@ CString CASBLOB::ReadString(bool &success)
 
 	while (m_uiReadOffset < m_uiWriteOffset && reading)
 	{
-		unsigned char value = m_pBuffer[m_uiReadOffset++];
+		unsigned char value = m_pBuffer[m_uiReadOffset];
 
 		if (value)
-			stream.put(value);
+			stream << value;
 		else
 			reading = false;
+
+		++m_uiReadOffset;
 	}
 
 	success = true;
@@ -311,7 +313,7 @@ bool CASBLOB::Write(const void *data, unsigned int size)
 		return false;
 
 	Reserve(m_uiWriteOffset + size);
-	memmove(m_pBuffer + m_uiWriteOffset, data, size);
+	memcpy(m_pBuffer + m_uiWriteOffset, data, size);
 	m_uiWriteOffset += size;
 	return true;
 }
@@ -351,8 +353,7 @@ bool CASBLOB::Write(const CString &value, unsigned int size)
 	if (!CanWriteSize(size) || value.Length() >= size)
 		return false;
 
-	if (value.Data())
-		Write((unsigned char)*value.Data());
+	Write(value.Data(), sizeof(char));
 
 	WriteBytes(size - value.Length(), 0);
 	return true;
@@ -363,8 +364,7 @@ bool CASBLOB::Write(const CString &value)
 	if (!CanWriteSize(value.Length()))
 		return false;
 
-	if (value.Data())
-		Write((unsigned char)*value.Data());
+	Write(value.Data(), sizeof(char));
 
 	return true;
 }
@@ -385,16 +385,5 @@ bool CASBLOB::WriteBytes(unsigned int size, int value)
 
 bool CASBLOB::WriteBytesUntil(unsigned int offset, int value)
 {
-	unsigned int size = offset - m_uiWriteOffset;
-
-	if (!size)
-		return true;
-
-	if (offset > m_uiSize && !m_bCanResize)
-		return false;
-
-	Reserve(offset);
-	memset(m_pBuffer + m_uiWriteOffset, value, size);
-	m_uiWriteOffset += size;
-	return true;
+	return WriteBytes(offset - m_uiWriteOffset, value);
 }

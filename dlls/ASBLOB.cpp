@@ -1,14 +1,12 @@
 #include "ASBLOB.h"
 #include "CASBLOB.h"
 #include "CASDocumentation.h"
+#include "CASClassRegistration.h"
 
 void RegisterSCScriptBLOB(CASDocumentation *documentation)
 {
 	documentation->RegisterObjectType("Binary Large OBject class used for storing arbitrary amounts of binary data.", "BLOB", 0, asOBJ_REF);
-	documentation->RegisterObjectBehaviour("AddRef", "BLOB", asBEHAVE_ADDREF,
-		"void AddRef()", asMETHOD(CASBLOB, AddRef), asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour("Release", "BLOB", asBEHAVE_RELEASE,
-		"void Release()", asMETHOD(CASBLOB, Release), asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<CASBLOB>(documentation, "BLOB");
 	documentation->RegisterObjectMethod("Returns whether this instance has allocated a buffer.", "BLOB",
 		"bool HasAllocatedBuffer() const",
 		asMETHOD(CASBLOB, HasAllocatedBuffer), asCALL_THISCALL);

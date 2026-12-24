@@ -467,8 +467,8 @@ void CSporeLauncherAmmo::Spawn( void )
 	pev->body = 0;
 	pev->sequence = 0;
 	pev->framerate = 1;
-	SetThink( NULL );
-	SetTouch( NULL );
+	SetThink( &CSporeLauncherAmmo::Think );
+	SetTouch( &CSporeLauncherAmmo::Touch );
 	m_flTimeRegeneration = gpGlobals->time + 0.1;
 	pev->nextthink = gpGlobals->time + 0.1;
 	StudioFrameAdvance( 0 );

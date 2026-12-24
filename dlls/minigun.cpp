@@ -115,11 +115,7 @@ bool CMinigun::AddToPlayer( CBasePlayer *pPlayer )
 		AddToPlayerMessage();
 		m_flSpeedReduction = 0;
 
-#ifdef CLIENT_DLL
-		m_hPlayer->SwitchWeapon( this );
-#else
 		pPlayer->SwitchWeapon( this );
-#endif
 
 		return true;
 	}

@@ -29,6 +29,9 @@ class CASReturnValue;
 class asIScriptGeneric;
 class CASHook;
 class CBasePlayer;
+class CBaseEntity;
+class CBaseMonster;
+struct Schedule_t;
 class CCommand;
 struct entvars_s;
 
@@ -111,6 +114,8 @@ private:
 	friend void RegisterSCScriptModuleHookManager(CASDocumentation *documentation);
 	friend void RegisterSCScriptModule(CASDocumentation *documentation);
 	friend void RegisterSCScriptScheduler(CASDocumentation *documentation);
+	friend int Entity_FindMonstersInWorld( CScriptArray *array, int flagMask, CBaseEntity *entity );
+	friend Schedule_t *MonsterEntity_ScheduleInList( const CString &name, CScriptArray *array, CBaseMonster *entity );
 	friend void ASPrintVariable(void *file, int typeId, void *address, const char *name);
 	friend void ASPrintGlobals( const char *fileName );
 	friend void ASOutputConfig( const char *fileName );

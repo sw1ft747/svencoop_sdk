@@ -48,7 +48,7 @@ public:
 
 	bool UseDecrement( void ) { return true; }
 
-	int				m_iReloadEndAnim; // second reload stage, played by WeaponIdle
+	int				m_iUnknown564; // never used by the weapon code
 	int				m_iShell;
 	bool			m_fLegacyModel;
 	unsigned short	m_usFireM249Legacy;

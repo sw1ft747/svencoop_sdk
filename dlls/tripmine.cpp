@@ -100,9 +100,8 @@ class CTripmineGrenade : public CGrenade
 	EHANDLE		m_hRealOwner;
 	bool		m_fPlayerPlaced;
 	bool m_fSolid;
-	bool m_fPlayerTrip;
 
-	void PlayerTrip( void ) { m_fPlayerTrip = true; }
+	void PlayerTrip( void ) { m_fPlayerPlaced = true; }
 	float m_flBeamLength2;
 };
 
@@ -483,7 +482,7 @@ bool CTripmine::Deploy( void )
 
 void CTripmine::Holster( int skiplocal /* = 0 */ )
 {
-	m_hPlayer->m_flNextAttack = 0.5;
+	m_hPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.5;
 	m_fInReload = false;
 
 	if (!m_hPlayer->m_rgAmmo[m_iPrimaryAmmoType])

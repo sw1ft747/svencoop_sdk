@@ -153,7 +153,7 @@ void ServerCommand_AddVoteMap()
 	}
 
 	if ( !votes.AddMapToVoteList( map ) )
-		ALERT( at_aiconsole, "Failed to add \"%s\" from the map vote list.\n", map );
+		ALERT( at_error, "Failed to add \"%s\" from the map vote list.\n", map );
 }
 
 void ServerCommand_RemoveVoteMap()
@@ -182,7 +182,7 @@ void ServerCommand_RemoveVoteMap()
 
 	if ( !votes.RemoveMapFromVoteList( map ) )
 	{
-		ALERT( at_aiconsole, "Failed to remove \"%s\" from the map vote list.\n", map );
+		ALERT( at_error, "Failed to remove \"%s\" from the map vote list.\n", map );
 		return;
 	}
 

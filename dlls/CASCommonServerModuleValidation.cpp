@@ -1,5 +1,6 @@
 #include "extdll.h"
 #include "CASCommonServerModuleValidation.h"
+#include "ASEntityDependencies.h"
 #include "CASServerManager.h"
 #include "CASModuleBuilder.h"
 #include "CASLog.h"
@@ -10,37 +11,11 @@ asITypeInfo **CASCommonServerModuleValidation::m_pEntityObjectTypes;
 
 void CASCommonServerModuleValidation::PrepareValidator(void)
 {
-	static const char *entityTypes[ENTITY_TYPE_COUNT] =
-	{
-		"CBaseEntity",
-		"CBaseDelay",
-		"CBaseAnimating",
-		"CBaseToggle",
-		"CBasePlayerItem",
-		"CBasePlayerWeapon",
-		"CBasePlayerAmmo",
-		"CItemInventory",
-		"CItem",
-		"CGrenade",
-		"CBaseMonster",
-		"CCineMonster",
-		"CBasePlayer",
-		"CSprite",
-		"CPathTrack",
-		"CBeam",
-		"CLaser",
-		"CBaseTank",
-		"CPathCondition",
-		"CBaseButton",
-		"CBaseDoor",
-		"CGib"
-	};
+	m_pEntityObjectTypes = new asITypeInfo *[g_uiASEntityTypeCount];
 
-	m_pEntityObjectTypes = new asITypeInfo *[ENTITY_TYPE_COUNT];
-
-	for (unsigned int index = 0; index < ENTITY_TYPE_COUNT; index++)
+	for (unsigned int index = 0; index < g_uiASEntityTypeCount; index++)
 	{
-		m_pEntityObjectTypes[index] = CASServerManager::GetInstance()->GetTypeInfoByName(entityTypes[index]);
+		m_pEntityObjectTypes[index] = CASServerManager::GetInstance()->GetTypeInfoByName(g_ASEntityTypes[index].name);
 		m_pEntityObjectTypes[index]->AddRef();
 	}
 }
@@ -50,7 +25,7 @@ void CASCommonServerModuleValidation::CleanupValidator(void)
 	if (!m_pEntityObjectTypes)
 		return;
 
-	for (unsigned int index = 0; index < ENTITY_TYPE_COUNT; index++)
+	for (unsigned int index = 0; index < g_uiASEntityTypeCount; index++)
 		m_pEntityObjectTypes[index]->Release();
 
 	delete[] m_pEntityObjectTypes;
@@ -77,7 +52,7 @@ bool CASCommonServerModuleValidation::CheckForEntityHandles(CASModuleBuilder *bu
 		if (!type)
 			continue;
 
-		for (unsigned int index = 0; index < ENTITY_TYPE_COUNT; index++)
+		for (unsigned int index = 0; index < g_uiASEntityTypeCount; index++)
 		{
 			if (type != m_pEntityObjectTypes[index])
 				continue;

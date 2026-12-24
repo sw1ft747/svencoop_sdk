@@ -28,11 +28,7 @@ CASCVar::~CASCVar()
 
 CString CASCVar::GetAdditionalInfo(void) const
 {
-	CString info("Value is \"");
-
-	info += GetString();
-	info += "\"\n";
-	return info;
+	return (CString("Value is \"") += GetString()) += "\"\n";
 }
 
 void CASCVar::Visit(CASConCommandSystem &system, void *context)

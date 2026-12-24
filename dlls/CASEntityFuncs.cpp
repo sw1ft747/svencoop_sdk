@@ -388,7 +388,7 @@ void CASEntityFuncs::FireTargets( const CString &targetName, CBaseEntity *activa
 
 	entity->pev->classname = MAKE_STRING( "DelayedUse" );
 	entity->pev->nextthink = gpGlobals->time + delay;
-	entity->SetThink( &CBaseDelay::CallDelayThink );
+	entity->SetThink( &CBaseDelay::DelayThink );
 	entity->pev->button = useType;
 	entity->pev->fuser1 = value;
 	entity->m_flDelay = 0;

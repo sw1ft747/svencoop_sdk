@@ -40,25 +40,9 @@ bool CASExtensionList::AddExtension(const char *extension)
 	if (!extension || !*extension)
 		return false;
 
-	unsigned int length = strlen(extension);
+	CString value(extension);
 
-	while (length > 1 && extension[length - 1] == ' ')
-		length--;
-
-	while (length > 1 && *extension == ' ')
-	{
-		extension++;
-		length--;
-	}
-
-	char *buffer = new char[length + 1];
-
-	memcpy(buffer, extension, length);
-	buffer[length] = 0;
-
-	CString value(buffer);
-
-	delete[] buffer;
+	value.Trim();
 
 	if (HasExtension(value.Data(), false))
 		return true;

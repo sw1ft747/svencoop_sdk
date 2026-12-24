@@ -21,6 +21,7 @@
 #include "soundent.h"
 #include "effects.h"
 #include "customentity.h"
+#include "server_sound.h"
 
 #include "blkoposprey.h"
 
@@ -81,7 +82,7 @@ void COspreyBlackOps::Spawn( void )
 	pev->solid = SOLID_BBOX;
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/blkop_osprey.mdl" );
+		SetModel_Intercept( edict(), "models/blkop_osprey.mdl" );
 
 	UTIL_SetSize( pev, Vector( -400, -400, -100 ), Vector( 400, 400, 32 ) );
 	UTIL_SetOrigin( pev, pev->origin );
@@ -124,14 +125,14 @@ void COspreyBlackOps::Precache( void )
 	PrecacheSound_Intercept( this, "apache/ap_rotor4.wav" );
 	PrecacheSound_Intercept( this, "weapons/mortarhit.wav" );
 
-	if ( pev->modelindex == 0 )
-		UTIL_PrecacheModel( this, "models/blkop_osprey.mdl" );
+	if ( FStringNull( pev->model ) )
+		PrecacheModel_Intercept( this, "models/blkop_osprey.mdl" );
 
-	UTIL_PrecacheModel( this, "models/blkop_dead_osprey.mdl" );
-	m_iSpriteTexture = UTIL_PrecacheModel( this, "sprites/rope.spr" );
-	m_iExplode = UTIL_PrecacheModel( this, "sprites/fexplo.spr" );
-	m_iTailGibs = UTIL_PrecacheModel( this, "models/blkop_tailgibs.mdl" );
-	m_iBodyGibs = UTIL_PrecacheModel( this, "models/blkop_enginegibs.mdl" );
+	PrecacheModel_Intercept( this, "models/blkop_dead_osprey.mdl" );
+	m_iSpriteTexture = PrecacheModel_Intercept( this, "sprites/rope.spr" );
+	m_iExplode = PrecacheModel_Intercept( this, "sprites/fexplo.spr" );
+	m_iTailGibs = PrecacheModel_Intercept( this, "models/blkop_tailgibs.mdl" );
+	m_iBodyGibs = PrecacheModel_Intercept( this, "models/blkop_enginegibs.mdl" );
 }
 
 void COspreyBlackOps::CommandUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
@@ -488,7 +489,7 @@ int COspreyBlackOps::TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker
 
 void COspreyBlackOps::Killed( entvars_t *pevAttacker, int iGib )
 {
-	UTIL_SetModel( this, "models/blkop_dead_osprey.mdl" );
+	SetModel_Intercept( edict(), "models/blkop_dead_osprey.mdl" );
 
 	CBaseEntity *owner = Instance( pev->owner );
 
@@ -499,7 +500,10 @@ void COspreyBlackOps::Killed( entvars_t *pevAttacker, int iGib )
 		FireTargets( STRING( m_iszTargetOnDeath ), this, this, USE_TOGGLE, 0 );
 
 	if ( !FStringNull( m_iszTriggerTarget ) )
+	{
 		FireTargets( STRING( m_iszTriggerTarget ), this, this, USE_TOGGLE, 0 );
+		ALERT( at_console, "Osprey::Killed() trigger %s\n", STRING( m_iszTriggerTarget ) );
+	}
 
 	pev->movetype = MOVETYPE_BOUNCE;
 	pev->friction = 0.1f;
@@ -588,7 +592,8 @@ void COspreyBlackOps::DyingThink( void )
 				break;
 		}
 
-		UTIL_EmitAmbientSound( NULL, pev->origin, sound, 1.0, 0.3, 0, PITCH_NORM );
+		CServer_SoundEngine::GetSoundEngine()->PlaySound( NULL, CHAN_AUTO, (char *) sound,
+		                                                  1.0f, 0.3f, 0, PITCH_NORM, 0, true, pev->origin, 0 );
 		RadiusDamage( pev->origin, pev, pev, 200, CLASS_NONE, DMG_BLAST );
 
 		MESSAGE_BEGIN( MSG_PVS, SVC_TEMPENTITY, spot );
@@ -652,10 +657,7 @@ void COspreyBlackOps::DyingThink( void )
 
 		grunt->Killed( NULL, GIB_NEVER );
 
-		int rightJitter = RANDOM_LONG( -10, 10 );
-		int forwardJitter = RANDOM_LONG( -10, 10 );
-
-		grunt->pev->velocity = Vector( 0, 0, 400 ) + right * rightJitter + forward * forwardJitter;
+		grunt->pev->velocity = Vector( 0, 0, 400 ) + gpGlobals->v_right * RANDOM_LONG( -10, 10 ) + gpGlobals->v_forward * RANDOM_LONG( -10, 10 );
 		grunt->pev->friction = 0.1f;
 		grunt->pev->movetype = MOVETYPE_STEP;
 		grunt->pev->flags &= ~FL_ONGROUND;

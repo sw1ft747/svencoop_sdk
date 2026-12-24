@@ -6,6 +6,7 @@
 #include "CCVarSystem.h"
 #include "CKeyValueBuffer.h"
 #include "CMultiplayGameMgrHelper.h"
+#include "server_support.h"
 
 CASEngineFuncs::CASEngineFuncs()
 {
@@ -149,7 +150,7 @@ void CASEngineFuncs::CVarSetFloat( const CString &name, float value )
 {
 	char buffer[256];
 
-	sprintf( buffer, "%f", value );
+	UTIL_FormatString( buffer, "%f", value );
 	CCVarSystem::GetInstance()->SetCVar( name.Data(), buffer, CCVarSystem::SET_ALL_CVARS );
 }
 

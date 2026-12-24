@@ -5,6 +5,7 @@
 #include "CASPlayerFuncs.h"
 #include "CASDocumentation.h"
 #include "player_hud.h"
+#include <new>
 
 void ConstructHUDTextParams( hudtextparms_t *params )
 {
@@ -18,6 +19,7 @@ void ConstructHUDTextParams( hudtextparms_t *params )
 	params->g2 = 110;
 	params->b2 = 0;
 	params->a2 = 0;
+	params->a1 = 0;
 	params->fadeinTime = 1.5f;
 	params->fadeoutTime = 0.5f;
 	params->holdTime = 1.2f;
@@ -61,9 +63,9 @@ void ConstructHUDNumDisplayParams( hudnumdisplayparams_t *params )
 	params->effect = 0;
 }
 
-void CopyConstructHUDTextParams( const hudtextparms_t &other, hudtextparms_t *params )
+void CopyConstructHUDTextParams( const hudtextparms_t &other, void *memory )
 {
-	memcpy( params, &other, sizeof( *params ) );
+	new ( memory ) hudtextparms_t( other );
 }
 
 void DestructHUDTextParams( hudtextparms_t *params )
@@ -123,9 +125,9 @@ void RegisterSCScriptHUDTextParams( CASDocumentation *documentation )
 	                                       asOFFSET( hudtextparms_t, channel ) );
 }
 
-void CopyConstructHUDSpriteParams( const hudspriteparams_t &other, hudspriteparams_t *params )
+void CopyConstructHUDSpriteParams( const hudspriteparams_t &other, void *memory )
 {
-	memcpy( params, &other, sizeof( *params ) );
+	new ( memory ) hudspriteparams_t( other );
 }
 
 void DestructHUDSpriteParams( hudspriteparams_t *params )
@@ -191,9 +193,9 @@ void RegisterSCScriptHUDSpriteParams( CASDocumentation *documentation )
 	                                       asOFFSET( hudspriteparams_t, effect ) );
 }
 
-void CopyConstructHUDNumDisplayParams( const hudnumdisplayparams_t &other, hudnumdisplayparams_t *params )
+void CopyConstructHUDNumDisplayParams( const hudnumdisplayparams_t &other, void *memory )
 {
-	memcpy( params, &other, sizeof( *params ) );
+	new ( memory ) hudnumdisplayparams_t( other );
 }
 
 void DestructHUDNumDisplayParams( hudnumdisplayparams_t *params )

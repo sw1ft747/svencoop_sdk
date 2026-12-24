@@ -1,6 +1,7 @@
 #include "ASRegex.h"
 #include "CASRegex.h"
 #include "CASDocumentation.h"
+#include "CASClassRegistration.h"
 #include "CString.h"
 #include "CASServerManager.h"
 #include <new>
@@ -73,9 +74,8 @@ CString ASRegexReplace(const CString &text, const CASRegex *expression,
 	if (!expression)
 		return CString("");
 
-	std::string replacement = std::regex_replace(std::string(text.Data()), expression->m_Regex,
-		std::string(format.Data()), flags);
-	CString result(replacement.c_str());
+	CString result(std::regex_replace(std::string(text.Data()), expression->m_Regex,
+		std::string(format.Data()), flags).c_str());
 
 	expression->Release();
 	return result;
@@ -139,6 +139,10 @@ namespace
 	    documentation->RegisterEnumValue("", "FlagType", "awk", std::regex_constants::awk);
 	    documentation->RegisterEnumValue("", "FlagType", "grep", std::regex_constants::grep);
 	    documentation->RegisterEnumValue("", "FlagType", "egrep", std::regex_constants::egrep);
+    }
+
+    static void RegisterSCScriptRegexClass(CASDocumentation *documentation)
+    {
 	    documentation->RegisterObjectType("Represents a regular expression", "Regex", sizeof(CASRegex), asOBJ_REF);
 	    documentation->RegisterObjectBehaviour(
 		"Default Constructor",
@@ -161,8 +165,7 @@ namespace
 		"Regex@ Regex(const string& in szExpression, FlagType flags = Regex::ECMAScript)",
 		asFUNCTION(InitializeConstructRegex),
 		asCALL_CDECL);
-	    documentation->RegisterObjectBehaviour("AddRef", "Regex", asBEHAVE_ADDREF, "void AddRef()", asMETHOD(CASRegex, AddRef), asCALL_THISCALL);
-	    documentation->RegisterObjectBehaviour("Release", "Regex", asBEHAVE_RELEASE, "void Release()", asMETHOD(CASRegex, Release), asCALL_THISCALL);
+	    RegisterSCScriptRefCountedBaseClass<CASRegex>(documentation, "Regex");
 	    documentation->RegisterObjectMethod(
 		"Assigns the given regular expression to this one.",
 		"Regex",
@@ -226,20 +229,7 @@ namespace
 		"MatchResults@ MatchResults(const MatchResults@ pOther)",
 		asFUNCTION(CopyConstructRegexMatchResults),
 		asCALL_CDECL);
-	    documentation->RegisterObjectBehaviour(
-		"AddRef",
-		"MatchResults",
-		asBEHAVE_ADDREF,
-		"void AddRef()",
-		asMETHOD(CASRegexMatchResults, AddRef),
-		asCALL_THISCALL);
-	    documentation->RegisterObjectBehaviour(
-		"Release",
-		"MatchResults",
-		asBEHAVE_RELEASE,
-		"void Release()",
-		asMETHOD(CASRegexMatchResults, Release),
-		asCALL_THISCALL);
+	    RegisterSCScriptRefCountedBaseClass<CASRegexMatchResults>(documentation, "MatchResults");
 	    documentation->RegisterObjectMethod(
 		"Returns whether this match results object is empty or not",
 		"MatchResults",
@@ -312,6 +302,7 @@ namespace
     {
 	    documentation->SetDefaultNamespace("Regex");
 	    RegisterSCScriptRegexConstants(documentation);
+	    RegisterSCScriptRegexClass(documentation);
 	    documentation->RegisterObjectType("Regular expression submatch", "SubMatch", 4, asOBJ_VALUE | asOBJ_APP_CLASS_DK);
 	    documentation->RegisterObjectBehaviour(
 		"Constructor. Do not use.",

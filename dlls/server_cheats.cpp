@@ -57,7 +57,7 @@ bool CheatsAllowed( CBasePlayer *player, const char *name, bool requireAlive, bo
 
 		if ( !silent )
 		{
-			char message[128];
+			char message[129];
 
 			UTIL_FormatString( message, sizeof( message ), "%s N/A: Player limit above %d", name, CHEATS_MAX_PLAYERS );
 			ClientPrint( player->pev, HUD_PRINTCENTER, message );

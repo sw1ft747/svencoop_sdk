@@ -5,6 +5,7 @@ class CSqueakGrenade : public CGrenade
 {
 	friend class CSqkNest;
 	friend class CSqueak;
+	friend bool IsPlayerSnark( CBaseEntity *entity );
 	void Spawn( void );
 	void Precache( void );
 	int Classify( void );
@@ -27,10 +28,11 @@ class CSqueakGrenade : public CGrenade
 	Vector  m_posPrev;
 	bool    m_bNestAlly;
 	EHANDLE m_hOwner;
-	int     m_iMyClass;
 
 public:
 	CBaseEntity *GetOriginalOwner( void ) { return m_hOwner; }
 };
+
+bool IsPlayerSnark( CBaseEntity *entity );
 
 #endif

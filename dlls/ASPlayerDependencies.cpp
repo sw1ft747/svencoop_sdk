@@ -40,9 +40,7 @@ void PlayerEntity_RemoveExcessAmmo( const CString &name, CBasePlayer *player )
 
 void PlayerEntity_ShowOverheadSprite( const CString &name, float zOffset, float lifeTime, CBasePlayer *player )
 {
-	string_t model = AllocStringLocal( name.Data() );
-
-	player->ShowOverheadSprite( STRING( model ), zOffset, lifeTime );
+	player->ShowOverheadSprite( STRING( AllocStringLocal( name.Data() ) ), zOffset, lifeTime );
 }
 
 void RegisterASPlayerAmmoMethods( CASDocumentation *documentation )

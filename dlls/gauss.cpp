@@ -37,7 +37,7 @@ extern cvar_t sk_plr_gauss;
 extern cvar_t sk_plr_secondarygauss;
 
 #undef PRECACHE_MODEL
-#define PRECACHE_MODEL( path ) UTIL_PrecacheModel( this, path )
+#define PRECACHE_MODEL( path ) PrecacheModel_Intercept( this, path )
 #undef PRECACHE_SOUND
 #define PRECACHE_SOUND( path ) PrecacheSound_Intercept( this, path )
 #undef SET_MODEL
@@ -620,7 +620,6 @@ void CGauss::SetWeaponData( weapon_data_t *data )
 	}
 }
 
-#ifndef CLIENT_DLL
 class CGaussAmmo : public CPlayerAmmo
 {
 public:
@@ -631,4 +630,3 @@ public:
 };
 
 LINK_ENTITY_TO_CLASS( ammo_gaussclip, CGaussAmmo );
-#endif

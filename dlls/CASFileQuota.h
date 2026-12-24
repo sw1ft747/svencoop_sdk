@@ -13,7 +13,7 @@ struct CStringLess
 {
 	bool operator()(const CString &first, const CString &second) const
 	{
-		return strcmp(first.Data(), second.Data()) < 0;
+		return first.Compare(second) < 0;
 	}
 };
 

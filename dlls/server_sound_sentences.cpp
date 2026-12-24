@@ -174,8 +174,14 @@ void CServer_SoundEngine::LoadSentenceList(void)
 			while (name[nameLength] && isspace((unsigned char)name[nameLength]) && nameLength > 1)
 				nameLength--;
 
-			while (isspace((unsigned char)*text))
+			while (text && isspace((unsigned char)*text))
 				text++;
+
+			if (!text)
+			{
+				ALERT(at_error, "[Sound Engine] - No sentence value was found! (Line #%d)\n", lineNumber);
+				continue;
+			}
 
 			int textEnd = strlen(text) - 1;
 

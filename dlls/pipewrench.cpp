@@ -373,7 +373,7 @@ bool CWrench::Swing( bool first )
 	}
 	else
 	{
-		if ( target->IsNetClient() )
+		if ( target->IsPlayer() )
 		{
 			Vector direction = ( pev->origin - target->pev->origin ).Normalize();
 

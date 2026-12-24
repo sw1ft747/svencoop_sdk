@@ -32,7 +32,7 @@ std::string SCScriptStringToString(void *object, int expandMembersLevel, CDebugg
 
 std::string SCScriptArrayToString(void *object, int expandMembersLevel, CDebugger *debugger)
 {
-	return "Array: " + std::to_string(((CScriptArray *)object)->GetSize()) + " elements";
+	return "Array: " + std::to_string((unsigned long long)((CScriptArray *)object)->GetSize()) + " elements";
 }
 
 CASBaseRegistration::CASBaseRegistration()

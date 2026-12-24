@@ -192,8 +192,8 @@ bool CGamePersistentInventory::Load( CBasePlayer *player )
 	float health = (float) snapshot->m_iHealth;
 	float armor = (float) snapshot->m_iArmor;
 
-	player->pev->health = health > player->pev->health ? health : player->pev->health;
-	player->pev->armorvalue = armor > player->pev->armorvalue ? armor : player->pev->armorvalue;
+	player->pev->health = health > player->pev->health ? health : (int) player->pev->health;
+	player->pev->armorvalue = armor > player->pev->armorvalue ? armor : (int) player->pev->armorvalue;
 
 	if ( snapshot->m_fSuit )
 	{

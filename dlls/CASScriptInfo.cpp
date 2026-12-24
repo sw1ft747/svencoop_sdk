@@ -4,6 +4,7 @@
 #include "CASFunction.h"
 #include "CASLog.h"
 #include "CASDocumentation.h"
+#include "CASClassRegistration.h"
 
 CASScriptInfo::CASScriptInfo(const char *initDeclaration)
 	: m_pszInitDeclaration(initDeclaration), m_MinimumAdminLevel(ADMIN_NO)
@@ -75,9 +76,9 @@ bool CASScriptInfo::CheckAccess(const char *functionName) const
 	if (function == initialization->GetFunction())
 		return true;
 
-	CASLog *log = CASLog::GetInstance();
 	int line = context->GetLineNumber();
 	const char *sectionName = function->GetScriptSectionName();
+	CASLog *log = CASLog::GetInstance();
 
 	log->Error(AS_LOG_DEFAULT,
 		"CScriptInfo::%s: You cannot set the author outside of '%s'!\nScript '%s', line %d\n",
@@ -89,10 +90,7 @@ void RegisterSCScriptPluginInfo(CASDocumentation *documentation)
 {
 	documentation->RegisterObjectType("Script info object.\nContains script information.",
 		"CScriptInfo", sizeof(CASScriptInfo), asOBJ_REF);
-	documentation->RegisterObjectBehaviour("AddRef", "CScriptInfo", asBEHAVE_ADDREF,
-		"void AddRef()", asMETHOD(CASScriptInfo, AddRef), asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour("Release", "CScriptInfo", asBEHAVE_RELEASE,
-		"void Release()", asMETHOD(CASScriptInfo, Release), asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<CASScriptInfo>(documentation, "CScriptInfo");
 	documentation->RegisterObjectMethod("Gets the author name.", "CScriptInfo",
 		"const string& GetAuthor() const", asMETHOD(CASScriptInfo, GetAuthor), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Sets the author name.", "CScriptInfo",

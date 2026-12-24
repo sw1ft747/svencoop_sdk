@@ -43,6 +43,7 @@ public:
 	CASMethod *GetMethod(const char *classDeclaration, const char *methodDeclaration);
 	void ClearFunctionCache(void);
 	void PrintGlobals(void *file);
+	bool IsPluginAllowedOnMap(CString mapName) const;
 
 	bool CallFunction(void *returnValue, bool optional, const char *declaration,
 		int argumentCount, va_list arguments);
@@ -112,6 +113,8 @@ private:
 	std::vector<CString>					m_IncludedMaps;
 	std::vector<CString>					m_ExcludedMaps;
 };
+
+CASModule *Module_GetActiveModule( void );
 
 void RegisterSCScriptModule(CASDocumentation *documentation);
 

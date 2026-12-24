@@ -16,6 +16,17 @@ CBasePlayerItem *PlayerEntity_Get_m_rgpPlayerItems( unsigned int index, CBasePla
 	return NULL;
 }
 
+void PlayerEntity_Set_m_rgpPlayerItems( unsigned int index, CBasePlayerItem *item, CBasePlayer *player )
+{
+	if ( index < MAX_ITEM_TYPES )
+	{
+		player->m_rgpPlayerItems[index] = item;
+		return;
+	}
+
+	CASLog::GetInstance()->Error( AS_LOG_DEFAULT, "CBasePlayer::m_rgpPlayerItems: index is invalid!\n" );
+}
+
 int PlayerEntity_Get_m_rgAmmo( unsigned int index, CBasePlayer *player )
 {
 	if ( index < MAX_AMMO_SLOTS )

@@ -71,13 +71,13 @@ void CMP5::Precache( void )
 
 	bool bClassic = CClassicMode::GetInstance()->IsEnabled();
 
-	UTIL_PrecacheModel( this, bClassic ? "models/hlclassic/v_9mmAR.mdl" : "models/v_9mmAR.mdl");
-	UTIL_PrecacheModel( this, bClassic ? "models/hlclassic/w_9mmAR.mdl" : "models/w_9mmAR.mdl");
-	UTIL_PrecacheModel( this, bClassic ? "models/hlclassic/p_9mmAR.mdl" : "models/p_9mmAR.mdl" );
-	UTIL_PrecacheModel( this, bClassic ? "models/hlclassic/grenade.mdl" : "models/grenade.mdl" ); // grenade
-	UTIL_PrecacheModel( this, bClassic ? "models/hlclassic/w_9mmarclip.mdl" : "models/w_mp5_clip.mdl" );
+	PrecacheModel_Intercept( this, bClassic ? "models/hlclassic/v_9mmAR.mdl" : "models/v_9mmAR.mdl");
+	PrecacheModel_Intercept( this, bClassic ? "models/hlclassic/w_9mmAR.mdl" : "models/w_9mmAR.mdl");
+	PrecacheModel_Intercept( this, bClassic ? "models/hlclassic/p_9mmAR.mdl" : "models/p_9mmAR.mdl" );
+	PrecacheModel_Intercept( this, bClassic ? "models/hlclassic/grenade.mdl" : "models/grenade.mdl" ); // grenade
+	PrecacheModel_Intercept( this, bClassic ? "models/hlclassic/w_9mmarclip.mdl" : "models/w_mp5_clip.mdl" );
 
-	m_iShell = UTIL_PrecacheModel( this, bClassic ? "models/hlclassic/shell.mdl" : "models/shell.mdl"); // brass shell
+	m_iShell = PrecacheModel_Intercept( this, bClassic ? "models/hlclassic/shell.mdl" : "models/shell.mdl"); // brass shell
 
 	PrecacheSound_Intercept( this, "hlclassic/items/9mmclip1.wav" );
 	PrecacheSound_Intercept( this, "hlclassic/items/clipinsert1.wav" );

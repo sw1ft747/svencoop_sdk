@@ -1,9 +1,10 @@
+#include "extdll.h"
 #include "CASModuleInfo.h"
 #include "CASModuleBuilder.h"
 #include "CASHeaderList.h"
 #include "CASLog.h"
+#include "server_support.h"
 #include <angelscript.h>
-#include <stdio.h>
 
 static const unsigned int DATABASE_SHIFT_COUNT_MASK = 0x1F;
 static const size_t VALIDATION_ERROR_BUFFER_LENGTH = 256;
@@ -73,7 +74,7 @@ bool CASModuleInfo::Validate(CASModuleBuilder *builder)
 		if (type->GetFlags() & asOBJ_SHARED)
 		{
 			char message[VALIDATION_ERROR_BUFFER_LENGTH];
-			int length = snprintf(message, sizeof(message), "Can't have shared classes, class '%s::%s' is not allowed!",
+			int length = UTIL_FormatString(message, sizeof(message), "Can't have shared classes, class '%s::%s' is not allowed!",
 				type->GetNamespace(), type->GetName());
 
 			if ((unsigned int)length < sizeof(message))

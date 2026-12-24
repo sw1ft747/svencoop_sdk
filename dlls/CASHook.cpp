@@ -257,7 +257,7 @@ void CASHook::OutputHooksToFile(const char *fileName)
 
 	char path[MAX_PATH + 1];
 
-	if ((unsigned int)UTIL_FormatString(path, sizeof(path), "%s.txt", fileName) >= sizeof(path))
+	if ((unsigned int)UTIL_FormatString(path, "%s.txt", fileName) >= sizeof(path))
 	{
 		ALERT(at_console, "Filename too long!\n");
 		return;

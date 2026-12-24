@@ -88,9 +88,9 @@ void RegisterSCScriptPlayerItemEntityDependencies( CASDocumentation *documentati
 void UTIL_PrecacheOtherWeapon( const char *szClassname );
 
 CASItemRegistry::CASItemRegistry()
+    : m_iItemCount( 0 )
 {
 	memset( m_Items, 0, sizeof( m_Items ) );
-	m_iItemCount = 0;
 }
 
 CASItemRegistry::~CASItemRegistry()

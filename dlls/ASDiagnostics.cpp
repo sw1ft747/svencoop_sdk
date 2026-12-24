@@ -71,9 +71,9 @@ void ASPrintGlobals( const char *fileName )
 		if ( strlen( nameSpace ) + strlen( name ) < DIAGNOSTICS_OUTPUT_FILE_LENGTH )
 		{
 			if ( *nameSpace )
-				UTIL_FormatString( qualifiedName, sizeof( qualifiedName ), "%s::%s", nameSpace, name );
+				_snprintf( qualifiedName, sizeof( qualifiedName ), "%s::%s", nameSpace, name );
 			else
-				UTIL_FormatString( qualifiedName, sizeof( qualifiedName ), "%s", name );
+				_snprintf( qualifiedName, sizeof( qualifiedName ), "%s", name );
 
 			ASPrintVariable( file, typeId, address, qualifiedName );
 		}

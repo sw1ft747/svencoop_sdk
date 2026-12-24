@@ -154,7 +154,7 @@ bool CShockRifle::Deploy( void )
 		MESSAGE_END();
 	}
 
-	m_hPlayer->m_fGrappleActive = false;
+	m_hPlayer->m_fGrappleFired = false;
 	return DefaultDeploy( GetV_Model( "models/v_shock.mdl" ), GetP_Model( "models/p_shock.mdl" ),
 		2, "bow", 0, 0 );
 }
@@ -187,7 +187,7 @@ CBasePlayerItem *CShockRifle::DropItem( void )
 
 		g_engfuncs.pfnAngleVectors( m_hPlayer->pev->v_angle, roach->pev->velocity, NULL, NULL );
 		roach->pev->velocity = roach->pev->velocity * 400.0f;
-		roach->SetTouch( NULL );
+		roach->SetUse( NULL );
 		roach->SetActivity( ACT_LEAP );
 
 		if ( m_fPrimed )
@@ -360,7 +360,7 @@ void CShockRifle::BeamFire( const Vector &source, const Vector &angles )
 
 			ClearMultiDamage();
 
-			if ( target->IsMonster() && target->IsAlive() && m_hPlayer->IRelationship( target ) < R_NO )
+			if ( target->IsPlayer() && target->IsAlive() && m_hPlayer->IRelationship( target ) < R_NO )
 			{
 				if ( target->pev->armortype > target->pev->armorvalue )
 				{

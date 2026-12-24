@@ -28,7 +28,7 @@
 #include "playerammo.h"
 
 #undef PRECACHE_MODEL
-#define PRECACHE_MODEL( path ) UTIL_PrecacheModel( this, path )
+#define PRECACHE_MODEL( path ) PrecacheModel_Intercept( this, path )
 #undef PRECACHE_SOUND
 #define PRECACHE_SOUND( path ) PrecacheSound_Intercept( this, path )
 #undef SET_MODEL

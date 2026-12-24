@@ -226,7 +226,7 @@ bool CASPlayerFuncs::ReportBug( CBasePlayer *player, const CString &description,
 	char path[MAX_PATH];
 
 	if ( strftime( timeText, sizeof( timeText ), "%Y-%m-%d_%H-%M-%S", local ) &&
-	     (unsigned int) snprintf( path, sizeof( path ), "%s/bugreport_%s.txt", "bugreports", timeText ) < sizeof( path ) )
+	     (unsigned int) UTIL_FormatString( path, "%s/bugreport_%s.txt", "bugreports", timeText ) < sizeof( path ) )
 	{
 		g_pFileSystem->CreateDirHierarchy( "bugreports", "GAMECONFIG" );
 		FileHandle_t file = g_pFileSystem->Open( path, "a", "GAMECONFIG" );
@@ -237,9 +237,9 @@ bool CASPlayerFuncs::ReportBug( CBasePlayer *player, const CString &description,
 			CASLog::GetInstance()->Log( AS_LOG_DEFAULT, "Logging bug report to \"%s\"\n", path );
 			strftime( timeText, sizeof( timeText ), "%Y-%m-%d %H:%M:%S", local );
 			g_pFileSystem->FPrintf( file,
-			                       "Bug report:\nDate and time: %s\nServer title: %s\nCode revision: #%d\n"
+			                       "Bug report:\nDate and time: %s\nServer title: %s\nCode revision: #%s\n"
 			                       "Reporter: %s\nMap name: %s\nPosition: %f %f %f\nDescription:\n%s\n",
-			                       timeText, CVAR_GET_STRING( "hostname" ), SVEN_BUILD_NUMBER, STRING( player->pev->netname ),
+			                       timeText, CVAR_GET_STRING( "hostname" ), SVEN_BUILD_NUMBER_STRING, STRING( player->pev->netname ),
 			                       STRING( gpGlobals->mapname ), player->pev->origin.x, player->pev->origin.y,
 			                       player->pev->origin.z, description.Data() );
 			g_pFileSystem->Close( file );

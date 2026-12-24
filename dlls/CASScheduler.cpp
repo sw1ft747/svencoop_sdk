@@ -10,6 +10,7 @@
 #include "CASModule.h"
 #include "CASServerManager.h"
 #include "CASDocumentation.h"
+#include "CASClassRegistration.h"
 #include <angelscript.h>
 #include <stddef.h>
 
@@ -534,16 +535,9 @@ void CASScheduler_SetIntervalObj_NoArgs(asIScriptGeneric *generic)
 
 CASScheduler *Scheduler_GetActiveScheduler( void )
 {
-	CASModule *module = CASServerManager::GetInstance()->m_pActiveModule;
+	CASModule *module = Module_GetActiveModule();
 
-	if ( !module )
-	{
-		CASLog::GetInstance()->Error( AS_LOG_DEFAULT, "Attempted to get current module while outside of a script!\n" );
-
-		return NULL;
-	}
-
-	return module->m_pScheduler;
+	return module ? module->m_pScheduler : NULL;
 }
 
 void RegisterSCScriptScheduler(CASDocumentation *documentation)
@@ -551,10 +545,7 @@ void RegisterSCScriptScheduler(CASDocumentation *documentation)
 	typedef CASScheduler::CScheduledFunction ScheduledFunction;
 
 	documentation->RegisterObjectType("Handle to a scheduled function", "CScheduledFunction", 0, asOBJ_REF);
-	documentation->RegisterObjectBehaviour("AddRef", "CScheduledFunction", asBEHAVE_ADDREF,
-	                                       "void AddRef()", asMETHOD(ScheduledFunction, AddRef), asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour("Release", "CScheduledFunction", asBEHAVE_RELEASE,
-	                                       "void Release()", asMETHOD(ScheduledFunction, Release), asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<ScheduledFunction>(documentation, "CScheduledFunction");
 	documentation->RegisterObjectMethod("Gets the next call time, in seconds", "CScheduledFunction",
 	                                    "float GetNextCallTime() const", asMETHOD(ScheduledFunction, GetNextCallTime), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Sets the next call time, in seconds. Is an absolute value (g_Engine.time + RepeatTime by default).Times in the past will result in a call on the next frame.",

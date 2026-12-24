@@ -75,11 +75,11 @@ void CASHookManager::RegisterSCScriptHooks(CASDocumentation *documentation)
 	{
 		CASHook *hook = m_pHooks[code];
 
-		if (UTIL_FormatString(declaration, sizeof(declaration), "Hooks::%s", hook->m_pszNamespace))
+		if (UTIL_FormatString(declaration, "Hooks::%s", hook->m_pszNamespace))
 		{
 			documentation->SetDefaultNamespace(documentation->AllocString(declaration));
 
-			if (UTIL_FormatString(declaration, sizeof(declaration), "const uint32 %s", hook->m_pszName))
+			if (UTIL_FormatString(declaration, "const uint32 %s", hook->m_pszName))
 			{
 				documentation->SetDefaultAccessMask(hook->m_uiModuleTypes);
 

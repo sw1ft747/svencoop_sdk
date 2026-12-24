@@ -30,11 +30,6 @@ void RegisterSCScriptBaseToggleEntity( CASDocumentation *documentation, const ch
 	    "bool IsToggleLockedByMaster()",
 	    asMETHOD( T, IsLockedByMaster ), asCALL_THISCALL );
 
-	documentation->RegisterObjectMethod(
-	    "The inventory rules.", name,
-	    "InventoryRules@ get_m_pInventoryRules() const",
-	    asFUNCTION( ToggleEntity_Get_m_pInventoryRules<T> ), asCALL_CDECL_OBJLAST );
-
 	documentation->RegisterObjectProperty(
 	    "Current toggle state.", name,
 	    "TOGGLE_STATE m_toggle_state", asOFFSET( T, m_toggle_state ) );
@@ -102,6 +97,11 @@ void RegisterSCScriptBaseToggleEntity( CASDocumentation *documentation, const ch
 	documentation->RegisterObjectProperty(
 	    "This entity's master, if any.", name,
 	    "string_t m_sMaster", asOFFSET( T, m_sMaster ) );
+
+	documentation->RegisterObjectMethod(
+	    "The inventory rules.", name,
+	    "InventoryRules@ get_m_pInventoryRules() const",
+	    asFUNCTION( ToggleEntity_Get_m_pInventoryRules<T> ), asCALL_CDECL_OBJLAST );
 }
 
 #endif

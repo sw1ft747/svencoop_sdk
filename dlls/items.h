@@ -27,8 +27,8 @@ public:
 	void	Spawn( void );
 	CBaseEntity*	Respawn( void );
 	void	EXPORT ItemTouch( CBaseEntity *pOther );
-	virtual BOOL MyTouch( CBasePlayer *pPlayer ) { return FALSE; };
 	virtual void EXPORT Materialize( void );
+	virtual BOOL MyTouch( CBasePlayer *pPlayer ) { return FALSE; };
 	void EXPORT CallMaterialize( void ) { Materialize(); }
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
 	bool CanCollect( CBaseEntity *other, COLLECT_TYPE collectType );

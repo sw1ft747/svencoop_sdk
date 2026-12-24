@@ -724,6 +724,8 @@ public:
 	bool Deploy( void );
 	void Holster( int skiplocal = 0 );
 
+	bool        m_fElectric;
+	bool        m_fThrowPending;
 	int         m_iSwing;
 	TraceResult m_trHit;
 
@@ -731,8 +733,6 @@ private:
 	friend class CBaseDoor;
 	friend class CBreakable;
 
-	bool  m_fElectric;
-	bool  m_fThrowPending;
 	float m_flNextThrowSound;
 	bool  m_fThrowActive;
 };

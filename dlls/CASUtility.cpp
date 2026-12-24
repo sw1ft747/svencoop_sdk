@@ -132,8 +132,7 @@ bool CASUtility::IsStringFloat( const CString &text )
 
 bool CASUtility::IsWholeNumber( float value, int &rounded )
 {
-	rounded = (int) floor( (double) value + 0.5 );
-	return fabs( (double) value - rounded ) <= 0.000005;
+	return UTIL_IsWholeNumber( value, rounded );
 }
 
 bool CASUtility::IsString3DVec( const CString &text )

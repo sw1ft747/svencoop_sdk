@@ -114,7 +114,7 @@ const char *CBabyGarg::pBreatheSounds[] =
 
 enum
 {
-	SCHED_BABYGARG_HIDE = LAST_COMMON_SCHEDULE + 1,
+	SCHED_BABYGARG_HIDE = LAST_COMMON_SCHEDULE + 2,
 };
 
 enum
@@ -178,9 +178,9 @@ Schedule_t slBabyGargFlame[] =
 
 DEFINE_CUSTOM_SCHEDULES( CBabyGarg )
 {
-	slBabyGargHide,
-	slBabyGargSwipe,
 	slBabyGargFlame,
+	slBabyGargSwipe,
+	slBabyGargHide,
 };
 
 IMPLEMENT_CUSTOM_SCHEDULES( CBabyGarg, CBaseMonster );
@@ -190,7 +190,7 @@ void CBabyGarg::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/babygarg.mdl" );
+		SetModel_Intercept( edict(), "models/babygarg.mdl" );
 
 	UTIL_SetSize( pev, Vector( -32, -32, 0 ), Vector( 32, 32, 96 ) );
 	pev->solid = SOLID_SLIDEBOX;
@@ -202,7 +202,7 @@ void CBabyGarg::Spawn( void )
 
 	m_flFieldOfView = -0.2f;
 	m_MonsterState = MONSTERSTATE_NONE;
-	m_afMemory = 0;
+	m_afMoveShootCap = 0;
 
 	if ( FStringNull( m_FormattedName ) )
 		m_FormattedName = MAKE_STRING( "Baby Gargantua" );
@@ -214,7 +214,7 @@ void CBabyGarg::Spawn( void )
 
 	if ( IsPlayerAlly() && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBabyGarg::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -329,6 +329,8 @@ int CBabyGarg::TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, floa
 
 void CBabyGarg::TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType )
 {
+	ALERT( at_aiconsole, "CBabyGarg::TraceAttack\n" );
+
 	if ( IsAlive() )
 	{
 		if ( !( bitsDamageType & BABYGARG_DAMAGE ) )
@@ -524,8 +526,7 @@ void CBabyGarg::StartTask( Task_t *pTask )
 				CBaseEntity *enemy = m_hEnemy;
 				entvars_t *threat = enemy ? enemy->pev : pev;
 
-				if ( !FindCover( threat->origin, threat->view_ofs, 128, 784 ) )
-					TaskFail();
+				FindCover( threat->origin, threat->view_ofs, 128, 784 );
 			}
 			break;
 		}
@@ -614,11 +615,11 @@ void CBabyGarg::FlameCreate( void )
 		beam->PointEntInit( trace.vecEndPos, entindex() );
 
 		if ( i < 2 )
-			beam->SetColor( 255, 130, 90 );
+			beam->SetColor( 220, 90, 60 );
 		else
-			beam->SetColor( 0, 100, 255 );
+			beam->SetColor( 0, 100, 220 );
 
-		beam->SetBrightness( 190 );
+		beam->SetBrightness( 160 );
 		beam->SetFlags( BEAM_FSHADEIN );
 		beam->SetScrollRate( 20 );
 		beam->SetEndAttachment( attachment + 2 );
@@ -752,6 +753,9 @@ void CBabyGarg::HandleAnimEvent( MonsterEvent_t *pEvent )
 				                        : pAttackMissSounds[RANDOM_LONG( 0, ARRAYSIZE( pAttackMissSounds ) - 1 )];
 
 				EMIT_SOUND_DYN( edict(), CHAN_WEAPON, sound, 1.0, ATTN_NORM, 0, pitch );
+
+				Vector forward;
+				UTIL_MakeVectorsPrivate( pev->angles, forward, NULL, NULL );
 			}
 			else
 			{
@@ -797,14 +801,14 @@ void CBabyGarg::Precache( void )
 {
 	CBaseEntity::Precache();
 
-	if ( pev->modelindex == 0 )
-		UTIL_PrecacheModel( this, "models/babygarg.mdl" );
+	if ( FStringNull( pev->model ) )
+		PrecacheModel_Intercept( this, "models/babygarg.mdl" );
 
-	UTIL_PrecacheModel( this, "sprites/gargeye1.spr" );
-	UTIL_PrecacheModel( this, "sprites/xbeam3.spr" );
-	UTIL_PrecacheModel( this, "sprites/xbeam3.spr" );
-	UTIL_PrecacheModel( this, "sprites/gargeye1.spr" );
-	UTIL_PrecacheModel( this, "models/metalplategibs.mdl" );
+	PrecacheModel_Intercept( this, "sprites/gargeye1.spr" );
+	PrecacheModel_Intercept( this, "sprites/xbeam3.spr" );
+	PrecacheModel_Intercept( this, "sprites/xbeam3.spr" );
+	PrecacheModel_Intercept( this, "sprites/gargeye1.spr" );
+	PrecacheModel_Intercept( this, "models/metalplategibs.mdl" );
 	PrecacheSound_Intercept( this, "weapons/mine_charge.wav" );
 
 	for ( int i = 0; i < ARRAYSIZE( pDieSounds ); i++ )

@@ -146,7 +146,7 @@ void CGonomeSpit::Spawn( void )
 	pev->rendercolor = Vector( 255, 0, 0 );
 	pev->rendermode = kRenderTransAlpha;
 	pev->renderamt = 150;
-	UTIL_SetModel( this, "sprites/blood_chnk.spr" );
+	SetModel_Intercept( edict(), "sprites/blood_chnk.spr" );
 	UTIL_SetSize( pev, g_vecZero, g_vecZero );
 	m_maxFrame = MODEL_FRAMES( pev->modelindex ) - 1;
 }
@@ -199,7 +199,7 @@ void CGonome::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/gonome.mdl" );
+		SetModel_Intercept( edict(), "models/gonome.mdl" );
 
 	UTIL_SetSize( pev, Vector( -16, -16, 0 ), Vector( 16, 16, 80 ) );
 	pev->solid = SOLID_SLIDEBOX;
@@ -234,9 +234,9 @@ void CGonome::Precache( void )
 	CBaseMonster::Precache();
 
 	if ( !pev->model )
-		UTIL_PrecacheModel( this, "models/gonome.mdl" );
+		PrecacheModel_Intercept( this, "models/gonome.mdl" );
 
-	UTIL_PrecacheModel( this, "sprites/blood_chnk.spr" );
+	PrecacheModel_Intercept( this, "sprites/blood_chnk.spr" );
 	PrecacheSound_Intercept( this, "zombie/claw_miss2.wav" );
 	PrecacheSound_Intercept( this, "gonome/gonome_melee1.wav" );
 	PrecacheSound_Intercept( this, "gonome/gonome_melee2.wav" );
@@ -483,13 +483,13 @@ void CGonome::RunAI( void )
 	CBaseMonster::RunAI();
 
 	if ( m_hEnemy != NULL && m_Activity == ACT_RUN )
-		pev->framerate = ( pev->origin - m_hEnemy->pev->origin ).Length2D() >= 256 ? 1.1f : 1.3f;
+		pev->framerate = ( pev->origin - m_hEnemy->pev->origin ).Length2D() >= 256 ? 1.1f : 1.2f;
 
 	if ( m_Activity == ACT_VICTORY_DANCE )
 		pev->health = fminf( pev->max_health, pev->health + 150 );
 
 	if ( m_Activity == ACT_RANGE_ATTACK1 )
-		pev->framerate = 1.3f;
+		pev->framerate = 1.2f;
 
 	if ( m_Activity == ACT_MELEE_ATTACK1 )
 		pev->framerate = 1.1f;
@@ -726,13 +726,13 @@ void CGonomeDead::Precache( void )
 {
 	if ( pev->model )
 	{
-		UTIL_PrecacheModel( this, STRING( pev->model ) );
-		UTIL_SetModel( this, STRING( pev->model ) );
+		PrecacheModel_Intercept( this, STRING( pev->model ) );
+		SetModel_Intercept( edict(), STRING( pev->model ) );
 	}
 	else
 	{
-		UTIL_PrecacheModel( this, "models/gonome.mdl" );
-		UTIL_SetModel( this, "models/gonome.mdl" );
+		PrecacheModel_Intercept( this, "models/gonome.mdl" );
+		SetModel_Intercept( edict(), "models/gonome.mdl" );
 	}
 }
 

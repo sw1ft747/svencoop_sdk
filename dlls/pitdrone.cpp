@@ -70,7 +70,7 @@ void CSpike::Spawn( void )
 {
 	Vector direction = gpGlobals->v_forward;
 
-	UTIL_SetModel( this, "models/pit_drone_spike.mdl" );
+	SetModel_Intercept( edict(), "models/pit_drone_spike.mdl" );
 	pev->movetype = MOVETYPE_BOUNCEMISSILE;
 	pev->classname = MAKE_STRING( "pitdronespike" );
 	pev->angles = UTIL_VecToAngles( direction );
@@ -84,7 +84,7 @@ void CSpike::Spawn( void )
 
 void CSpike::Precache( void )
 {
-	iSpikeTrail = UTIL_PrecacheModel( this, "sprites/spike_trail.spr" );
+	iSpikeTrail = PrecacheModel_Intercept( this, "sprites/spike_trail.spr" );
 }
 
 void CSpike::IgniteThink( void )
@@ -185,7 +185,7 @@ void CPitdrone::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/pit_drone.mdl" );
+		SetModel_Intercept( edict(), "models/pit_drone.mdl" );
 
 	UTIL_SetSize( pev, Vector( -16, -16, 0 ), Vector( 16, 16, 48 ) );
 	pev->solid = SOLID_SLIDEBOX;
@@ -231,11 +231,11 @@ void CPitdrone::Precache( void )
 	CBaseEntity::Precache();
 
 	if ( !pev->model )
-		UTIL_PrecacheModel( this, "models/pit_drone.mdl" );
+		PrecacheModel_Intercept( this, "models/pit_drone.mdl" );
 
-	UTIL_PrecacheModel( this, "models/pit_drone_gibs.mdl" );
-	UTIL_PrecacheModel( this, "models/pit_drone_spike.mdl" );
-	iPitdroneSpikeModel = UTIL_PrecacheModel( this, "sprites/pitdronespit.spr" );
+	PrecacheModel_Intercept( this, "models/pit_drone_gibs.mdl" );
+	PrecacheModel_Intercept( this, "models/pit_drone_spike.mdl" );
+	iPitdroneSpikeModel = PrecacheModel_Intercept( this, "sprites/pitdronespit.spr" );
 	PrecacheSound_Intercept( this, "zombie/claw_miss2.wav" );
 	PrecacheSound_Intercept( this, "pitdrone/pit_drone_attack_spike1.wav" );
 
@@ -257,7 +257,7 @@ void CPitdrone::Precache( void )
 	PrecacheSound_Intercept( this, "pitdrone/pit_drone_melee_attack2.wav" );
 	PrecacheSound_Intercept( this, "weapons/xbow_hit1.wav" );
 	PrecacheSound_Intercept( this, "pitdrone/pit_drone_eat.wav" );
-	iSpikeTrail = UTIL_PrecacheModel( this, "sprites/spike_trail.spr" );
+	iSpikeTrail = PrecacheModel_Intercept( this, "sprites/spike_trail.spr" );
 }
 
 int CPitdrone::ObjectCaps( void )
@@ -848,7 +848,7 @@ void CPitdrone::HandleAnimEvent( MonsterEvent_t *event )
 
 			UTIL_MakeVectors( pev->angles );
 
-			Vector start = pev->origin + ( gpGlobals->v_right * 10 + gpGlobals->v_up + gpGlobals->v_forward * 33 ) * pev->scale;
+			Vector start = pev->origin + ( gpGlobals->v_forward * 10 + gpGlobals->v_right + gpGlobals->v_up * 33 ) * pev->scale;
 			Vector direction = start;
 
 			if ( m_hEnemy != NULL )
@@ -878,7 +878,7 @@ void CPitdrone::HandleAnimEvent( MonsterEvent_t *event )
 			WRITE_BYTE( 25 );
 			MESSAGE_END();
 
-			float speed = fminf( 2000.0f, pev->scale * 900.0f );
+			int speed = (int) fminf( 2000.0f, pev->scale * 900.0f );
 
 			CSpike::Shoot( pev, start, direction * speed );
 			m_flAmmo -= 1;
@@ -901,7 +901,7 @@ void CPitdrone::HandleAnimEvent( MonsterEvent_t *event )
 				{
 					hurt->pev->punchangle.z = -25;
 					hurt->pev->punchangle.x = -25;
-					hurt->pev->velocity = hurt->pev->velocity + gpGlobals->v_forward * 50;
+					hurt->pev->velocity = hurt->pev->velocity + gpGlobals->v_up * 50;
 				}
 			}
 			else
@@ -924,7 +924,7 @@ void CPitdrone::HandleAnimEvent( MonsterEvent_t *event )
 				{
 					hurt->pev->punchangle.z = -20;
 					hurt->pev->punchangle.x = 20;
-					hurt->pev->velocity = hurt->pev->velocity - gpGlobals->v_right * 100;
+					hurt->pev->velocity = hurt->pev->velocity - gpGlobals->v_forward * 100;
 				}
 			}
 			else

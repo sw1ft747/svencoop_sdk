@@ -46,8 +46,8 @@ namespace
 		if (!text.Length())
 		{
 			*destination = 0;
-			// The empty branch returns the destination address truncated to a char
-			return (char)(size_t)destination;
+			// The empty branch returns the address of the source string truncated to a char
+			return (char)(size_t)&text;
 		}
 
 		*destination = text.CharAt(0);
@@ -334,12 +334,12 @@ namespace
 
     CString tolower(const CString &text)
     {
-	    return CString((char)::tolower((unsigned char)text[0]));
+	    return CString((char)::tolower(text[0]));
     }
 
     CString toupper(const CString &text)
     {
-	    return CString((char)::toupper((unsigned char)text[0]));
+	    return CString((char)::toupper(text[0]));
     }
 
     void ASString_Trim(CString &text, const CString &character)

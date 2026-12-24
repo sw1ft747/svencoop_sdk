@@ -30,7 +30,7 @@
 #include "teleportdestination.h"
 
 #undef PRECACHE_MODEL
-#define PRECACHE_MODEL( path ) UTIL_PrecacheModel( this, path )
+#define PRECACHE_MODEL( path ) PrecacheModel_Intercept( this, path )
 #undef PRECACHE_SOUND
 #define PRECACHE_SOUND( path ) PrecacheSound_Intercept( this, path )
 #endif
@@ -147,7 +147,11 @@ void CDisplacer::Spawn( void )
 	if ( m_flTertiaryAmmoNeeded == 0 )
 		m_flTertiaryAmmoNeeded = DISPLACER_TERTIARY_AMMO;
 
+#ifdef CLIENT_DLL
 	FallInit();// get ready to fall down.
+#else
+	CBasePhysicsObject::Spawn();
+#endif
 }
 
 bool CDisplacer::GetItemInfo( ItemInfo *p )
@@ -639,8 +643,8 @@ void CDisplacerPortal::BeamThink( void )
 			for ( int j = 0; j < 3; j++ )
 			{
 				Vector vecRight = gpGlobals->v_right;
-				float flRight = RANDOM_FLOAT( 0, 1 );
 				float flUp = RANDOM_FLOAT( -1, 1 );
+				float flRight = RANDOM_FLOAT( 0, 1 );
 				Vector vecEnd = vecOrigin + ( vecRight * iSide * flRight + gpGlobals->v_up * flUp ) * 512;
 				TraceResult tr;
 

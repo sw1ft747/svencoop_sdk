@@ -40,12 +40,11 @@ void CASDebugger::ListMemberProperties(asIScriptContext *context)
 	asITypeInfo *type = engine->GetTypeInfoById(context->GetThisTypeId());
 	std::stringstream stream;
 
-	stream << type->GetName() << " this = ";
-
 	engine = context->GetEngine();
 	int typeId = context->GetThisTypeId();
+	std::string text = ToString(object, typeId, true, engine);
 
-	stream << ToString(object, typeId, true, engine) << std::endl;
+	stream << type->GetName() << " this = " << text << std::endl;
 	Output(stream.str());
 }
 

@@ -77,10 +77,8 @@ void CASFileQuota::AddWriteFileToList(const CString &fileName, OpenFileFlags_t f
 
 	if (it == m_Files.end())
 	{
-		FileData_t data;
+		FileData_t data = { fileName };
 
-		data.m_szFileName = fileName;
-		data.m_uiBytesWritten = 0;
 		m_Files.insert(std::make_pair(fileName, data));
 	}
 	else if (flags & OpenFileFlagBit::WRITE)
@@ -131,7 +129,7 @@ void CASFileQuota::RemoveFilesInDirectory(const char *directory)
 
 	while (it != m_Files.end())
 	{
-		if (strncmp(it->first.Data(), directory, length))
+		if (it->first.CompareN(directory, length))
 		{
 			it++;
 			continue;

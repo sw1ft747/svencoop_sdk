@@ -28,8 +28,5 @@ bool CASMap::LoadSkillFile( const CString &fileName )
 	if ( !fileName.Length() )
 		return false;
 
-	CMap *map = CMap::GetInstance();
-	string_t pooledName = AllocStringLocal( fileName.Data() );
-
-	return map->LoadSkillFile( STRING( pooledName ) );
+	return CMap::GetInstance()->LoadSkillFile( STRING( AllocStringLocal( fileName.Data() ) ) );
 }

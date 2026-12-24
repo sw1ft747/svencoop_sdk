@@ -27,25 +27,25 @@ public:
 	inline Vector2D operator+(const Vector2D& v)	const	{ return Vector2D(x+v.x, y+v.y);	}
 	inline Vector2D operator-(const Vector2D& v)	const	{ return Vector2D(x-v.x, y-v.y);	}
 	inline Vector2D operator*(float fl)				const	{ return Vector2D(x*fl, y*fl);	}
-	inline Vector2D operator/(float fl)				const	{ return Vector2D(x/fl, y/fl);	}
+	inline Vector2D operator/(float fl)				const	{ fl = 1 / fl; return Vector2D(x*fl, y*fl);	}
 	inline Vector2D &operator=(const Vector2D& v)			{ x = v.x; y = v.y; return *this; }
 	
 	inline float Length(void)						const	{ return sqrt(x*x + y*y );		}
 
-	inline Vector2D Normalize ( void ) const
+	inline Vector2D Normalize ( void )
 	{
-		Vector2D vec2;
-
 		float flLen = Length();
 		if ( flLen == 0 )
 		{
-			return Vector2D( 0, 0 );
+			*this = Vector2D( 0, 0 );
 		}
 		else
 		{
 			flLen = 1 / flLen;
-			return Vector2D( x * flLen, y * flLen );
+			*this = Vector2D( x * flLen, y * flLen );
 		}
+
+		return *this;
 	}
 
 	vec_t	x, y;

@@ -26,6 +26,7 @@
 #include "game.h"
 #include "playerammo.h"
 #include "server_sound.h"
+#include "server_support.h"
 #include "weaponinfo.h"
 #include "event_flags.h"
 
@@ -33,7 +34,7 @@
 #define WEAPONCUSTOM_SND_XBOW_RELOAD1 6
 
 #undef PRECACHE_MODEL
-#define PRECACHE_MODEL( path ) UTIL_PrecacheModel( this, path )
+#define PRECACHE_MODEL( path ) PrecacheModel_Intercept( this, path )
 #undef PRECACHE_SOUND
 #define PRECACHE_SOUND( path ) PrecacheSound_Intercept( this, path )
 
@@ -316,8 +317,11 @@ void CCrossbow::Holster( int skiplocal /* = 0 */ )
 	if ( m_fInZoom )
 		SecondaryAttack( );
 
-	m_hPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.5;
-	m_hPlayer->pev->viewmodel = 0;
+	if ( m_hPlayer )
+	{
+		m_hPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.5;
+		m_hPlayer->pev->viewmodel = 0;
+	}
 }
 
 void CCrossbow::PrimaryAttack( void )
@@ -485,7 +489,7 @@ void CCrossbow::SecondaryAttack( void )
 		if ( FRunfuncs() )
 			SetFOV( 0 );
 
-		strncpy( m_hPlayer->m_szAnimExtention, "bow", sizeof( m_hPlayer->m_szAnimExtention ) ); // 0 means reset to default fov
+		UTIL_CopyString( m_hPlayer->m_szAnimExtention, "bow", sizeof( m_hPlayer->m_szAnimExtention ) ); // 0 means reset to default fov
 		m_fInZoom = false;
 	}
 	else if ( !( m_hPlayer->m_afPhysicsFlags & PFLAG_CAMERA ) )
@@ -493,7 +497,7 @@ void CCrossbow::SecondaryAttack( void )
 		if ( FRunfuncs() )
 			SetFOV( 20 );
 
-		strncpy( m_hPlayer->m_szAnimExtention, "bowscope", sizeof( m_hPlayer->m_szAnimExtention ) );
+		UTIL_CopyString( m_hPlayer->m_szAnimExtention, "bowscope", sizeof( m_hPlayer->m_szAnimExtention ) );
 		m_fInZoom = true;
 	}
 

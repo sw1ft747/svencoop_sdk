@@ -14,7 +14,6 @@ public:
 private:
 	enum
 	{
-		ENTITY_TYPE_COUNT = 22,
 		VALIDATION_ERROR_LENGTH = 256
 	};
 

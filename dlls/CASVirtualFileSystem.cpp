@@ -52,14 +52,15 @@ CASFile *CASVirtualFileSystem::OpenFile(const char *fileName, OpenFileFlags_t fl
 	if (!name.Length())
 		return NULL;
 
-	const CASDirectory *pDirectory;
+	const CASDirectory *pDirectory = NULL;
 
-	if (!CanAccessDirectory(directory.Data(), moduleType, access, &pDirectory))
+	if (!CanAccessDirectory(directory.Data(), moduleType, access, &pDirectory) || !pDirectory)
 		return NULL;
 
 	CASFileQuota *pQuota = m_pFileQuota;
 
-	if (writing && (!pQuota->CanWriteAmount(MINIMUM_WRITE_SPACE) || pQuota->FileLimitReached()))
+	if (writing && (!(pDirectory->m_uiAccessFlags & FileAccessBit::WRITE)
+		|| !pQuota->CanWriteAmount(MINIMUM_WRITE_SPACE) || pQuota->FileLimitReached()))
 		return NULL;
 
 	CString fullPath(directory);

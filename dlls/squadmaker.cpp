@@ -142,7 +142,7 @@ void CSquadMaker::Spawn( void )
 
 		pev->mins = VARS( monster )->mins;
 		pev->maxs = VARS( monster )->maxs;
-		REMOVE_ENTITY( monster );
+		REMOVE_ENTITY( ENT( VARS( monster ) ) );
 	}
 
 	m_iQueuedSpawns = 0;
@@ -153,7 +153,7 @@ void CSquadMaker::Precache( void )
 	CBaseEntity::Precache();
 
 	if ( m_iszNewModel )
-		UTIL_PrecacheModel( this, STRING( m_iszNewModel ) );
+		PrecacheModel_Intercept( this, STRING( m_iszNewModel ) );
 
 	UTIL_PrecacheMonster( STRING( m_iszMonsterClassname ), IsPlayerAlly() );
 	pev->noise = m_iszMonsterClassname;
@@ -507,7 +507,7 @@ edict_t *CSquadMaker::SpawnActualMonster( void )
 	if ( m_iNewBody == -2 )
 		vars->body = -1;
 
-	DispatchSpawn( child );
+	DispatchSpawn( ENT( vars ) );
 	vars->owner = edict();
 
 	if ( m_iszXenMaker )
@@ -523,7 +523,7 @@ edict_t *CSquadMaker::SpawnActualMonster( void )
 		if ( templateEntity )
 		{
 			CXenMaker *source = static_cast<CXenMaker *>( templateEntity );
-			Vector origin = pev->origin + Vector( 0, 0, entity->pev->maxs.z * 0.5f );
+			Vector origin = pev->origin + Vector( 0, 0, entity->pev->size.z * 0.5f );
 			CXenMaker *effect = static_cast<CXenMaker *>( Create( "env_xenmaker", origin, pev->angles, true, child ) );
 
 			effect->pev->spawnflags |= SF_XENMAKER_TRY_ONCE | SF_XENMAKER_NO_MONSTER;

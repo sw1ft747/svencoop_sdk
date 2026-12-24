@@ -68,7 +68,6 @@ public:
 	void HandleAnimEvent( MonsterEvent_t *pEvent );
 	
 	void RunTask( Task_t *pTask );
-	void StartTask( Task_t *pTask );
 	int ObjectCaps( void );
 	int TakeDamage( entvars_t* pevInflictor, entvars_t* pevAttacker, float flDamage, int bitsDamageType);
 	BOOL CheckRangeAttack1 ( float flDot, float flDist );
@@ -78,7 +77,6 @@ public:
 	// Override these to set behavior
 	Schedule_t *GetScheduleOfType ( int Type );
 	Schedule_t *GetSchedule ( void );
-	MONSTERSTATE GetIdealState ( void );
 
 	void DeathSound( void );
 	void PainSound( void );
@@ -94,8 +92,6 @@ public:
 
 	bool	m_fGunDrawn;
 	float	m_painTime;
-	float	m_checkAttackTime;
-	BOOL	m_lastAttackCheck;
 
 	// UNDONE: What is this for?  It isn't used?
 	float	m_flPlayerDamage;// how much pain has the player inflicted on me?
@@ -263,11 +259,6 @@ DEFINE_CUSTOM_SCHEDULES( CBarney )
 
 IMPLEMENT_CUSTOM_SCHEDULES( CBarney, CTalkMonster );
 
-void CBarney :: StartTask( Task_t *pTask )
-{
-	CTalkMonster::StartTask( pTask );	
-}
-
 void CBarney :: RunTask( Task_t *pTask )
 {
 	switch ( pTask->iTask )
@@ -330,7 +321,7 @@ void CBarney :: AlertSound( void )
 	{
 		if ( FOkToSpeak() )
 		{
-			PlaySentence( "BA_ATTACK", RANDOM_FLOAT(2.8, 3.2), VOL_NORM, ATTN_IDLE );
+			PlaySentence( "BA_ATTACK", RANDOM_FLOAT(2.8, 3.2), VOL_NORM, ATTN_NORM );
 		}
 	}
 
@@ -470,7 +461,7 @@ void CBarney :: Spawn( void )
 		m_FormattedName = MAKE_STRING( IsPlayerAlly() ? "Barney" : "Barnabus" );
 
 	MonsterInit();
-	SetUse( &CBarney::CallFollowerPlayerUse );
+	SetUse( &CBaseMonster::FollowerPlayerUse );
 }
 
 //=========================================================
@@ -483,14 +474,12 @@ void CBarney :: Precache( void )
 
 	if ( !pev->model )
 	{
-		const char *model;
-
 		if ( CClassicMode::GetInstance()->IsEnabled() )
-			model = "models/hlclassic/barney.mdl";
+			PrecacheModel_Intercept( this, "models/hlclassic/barney.mdl" );
+		else if ( IsPlayerAlly() )
+			PrecacheModel_Intercept( this, "models/barney.mdl" );
 		else
-			model = IsPlayerAlly() ? "models/barney.mdl" : "models/barnabus.mdl";
-
-		UTIL_PrecacheModel( this, model );
+			PrecacheModel_Intercept( this, "models/barnabus.mdl" );
 	}
 
 	PrecacheSound_Intercept( this, "barney/ba_attack2.wav" );
@@ -504,9 +493,9 @@ void CBarney :: Precache( void )
 	PrecacheSound_Intercept( this, "barney/hey.wav" );
 	PrecacheSound_Intercept( this, "barney/aghh.wav" );
 
-	m_iBrassShell = UTIL_PrecacheModel( this, CClassicMode::GetInstance()->IsEnabled()
-	                                              ? "models/hlclassic/shell.mdl"
-	                                              : "models/shell.mdl" );
+	m_iBrassShell = PrecacheModel_Intercept( this, CClassicMode::GetInstance()->IsEnabled()
+	                                                   ? "models/hlclassic/shell.mdl"
+	                                                   : "models/shell.mdl" );
 }	
 
 // Init talk data
@@ -814,11 +803,6 @@ Schedule_t *CBarney :: GetSchedule ( void )
 	return CBaseMonster::GetSchedule();
 }
 
-MONSTERSTATE CBarney :: GetIdealState ( void )
-{
-	return CTalkMonster::GetIdealState();
-}
-
 
 
 void CBarney::DeclineFollowing( void )
@@ -862,14 +846,12 @@ void CBarney::CheckAmmo( void )
 
 void CBarney::SetupFriendly( void )
 {
-	const char *model;
-
 	if ( CClassicMode::GetInstance()->IsEnabled() )
-		model = "models/hlclassic/barney.mdl";
+		SetModel_Intercept( edict(), "models/hlclassic/barney.mdl" );
+	else if ( IsPlayerAlly() )
+		SetModel_Intercept( edict(), "models/barney.mdl" );
 	else
-		model = IsPlayerAlly() ? "models/barney.mdl" : "models/barnabus.mdl";
-
-	UTIL_SetModel( this, model );
+		SetModel_Intercept( edict(), "models/barnabus.mdl" );
 }
 
 void CBarney::FearScream( void )
@@ -926,6 +908,13 @@ void CDeadBarney::KeyValue( KeyValueData *pkvd )
 	if (FStrEq(pkvd->szKeyName, "pose"))
 	{
 		m_iPose = atoi(pkvd->szValue);
+
+		if ( m_iPose > 2 )
+			m_iPose = 2;
+
+		if ( m_iPose < 0 )
+			m_iPose = 0;
+
 		pkvd->fHandled = TRUE;
 	}
 	else 
@@ -948,8 +937,8 @@ void CDeadBarney :: Spawn( )
 	else
 		model = "models/barney.mdl";
 
-	UTIL_PrecacheModel( this, model );
-	UTIL_SetModel( this, model );
+	PrecacheModel_Intercept( this, model );
+	SetModel_Intercept( edict(), model );
 
 	m_bloodColor		= BLOOD_COLOR_RED;
 	// Corpses have less health

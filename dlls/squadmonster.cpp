@@ -53,51 +53,7 @@ IMPLEMENT_SAVERESTORE( CSquadMonster, CBaseMonster );
 //=========================================================
 BOOL CSquadMonster :: OccupySlot( int iDesiredSlots )
 {
-	int i;
-	int iMask;
-	int iSquadSlots;
-
-	if ( !InSquad() )
-	{
-		return TRUE;
-	}
-
-	if ( SquadEnemySplit() )
-	{
-		// if the squad members aren't all fighting the same enemy, slots are disabled
-		// so that a squad member doesn't get stranded unable to engage his enemy because
-		// all of the attack slots are taken by squad members fighting other enemies.
-		m_iMySlot = bits_SLOT_SQUAD_SPLIT;
-		return TRUE;
-	}
-
-	CSquadMonster *pSquadLeader = MySquadLeader();
-
-	if ( !( iDesiredSlots ^ pSquadLeader->m_afSquadSlots ) )
-	{
-		// none of the desired slots are available. 
-		return FALSE;
-	}
-
-	iSquadSlots = pSquadLeader->m_afSquadSlots;
-
-	for ( i = 0; i < NUM_SLOTS; i++ )
-	{
-		iMask = 1<<i;
-		if ( iDesiredSlots & iMask ) // am I looking for this bit?
-		{
-			if ( !(iSquadSlots & iMask) )	// Is it already taken?
-			{
-				// No, use this bit
-				pSquadLeader->m_afSquadSlots |= iMask;
-				m_iMySlot = iMask;
-//				ALERT ( at_aiconsole, "Took slot %d - %d\n", i, m_hSquadLeader->m_afSquadSlots );
-				return TRUE;
-			}
-		}
-	}
-
-	return FALSE;
+	return TRUE;
 }
 
 //=========================================================
@@ -248,30 +204,37 @@ void CSquadMonster :: SquadMakeEnemy ( CBaseEntity *pEnemy )
 	if (!InSquad())
 		return;
 
-	if ( !pEnemy )
-	{
-		ALERT ( at_console, "ERROR: SquadMakeEnemy() - pEnemy is NULL!\n" );
+	if ( !pEnemy || !pEnemy->IsAlive() )
 		return;
-	}
+
+	// allies never turn the squad on a player
+	if ( IsPlayerAlly() && pEnemy->IsPlayer() )
+		return;
 
 	CSquadMonster *pSquadLeader = MySquadLeader( );
 	for (int i = 0; i < MAX_SQUAD_MEMBERS; i++)
 	{
 		CSquadMonster *pMember = pSquadLeader->MySquadMember(i);
-		if (pMember)
+		if (pMember && pMember != this)
 		{
+			if ( FClassnameIs( pev, "monster_alien_voltigore" ) && FClassnameIs( pMember->pev, "monster_alien_voltigore" ) )
+				return;
+
 			// reset members who aren't activly engaged in fighting
 			if (pMember->m_hEnemy != pEnemy && !pMember->HasConditions( bits_COND_SEE_ENEMY))
 			{
 				if ( pMember->m_hEnemy != NULL) 
 				{
-					// remember their current enemy
-					pMember->PushEnemy( pMember->m_hEnemy, pMember->m_vecEnemyLKP );
+					// they keep their current enemy and remember this one
+					pMember->PushEnemy( pEnemy, pEnemy->pev->origin );
 				}
-				// give them a new enemy
-				pMember->m_hEnemy = pEnemy;
-				pMember->m_vecEnemyLKP = pEnemy->pev->origin;
-				pMember->SetConditions ( bits_COND_NEW_ENEMY );
+				else
+				{
+					// give them a new enemy
+					pMember->m_hEnemy = pEnemy;
+					pMember->m_vecEnemyLKP = pEnemy->Center();
+					pMember->SetConditions ( bits_COND_NEW_ENEMY );
+				}
 			}
 		}
 	}
@@ -326,7 +289,7 @@ int CSquadMonster :: SquadRecruit( int searchRadius, int maxMembers )
 
 	CBaseEntity *pEntity = NULL;
 
-	if ( !FStringNull( pev->netname ) )
+	if ( !FStringNull( pev->netname ) && !FStrEq( STRING( pev->netname ), "Monster" ) )
 	{
 		// I have a netname, so unconditionally recruit everyone else with that name.
 		pEntity = UTIL_FindEntityByString( pEntity, "netname", STRING( pev->netname ) );
@@ -379,6 +342,7 @@ int CSquadMonster :: SquadRecruit( int searchRadius, int maxMembers )
 	if (squadCount == 1)
 	{
 		m_hSquadLeader = NULL;
+		return 0;
 	}
 
 	return squadCount;
@@ -418,7 +382,9 @@ void CSquadMonster :: StartMonster( void )
 {
 	CBaseMonster :: StartMonster();
 
+	m_flHealStartTime = gpGlobals->time;
 	m_iHealTime = (int) gpGlobals->time;
+	m_flHealDeadline = m_flHealStartTime + 15.0;
 
 	if ( ( m_afCapability & bits_CAP_SQUAD ) && !InSquad() )
 	{
@@ -462,6 +428,7 @@ MONSTERSTATE CSquadMonster :: GetIdealState ( void )
 	switch ( m_MonsterState )
 	{
 	case MONSTERSTATE_IDLE:
+	case MONSTERSTATE_COMBAT:
 	case MONSTERSTATE_ALERT:
 		if ( HasConditions ( bits_COND_NEW_ENEMY ) && InSquad() )
 		{
@@ -485,7 +452,7 @@ BOOL CSquadMonster :: FValidateCover ( const Vector &vecCoverLocation )
 		return TRUE;
 	}
 
-	if (SquadMemberInRange( vecCoverLocation, 128 ))
+	if (SquadMemberInRange( vecCoverLocation, 96 ))
 	{
 		// another squad member is too close to this piece of cover.
 		return FALSE;
@@ -533,22 +500,3 @@ BOOL CSquadMonster :: SquadMemberInRange ( const Vector &vecLocation, float flDi
 	}
 	return FALSE;
 }
-
-
-extern Schedule_t	slChaseEnemyFailed[];
-
-Schedule_t *CSquadMonster::GetScheduleOfType( int iType )
-{
-	switch ( iType )
-	{
-
-	case SCHED_CHASE_ENEMY_FAILED:
-		{
-			return &slChaseEnemyFailed[ 0 ];
-		}
-	
-	default:
-		return CBaseMonster::GetScheduleOfType( iType );
-	}
-}
-

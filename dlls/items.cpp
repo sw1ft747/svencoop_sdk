@@ -291,7 +291,7 @@ CBaseEntity* CItem::Respawn( void )
 
 	UTIL_SetOrigin( pev, g_pGameRules->VecItemRespawnSpot( this ) );// blip to whereever you should respawn.
 
-	SetThink ( &CItem::CallMaterialize );
+	SetThink ( &CItem::Materialize );
 	pev->nextthink = g_pGameRules->FlItemRespawnTime( this ); 
 	return this;
 }
@@ -308,8 +308,8 @@ void CItem::Materialize( void )
 		pev->effects |= EF_MUZZLEFLASH;
 	}
 
-	SetUse( &CBaseEntity::Use );
 	SetTouch( &CItem::ItemTouch );
+	SetUse( &CBaseEntity::Use );
 }
 
 #define SF_SUIT_SHORTLOGON		0x0001
@@ -332,7 +332,7 @@ class CItemSuit : public CItem
 		const char *model = pev->model ? STRING( pev->model )
 		    : ( CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/w_suit.mdl" : "models/w_suit.mdl" );
 
-		UTIL_PrecacheModel( this, model );
+		PrecacheModel_Intercept( this, model );
 		CBaseEntity::Precache();
 	}
 	BOOL MyTouch( CBasePlayer *pPlayer )
@@ -387,7 +387,7 @@ public:
 		const char *model = pev->model ? STRING( pev->model )
 		    : ( CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/w_battery.mdl" : "models/w_battery.mdl" );
 
-		UTIL_PrecacheModel( this, model );
+		PrecacheModel_Intercept( this, model );
 		PrecacheSound_Intercept( this, "items/gunpickup2.wav" );
 	}
 	BOOL MyTouch( CBasePlayer *pPlayer )
@@ -455,7 +455,7 @@ class CItemHelmet : public CItemBattery
 
 		const char *model = pev->model ? STRING( pev->model ) : "models/barney_helmet.mdl";
 
-		UTIL_PrecacheModel( this, model );
+		PrecacheModel_Intercept( this, model );
 		PrecacheSound_Intercept( this, "items/gunpickup2.wav" );
 	}
 };
@@ -481,7 +481,7 @@ class CItemArmorVest : public CItemBattery
 
 		const char *model = pev->model ? STRING( pev->model ) : "models/barney_vest.mdl";
 
-		UTIL_PrecacheModel( this, model );
+		PrecacheModel_Intercept( this, model );
 		PrecacheSound_Intercept( this, "items/gunpickup2.wav" );
 	}
 };
@@ -505,7 +505,7 @@ class CItemGeneric : public CItem
 	{
 		const char *model = pev->model ? STRING( pev->model ) : "models/egg.mdl";
 
-		UTIL_PrecacheModel( this, model );
+		PrecacheModel_Intercept( this, model );
 		CBaseEntity::Precache();
 	}
 
@@ -529,7 +529,7 @@ class CItemAntidote : public CItem
 	}
 	void Precache( void )
 	{
-		UTIL_PrecacheModel( this, pev->model ? STRING( pev->model ) : "models/w_antidote.mdl" );
+		PrecacheModel_Intercept( this, pev->model ? STRING( pev->model ) : "models/w_antidote.mdl" );
 		CBaseEntity::Precache();
 		PrecacheSound_Intercept( this, "items/airtank1.wav" );
 	}
@@ -567,7 +567,7 @@ class CItemSecurity : public CItem
 	}
 	void Precache( void )
 	{
-		UTIL_PrecacheModel( this, pev->model ? STRING( pev->model ) : "models/w_security.mdl" );
+		PrecacheModel_Intercept( this, pev->model ? STRING( pev->model ) : "models/w_security.mdl" );
 		CBaseEntity::Precache();
 	}
 	BOOL MyTouch( CBasePlayer *pPlayer )
@@ -597,7 +597,7 @@ class CItemLongJump : public CItem
 		const char *model = pev->model ? STRING( pev->model )
 		    : ( CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/w_longjump.mdl" : "models/w_longjump.mdl" );
 
-		UTIL_PrecacheModel( this, model );
+		PrecacheModel_Intercept( this, model );
 		CBaseEntity::Precache();
 	}
 	BOOL MyTouch( CBasePlayer *pPlayer )
@@ -612,6 +612,7 @@ class CItemLongJump : public CItem
 			pPlayer->m_fLongJump = TRUE;// player now has longjump module
 
 			g_engfuncs.pfnSetPhysicsKeyValue( pPlayer->edict(), "slj", "1" );
+			g_engfuncs.pfnSetPhysicsKeyValue( pPlayer->edict(), "nolj", "0" );
 
 			MESSAGE_BEGIN( MSG_ONE, gmsgItemPickup, NULL, pPlayer->pev );
 				WRITE_STRING( STRING(pev->classname) );

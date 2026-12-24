@@ -1,8 +1,9 @@
 #include "extdll.h"
 #include "util.h"
+#include "server_support.h"
 #include "CLog.h"
 #include "CASLog.h"
-#include <math.h>
+#include <algorithm>
 
 cvar_t as_log_level = { "as_log_level", "0", FCVAR_PROTECTED };
 cvar_t as_script_log_max = { "as_script_log_max", "8", FCVAR_PROTECTED };
@@ -54,7 +55,7 @@ void CASLog::Initialize(const char *fileName)
 	}
 
 	char directory[CLog::MAX_DIRECTORY_LENGTH];
-	int length = snprintf(directory, sizeof(directory), "%s/%s", logsDir, "Angelscript");
+	int length = UTIL_FormatString(directory, "%s/%s", logsDir, "Angelscript");
 
 	if (length < 0 || (unsigned int)length >= sizeof(directory))
 	{
@@ -83,7 +84,7 @@ bool CASLog::IsLogOpen(void) const
 
 void CASLog::OpenLogFile(void)
 {
-	unsigned int count = (unsigned int)(long long)fmaxf(0.0f, as_script_log_max.value);
+	int count = (int)std::max(0.0f, as_script_log_max.value);
 
 	m_pLog->LimitToAmount(count);
 

@@ -219,6 +219,19 @@ bool CASCustomEntityFuncs::InheritsFromCustomEntity( CASObjectType *type, const 
 	return false;
 }
 
+bool CASCustomEntityFuncs::InheritsFromCustomEntity( const CString &className, const CustomEntityData_t **data ) const
+{
+	CASObjectType *type = CASServerManager::GetInstance()->GetMapModule()->GetObjectType( className.Data() );
+
+	if ( !type )
+		return false;
+
+	bool inherits = InheritsFromCustomEntity( type, data );
+
+	type->Release();
+	return inherits;
+}
+
 void CASCustomEntityFuncs::RegisterCustomEntity( const CString &className, const CString &entityName )
 {
 	CString szClassName( className );
@@ -235,8 +248,8 @@ void CASCustomEntityFuncs::RegisterCustomEntity( const CString &className, const
 
 	if ( iSeparator != CString::INVALID_INDEX )
 	{
-		// "a::b::Class" is class "Class" in namespace "a::b"
-		szNamespace = szClassName.SubString( 0, iSeparator - 1 );
+		// "a::b::Class" is class "Class" in namespace "a::b::"
+		szNamespace = szClassName.SubString( 0, iSeparator + 1 );
 		szClassName = szClassName.SubString( iSeparator + 1 );
 	}
 
@@ -445,7 +458,11 @@ CBaseEntity *CreateCustomEntity( const char *pszClassName, entvars_t *pev )
 		}
 	}
 
-	REMOVE_ENTITY( ENT( pEntity->pev ) );
+	REMOVE_ENTITY( pEntity->edict() );
+
+	if ( !pev->pContainingEntity->free )
+		REMOVE_ENTITY( pev->pContainingEntity );
+
 	return NULL;
 }
 
@@ -462,7 +479,10 @@ edict_t *ASCreateCustomEntity( const char *pszClassName )
 	CBaseEntity *pEntity = CreateCustomEntity( pszClassName, VARS( pent ) );
 
 	if ( !pEntity )
+	{
+		REMOVE_ENTITY( pent );
 		return NULL;
+	}
 
 	if ( CASServerManager::GetInstance()->IsScriptLifecycleEntered() )
 	{

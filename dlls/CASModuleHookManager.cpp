@@ -290,17 +290,9 @@ void CASModuleHookManager_RemoveHookGeneric(asIScriptGeneric *generic)
 
 CASModuleHookManager *ModuleHookManager_GetActiveHookManager( void )
 {
-	CASModule *module = CASServerManager::GetInstance()->m_pActiveModule;
+	CASModule *module = Module_GetActiveModule();
 
-	if ( !module )
-	{
-		CASLog::GetInstance()->Error( AS_LOG_DEFAULT,
-		                              "Attempted to get current module while outside of a script!\n" );
-
-		return NULL;
-	}
-
-	return module->m_pHookManager;
+	return module ? module->m_pHookManager : NULL;
 }
 
 void RegisterSCScriptModuleHookManager(CASDocumentation *documentation)
@@ -317,14 +309,14 @@ void RegisterSCScriptModuleHookManager(CASDocumentation *documentation)
 	                                    asFUNCTION(CASModuleHookManager_RemoveHookGeneric), asCALL_GENERIC);
 
 	asIScriptEngine *engine = documentation->m_pEngine;
-	asDWORD accessMask = engine->SetDefaultAccessMask(0);
+	asDWORD accessMask = documentation->SetDefaultAccessMask(0);
 	unsigned int functionIndex = engine->GetFuncdefCount();
 
 	for (unsigned int code = 0; code < CASHookManager::GetInstance()->m_uiHookCount; code++)
 	{
-		CASHook *hook = CASHookManager::GetInstance()->m_pHooks[code];
+		CASHook *hook = const_cast<CASHook *>(CASHookManager::GetInstance()->GetHook(code));
 		char declaration[HOOK_FUNCTION_DECLARATION_LENGTH];
-		int length = UTIL_FormatString(declaration, sizeof(declaration), "%s %sHook(%s)",
+		int length = UTIL_FormatString(declaration, "%s %sHook(%s)",
 		                               CASHook::HOOK_RETURN_TYPE, hook->m_pszName, hook->m_pszArguments);
 
 		if (length < 0 || (unsigned int)length >= sizeof(declaration))
@@ -333,12 +325,12 @@ void RegisterSCScriptModuleHookManager(CASDocumentation *documentation)
 			continue;
 		}
 
-		engine->SetDefaultAccessMask(hook->m_uiModuleTypes);
+		documentation->SetDefaultAccessMask(hook->m_uiModuleTypes);
 		documentation->RegisterFuncDef(hook->m_pszDescription, documentation->AllocString(declaration));
 		hook->m_pFunctionType = engine->GetFuncdefByIndex(functionIndex++)->GetFuncdefSignature();
 	}
 
-	engine->SetDefaultAccessMask(accessMask);
+	documentation->SetDefaultAccessMask(accessMask);
 
 	documentation->RegisterGlobalFunction("Gets the current script's hook manager.",
 	                                      "CModuleHookManager@ get_g_Hooks()", asFUNCTION( ModuleHookManager_GetActiveHookManager ), asCALL_CDECL);

@@ -11,10 +11,9 @@ void CASSoundEngine::PrecacheSound( const CString &sample )
 {
 	if ( !sample.IsEmpty() )
 	{
-		CServer_SoundEngine *soundEngine = CServer_SoundEngine::GetSoundEngine();
 		const char *pooledSample = STRING( AllocStringLocal( sample.Data() ) );
 
-		soundEngine->PrecacheSound( pooledSample );
+		CServer_SoundEngine::GetSoundEngine()->PrecacheSound( pooledSample );
 	}
 }
 

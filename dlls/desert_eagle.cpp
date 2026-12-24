@@ -42,13 +42,13 @@ void CDESpot::Spawn( void )
 	pev->rendermode = kRenderGlow;
 	pev->renderfx = kRenderFxNoDissipation;
 	pev->renderamt = 255;
-	UTIL_SetModel( this, "sprites/laserdot.spr" );
+	SetModel_Intercept( edict(), "sprites/laserdot.spr" );
 	UTIL_SetOrigin( pev, pev->origin );
 }
 
 void CDESpot::Precache( void )
 {
-	UTIL_PrecacheModel( this, "sprites/laserdot.spr" );
+	PrecacheModel_Intercept( this, "sprites/laserdot.spr" );
 }
 
 void CDESpot::Suspend( float delay )
@@ -80,7 +80,7 @@ void CDesertEagle::Spawn( void )
 #ifdef CLIENT_DLL
 	SET_MODEL( ENT( pev ), GetW_Model( "models/w_desert_eagle.mdl" ) );
 #else
-	UTIL_SetModel( this, GetW_Model( "models/w_desert_eagle.mdl" ) );
+	SetModel_Intercept( edict(), GetW_Model( "models/w_desert_eagle.mdl" ) );
 #endif
 	pev->classname = MAKE_STRING( "weapon_eagle" );
 
@@ -117,9 +117,9 @@ void CDesertEagle::Precache( void )
 #else
 	PrecacheCustomModels();
 
-	UTIL_PrecacheModel( this, "models/v_desert_eagle.mdl" );
-	UTIL_PrecacheModel( this, "models/w_desert_eagle.mdl" );
-	UTIL_PrecacheModel( this, "models/p_desert_eagle.mdl" );
+	PrecacheModel_Intercept( this, "models/v_desert_eagle.mdl" );
+	PrecacheModel_Intercept( this, "models/w_desert_eagle.mdl" );
+	PrecacheModel_Intercept( this, "models/p_desert_eagle.mdl" );
 
 	PrecacheSound_Intercept( this, "items/9mmclip1.wav" );
 	PrecacheSound_Intercept( this, "weapons/de_shot1.wav" );

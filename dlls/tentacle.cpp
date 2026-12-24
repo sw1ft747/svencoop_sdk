@@ -85,8 +85,6 @@ public:
 	void SetDefaultLevelHeights( void );
 	int ISoundMask( void ) { return bits_SOUND_WORLD | bits_SOUND_COMBAT | bits_SOUND_PLAYER; }
 
-	float m_flLevelHeights[4];	// heights of the four levels, from the map or the defaults
-
 	float m_flInitialYaw;
 	int m_iGoalAnim;
 	int m_iLevel;
@@ -102,14 +100,16 @@ public:
 	float m_flTapRadius;
 
 	float m_flNextSong;
-	static int g_fFlySound;
-	static int g_fSquirmSound;
+	static bool g_fFlySound;
+	static bool g_fSquirmSound;
 
 	float m_flMaxYaw;
 	int m_iTapSound;
 
 	Vector m_vecPrevSound;
 	float m_flPrevSoundTime;
+
+	float m_flLevelHeights[4];	// heights of the four levels, from the map or the defaults
 
 	static const char *pHitSilo[];
 	static const char *pHitDirt[];
@@ -118,8 +118,8 @@ public:
 
 
 
-int CTentacle :: g_fFlySound;
-int CTentacle :: g_fSquirmSound;
+bool CTentacle :: g_fFlySound;
+bool CTentacle :: g_fSquirmSound;
 
 LINK_ENTITY_TO_CLASS( monster_tentacle, CTentacle );
 
@@ -141,13 +141,17 @@ const char *CTentacle::pHitDirt[] =
 	"player/pl_dirt2.wav",
 	"player/pl_dirt3.wav",
 	"player/pl_dirt4.wav",
+	"player/pl_dirt5.wav",
+	"player/pl_dirt6.wav",
+	"player/pl_dirt7.wav",
+	"player/pl_dirt8.wav",
 };
 
 const char *CTentacle::pHitWater[] = 
 {
 	"player/pl_slosh1.wav",
-	"player/pl_slosh2.wav",
 	"player/pl_slosh3.wav",
+	"player/pl_slosh2.wav",
 	"player/pl_slosh4.wav",
 };
 
@@ -267,9 +271,6 @@ void CTentacle :: Spawn( )
 {
 	Precache( );
 
-	if ( !CheckLevelHeights() )
-		SetDefaultLevelHeights( );
-
 	pev->scale			= 1.0;
 	pev->solid			= SOLID_BBOX;
 	pev->movetype		= MOVETYPE_FLY;
@@ -281,7 +282,11 @@ void CTentacle :: Spawn( )
 	pev->sequence		= 0;
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/tentacle2.mdl" : "models/tentacle2.mdl" );
+		SetModel_Intercept( edict(), CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/tentacle2.mdl" : "models/tentacle2.mdl" );
+
+	if ( !CheckLevelHeights() )
+		SetDefaultLevelHeights( );
+
 	UTIL_SetSize( pev, Vector( -32, -32, 0 ), Vector( 32, 32, 64 ) );
 
 	pev->takedamage		= DAMAGE_AIM;
@@ -298,7 +303,7 @@ void CTentacle :: Spawn( )
 	ResetSequenceInfo( );
 	m_iDir = 1;
 
-	pev->yaw_speed = 18;
+	pev->yaw_speed = 64;
 	m_flInitialYaw = pev->angles.y;
 	pev->ideal_yaw = m_flInitialYaw;
 
@@ -312,39 +317,47 @@ void CTentacle :: Spawn( )
 
 	m_MonsterState = MONSTERSTATE_IDLE;
 
+	if ( !m_FormattedName )
+		m_FormattedName = MAKE_STRING( "Tentacle" );
+
 	// SetThink( Test );
 	UTIL_SetOrigin( pev, pev->origin );
 }
 
 void CTentacle :: Precache( )
 {
+	PrecacheModel_Intercept( this, CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/tentacle2.mdl" : "models/tentacle2.mdl" );
+
+	PrecacheSound_Intercept( this, "ambience/flies.wav" );
+	PrecacheSound_Intercept( this, "ambience/squirm2.wav" );
+
+	PrecacheSound_Intercept( this, "tentacle/te_alert1.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_alert2.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_flies1.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_move1.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_move2.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_roar1.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_roar2.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_search1.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_search2.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_sing1.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_sing2.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_squirm2.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_strike1.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_strike2.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_swing1.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_swing2.wav" );
+
+	for ( int i = 0; i < ARRAYSIZE( pHitSilo ); i++ )
+		PrecacheSound_Intercept( this, pHitSilo[i] );
+
+	for ( int i = 0; i < ARRAYSIZE( pHitDirt ); i++ )
+		PrecacheSound_Intercept( this, pHitDirt[i] );
+
+	for ( int i = 0; i < ARRAYSIZE( pHitWater ); i++ )
+		PrecacheSound_Intercept( this, pHitWater[i] );
+
 	CBaseEntity::Precache();
-
-	UTIL_PrecacheModel( this, CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/tentacle2.mdl" : "models/tentacle2.mdl" );
-
-	PRECACHE_SOUND("ambience/flies.wav");
-	PRECACHE_SOUND("ambience/squirm2.wav");
-
-	PRECACHE_SOUND("tentacle/te_alert1.wav");
-	PRECACHE_SOUND("tentacle/te_alert2.wav");
-	PRECACHE_SOUND("tentacle/te_flies1.wav");
-	PRECACHE_SOUND("tentacle/te_move1.wav");
-	PRECACHE_SOUND("tentacle/te_move2.wav");
-	PRECACHE_SOUND("tentacle/te_roar1.wav");
-	PRECACHE_SOUND("tentacle/te_roar2.wav");
-	PRECACHE_SOUND("tentacle/te_search1.wav");
-	PRECACHE_SOUND("tentacle/te_search2.wav");
-	PRECACHE_SOUND("tentacle/te_sing1.wav");
-	PRECACHE_SOUND("tentacle/te_sing2.wav");
-	PRECACHE_SOUND("tentacle/te_squirm2.wav");
-	PRECACHE_SOUND("tentacle/te_strike1.wav");
-	PRECACHE_SOUND("tentacle/te_strike2.wav");
-	PRECACHE_SOUND("tentacle/te_swing1.wav");
-	PRECACHE_SOUND("tentacle/te_swing2.wav");
-
-	PRECACHE_SOUND_ARRAY( pHitSilo );
-	PRECACHE_SOUND_ARRAY( pHitDirt );
-	PRECACHE_SOUND_ARRAY( pHitWater );
 }
 
 
@@ -352,6 +365,7 @@ CTentacle::CTentacle( )
 {
 	m_flMaxYaw = 65;
 	m_iTapSound = 0;
+	SetDefaultLevelHeights( );
 }
 
 void CTentacle::KeyValue( KeyValueData *pkvd )
@@ -535,6 +549,8 @@ void CTentacle :: Cycle( void )
 {
 	// ALERT( at_console, "%s %.2f %d %d\n", STRING( pev->targetname ), pev->origin.z, m_MonsterState, m_IdealMonsterState );
 	pev->nextthink = gpGlobals-> time + 0.1;
+	m_flFrameTime = gpGlobals->time - m_flLastThinkTime;
+	m_flLastThinkTime = gpGlobals->time;
 
 	// ALERT( at_console, "%s %d %d %d %f %f\n", STRING( pev->targetname ), pev->sequence, m_iGoalAnim, m_iDir, pev->framerate, pev->health );
 
@@ -636,7 +652,7 @@ void CTentacle :: Cycle( void )
 			m_iGoalAnim = TENTACLE_ANIM_Pit_Idle;
 			if (pev->sequence == TENTACLE_ANIM_Pit_Idle)
 			{
-				pev->health = 75;
+				pev->health = pev->max_health;
 			}
 		}
 		else if ( m_flSoundTime > gpGlobals->time )
@@ -764,7 +780,7 @@ void CTentacle :: Cycle( void )
 			m_flTapRadius = 336; // 400 - 64
 			break;
 		}
-		pev->view_ofs.z = MyHeight( );
+		pev->view_ofs.z = MyHeight( ) + 128;
 		// ALERT( at_console, "seq %d\n", pev->sequence );
 	}
 
@@ -778,6 +794,8 @@ void CTentacle :: Cycle( void )
 		// slowdown to normal
 		pev->framerate = m_iDir + m_iDir * (5 - (gpGlobals->time - m_flPrevSoundTime)) / 2 + m_flFramerateAdj;
 	}
+
+	FCheckAITrigger( );
 }
 
 
@@ -796,7 +814,7 @@ void CTentacle::CommandUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_T
 		if (pActivator)
 		{
 			// ALERT( at_console, "insert sound\n");
-			CSoundEnt::InsertSound ( bits_SOUND_WORLD, pActivator->pev->origin, 1024, 1.0 );
+			CSoundEnt::InsertSound ( bits_SOUND_WORLD, pActivator->pev->origin, 1024, 1.0, this );
 		}
 		break;
 	case USE_SET:
@@ -1068,6 +1086,7 @@ int CTentacle::TakeDamage( entvars_t* pevInflictor, entvars_t* pevAttacker, floa
 	{
 		pev->health -= flDamage;
 	}
+	SetConditions( bits_COND_LIGHT_DAMAGE );
 	return 1;
 }
 
@@ -1099,7 +1118,7 @@ void CTentacleMaw :: Spawn( )
 	Precache( );
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/maw.mdl");
+		SetModel_Intercept( edict(), "models/maw.mdl");
 	UTIL_SetSize(pev, Vector(-32, -32, 0), Vector(32, 32, 64));
 
 	pev->solid			= SOLID_NOT;
@@ -1115,7 +1134,7 @@ void CTentacleMaw :: Spawn( )
 
 void CTentacleMaw :: Precache( )
 {
-	UTIL_PrecacheModel( this, "models/maw.mdl");
+	PrecacheModel_Intercept( this, "models/maw.mdl");
 }
 
 #endif

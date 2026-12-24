@@ -10,6 +10,7 @@ class CBasePlayerItem;
 class CBaseEntity;
 
 CBasePlayerItem *PlayerEntity_Get_m_rgpPlayerItems( unsigned int index, CBasePlayer *player );
+void PlayerEntity_Set_m_rgpPlayerItems( unsigned int index, CBasePlayerItem *item, CBasePlayer *player );
 int PlayerEntity_Get_m_rgAmmo( unsigned int index, CBasePlayer *player );
 void PlayerEntity_Set_m_rgAmmo( unsigned int index, int value, CBasePlayer *player );
 CString CBasePlayer_GetAnimExtension( const CBasePlayer *player );

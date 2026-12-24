@@ -482,6 +482,62 @@ void CASModule::PrintGlobals(void *file)
 	}
 }
 
+bool CASModule::IsPluginAllowedOnMap(CString mapName) const
+{
+	const ASLogLevel_t detailLevel = (ASLogLevel_t) 2;
+
+	if (!m_IncludedMaps.empty())
+	{
+		if (!m_ExcludedMaps.empty())
+		{
+			CASLog::GetInstance()->Log(detailLevel,
+				"Plugin \"%s\" has both map include/exclude lists defined (ambiguous): Denied on \"%s\".\n",
+				GetModuleName(), mapName.Data());
+			return false;
+		}
+
+		for (std::vector<CString>::const_iterator entry = m_IncludedMaps.begin();
+			entry != m_IncludedMaps.end(); entry++)
+		{
+			CString name = *entry;
+
+			if (name == mapName)
+			{
+				CASLog::GetInstance()->Log(detailLevel,
+					"Plugin \"%s\" found in map include list: Allowed on \"%s\".\n",
+					GetModuleName(), mapName.Data());
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	if (m_ExcludedMaps.empty())
+	{
+		CASLog::GetInstance()->Log(detailLevel,
+			"Plugin \"%s\" has no map include/exclude lists defined: Allowed on \"%s\".\n",
+			GetModuleName(), mapName.Data());
+		return true;
+	}
+
+	for (std::vector<CString>::const_iterator entry = m_ExcludedMaps.begin();
+		entry != m_ExcludedMaps.end(); entry++)
+	{
+		CString name = *entry;
+
+		if (name == mapName)
+		{
+			CASLog::GetInstance()->Log(detailLevel,
+				"Plugin \"%s\" found in map exclude list: Denied on \"%s\".\n",
+				GetModuleName(), mapName.Data());
+			return false;
+		}
+	}
+
+	return true;
+}
+
 CASModule *Module_GetActiveModule( void )
 {
 	CASModule *module = CASServerManager::GetInstance()->m_pActiveModule;

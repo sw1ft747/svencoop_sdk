@@ -60,7 +60,6 @@ private:
 		bool                             m_bLoaded;
 	};
 
-	bool IsPluginAllowedOnMap(CASModule *module, CString mapName) const;
 	PluginListFile *FindPluginList(const char *name);
 	bool ArePluginsLoaded(void);
 	void RemovePluginData(CASModule *module);

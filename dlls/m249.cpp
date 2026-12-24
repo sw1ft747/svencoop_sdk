@@ -23,6 +23,7 @@
 #include "weaponinfo.h"
 #include "event_flags.h"
 #include "studio.h"
+#include "ModelUtils.h"
 
 LINK_ENTITY_TO_CLASS( weapon_m249, CM249 );
 LINK_ENTITY_TO_CLASS( weapon_saw, CM249 );
@@ -120,36 +121,24 @@ int CM249::GetBodyFromClip( void )
 
 bool CM249::CheckForLegacyModel( void )
 {
-	int fileLength = 0;
-	byte *modelData;
-
 	m_fLegacyModel = true;
 
-	// The server interface does not expose cached viewmodel headers
-	modelData = LOAD_FILE_FOR_ME( (char *) STRING( m_hPlayer->pev->viewmodel ), &fileLength );
+	int modelIndex = ( *g_engfuncs.pfnPrecacheModel )( (char *) STRING( m_hPlayer->pev->viewmodel ) );
+	studiohdr_t *header = (studiohdr_t *) GetModelPtr( modelIndex );
 
-	if ( !modelData )
-		return true;
+	if ( !header )
+		return m_fLegacyModel;
 
-	studiohdr_t *header = (studiohdr_t *) modelData;
+	mstudioseqdesc_t *sequences = (mstudioseqdesc_t *) ( (byte *) header + header->seqindex );
 
-	if ( fileLength >= (int) sizeof( studiohdr_t ) && header->numseq > 0 &&
-	     header->seqindex >= 0 && header->seqindex <= fileLength &&
-	     header->numseq <= ( fileLength - header->seqindex ) / (int) sizeof( mstudioseqdesc_t ) )
+	for ( int i = 0; i < header->numseq; i++ )
 	{
-		mstudioseqdesc_t *sequences = (mstudioseqdesc_t *) ( modelData + header->seqindex );
-
-		for ( int i = 0; i < header->numseq; i++ )
+		if ( !stricmp( sequences[i].label, "deploy" ) )
 		{
-			if ( !strcmp( sequences[i].label, "deploy" ) )
-			{
-				m_fLegacyModel = false;
-				break;
-			}
+			m_fLegacyModel = false;
+			break;
 		}
 	}
-
-	FREE_FILE( modelData );
 
 	return m_fLegacyModel;
 }
@@ -170,7 +159,7 @@ bool CM249::SpecialReload( int iClipSize, int iAnim, float fDelay, int body )
 	SendWeaponAnim( iAnim, 1, GetBodyFromClip() );
 
 	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + ( m_fLegacyModel ? 1.5 : 2.5 );
-	m_iReloadEndAnim = M249_RELOAD_END;
+	m_iSpecialState = M249_RELOAD_END;
 	m_fInReload = true;
 	CBasePlayerWeapon::Reload();
 
@@ -179,7 +168,7 @@ bool CM249::SpecialReload( int iClipSize, int iAnim, float fDelay, int body )
 
 void CM249::ItemPostFrame( void )
 {
-	if ( m_fInReload && m_iReloadEndAnim )
+	if ( m_fInReload && m_iSpecialState )
 		WeaponIdle();
 
 	CBasePlayerWeapon::ItemPostFrame();
@@ -253,7 +242,7 @@ bool CM249::Deploy( void )
 void CM249::Holster( int skiplocal /* = 0 */ )
 {
 	m_fInReload = false; // cancel any reload in progress.
-	m_iReloadEndAnim = 0;
+	m_iSpecialState = 0;
 
 	m_hPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.5;
 	m_hPlayer->pev->viewmodel = 0;
@@ -264,7 +253,7 @@ void CM249::Reload( void )
 	if ( m_flNextPrimaryAttack > UTIL_WeaponTimeBase() )
 		return;
 
-	if ( m_fInReload && m_iReloadEndAnim )
+	if ( m_fInReload && m_iSpecialState )
 		return;
 
 	SpecialReload( M249_MAX_CLIP, M249_RELOAD_START, m_fLegacyModel ? 1.5 : 3.5, 1 );
@@ -279,14 +268,14 @@ void CM249::WeaponIdle( void )
 	if ( m_flTimeWeaponIdle > UTIL_WeaponTimeBase() )
 		return;
 
-	if ( m_iReloadEndAnim )
+	if ( m_iSpecialState )
 	{
 		// second half of the reload
-		SendWeaponAnim( m_iReloadEndAnim, 0 );
+		SendWeaponAnim( m_iSpecialState, 0 );
 
 		float flDelay = m_fLegacyModel ? 2.5 : 3.0;
 
-		m_iReloadEndAnim = 0;
+		m_iSpecialState = 0;
 		m_fInReload = true;
 
 		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + flDelay;
@@ -315,7 +304,7 @@ void CM249::GetWeaponData( weapon_data_t *data )
 	data->iuser1 = m_iPrimaryAmmoType;
 	data->iuser2 = m_hPlayer->m_rgAmmo[m_iPrimaryAmmoType];
 	data->iuser3 = m_fLegacyModel;
-	data->fuser1 = m_iReloadEndAnim;
+	data->fuser1 = m_iSpecialState;
 }
 
 void CM249::SetWeaponData( weapon_data_t *data )
@@ -323,5 +312,5 @@ void CM249::SetWeaponData( weapon_data_t *data )
 	m_iPrimaryAmmoType = data->iuser1;
 	m_hPlayer->m_rgAmmo[m_iPrimaryAmmoType] = data->iuser2;
 	m_fLegacyModel = data->iuser3 != 0;
-	m_iReloadEndAnim = (int) data->fuser1;
+	m_iSpecialState = (int) data->fuser1;
 }

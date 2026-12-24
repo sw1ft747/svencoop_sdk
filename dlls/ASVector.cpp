@@ -57,30 +57,6 @@ bool Vector_Equals(const Vector &other, const Vector *vector)
 	return *vector == other;
 }
 
-Vector2D Vector2D_Divide(float divisor, const Vector2D *vector)
-{
-	float reciprocal = 1.0f / divisor;
-
-	return Vector2D(reciprocal * vector->x, reciprocal * vector->y);
-}
-
-Vector2D Vector2D_Normalize(Vector2D *vector)
-{
-	// The script method is const, but this also normalizes its receiver
-	*vector = vector->Normalize();
-	return *vector;
-}
-
-Vector Vector_Multiply(const Vector &other, const Vector *vector)
-{
-	return Vector(other.x * vector->x, other.y * vector->y, other.z * vector->z);
-}
-
-Vector Vector_Divide(const Vector &other, const Vector *vector)
-{
-	return Vector(vector->x / other.x, vector->y / other.y, vector->z / other.z);
-}
-
 float &Vector3D_opIndex(size_t index, Vector *vector)
 {
 	return ((float *)*vector)[index];
@@ -187,15 +163,15 @@ void RegisterSCScriptVector2D(CASDocumentation *documentation)
 	documentation->RegisterObjectMethod("Multiply vector by a value", "Vector2D",
 		"Vector2D opMul_r(float fl) const", asMETHOD(Vector2D, operator*), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Divide vector by a value", "Vector2D",
-		"Vector2D opDiv(float fl) const", asFUNCTION(Vector2D_Divide), asCALL_CDECL_OBJLAST);
+		"Vector2D opDiv(float fl) const", asMETHODPR(Vector2D, operator/, (float) const, Vector2D), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Divide vector by a value", "Vector2D",
-		"Vector2D opDiv_r(float fl) const", asFUNCTION(Vector2D_Divide), asCALL_CDECL_OBJLAST);
+		"Vector2D opDiv_r(float fl) const", asMETHODPR(Vector2D, operator/, (float) const, Vector2D), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Compare vectors", "Vector2D",
 		"bool opEquals(const Vector2D& in other) const", asFUNCTION(Vector2D_Equals), asCALL_CDECL_OBJLAST);
 	documentation->RegisterObjectMethod("Gets the length of this vector", "Vector2D",
 		"float Length() const", asMETHOD(Vector2D, Length), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Returns the normalized form of this vector", "Vector2D",
-		"Vector2D Normalize() const", asFUNCTION(Vector2D_Normalize), asCALL_CDECL_OBJLAST);
+		"Vector2D Normalize() const", asMETHOD(Vector2D, Normalize), asCALL_THISCALL);
 	documentation->RegisterGlobalFunction("Returns a dot product of the given vectors",
 		"float DotProduct(const Vector2D& in lhs, const Vector2D& in rhs)",
 		asFUNCTION(Vector2D_DotProduct), asCALL_CDECL);
@@ -244,9 +220,9 @@ void RegisterSCScriptVector3D(CASDocumentation *documentation)
 	documentation->RegisterObjectMethod("Compare vectors", "Vector", "bool opEquals(const Vector& in other) const",
 		asFUNCTION(Vector_Equals), asCALL_CDECL_OBJLAST);
 	documentation->RegisterObjectMethod("Multiply vectors", "Vector", "Vector opMul(const Vector& in other) const",
-		asFUNCTION(Vector_Multiply), asCALL_CDECL_OBJLAST);
+		asMETHODPR(Vector, operator*, (const Vector &) const, Vector), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Divide vectors", "Vector", "Vector opDiv(const Vector& in other) const",
-		asFUNCTION(Vector_Divide), asCALL_CDECL_OBJLAST);
+		asMETHODPR(Vector, operator/, (const Vector &) const, Vector), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Gets the length of this vector", "Vector", "float Length() const",
 		asMETHOD(Vector, Length), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Gets the length of this vector in 2D", "Vector", "float Length2D() const",

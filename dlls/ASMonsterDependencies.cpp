@@ -97,11 +97,11 @@ void ScriptSchedule_AddTask( const Task_t &task, Schedule_t *schedule )
 {
 	Task_t *tasks = new Task_t[schedule->cTasks + 1];
 
-	memmove( tasks, schedule->pTasklist, sizeof( Task_t ) * schedule->cTasks );
+	memcpy( tasks, schedule->pTasklist, sizeof( Task_t ) * schedule->cTasks );
 	tasks[schedule->cTasks] = task;
 	delete[] schedule->pTasklist;
-	schedule->cTasks++;
 	schedule->pTasklist = tasks;
+	schedule->cTasks++;
 }
 
 Task_t *Schedule_GetTask( int index, Schedule_t *schedule )

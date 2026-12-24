@@ -83,9 +83,8 @@ public:
 
 	float   m_flLastSaidSmelled;
 	float   m_flStopTalkTime;
+	float   m_flHealGiveUpTime;	// a medic drops its patient after this time
 	EHANDLE m_hTalkTarget;
-
-	float m_flHealGiveUpTime;	// a medic drops its patient after this time
 };
 
 #endif

@@ -82,6 +82,8 @@ public:
 	// squad member info
 	int		m_iMySlot;// this is the behaviour slot that the monster currently holds in the squad. 
 	int		m_iHealTime;
+	float	m_flHealDeadline;	// spawn time plus 15 seconds; set but never read
+	float	m_flHealStartTime;	// spawn time; set but never read
 
 	int  CheckEnemy ( CBaseEntity *pEnemy );
 	void StartMonster ( void );
@@ -131,7 +133,6 @@ public:
 	BOOL FValidateCover ( const Vector &vecCoverLocation );
 
 	MONSTERSTATE GetIdealState ( void );
-	Schedule_t	*GetScheduleOfType ( int iType );
 	virtual bool HealMePlayer( CBaseEntity *pPlayer ) { return false; }
 };
 

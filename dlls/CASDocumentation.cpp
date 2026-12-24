@@ -163,7 +163,7 @@ void CASDocumentation::OutputClasses(CKeyvaluesWriter &writer)
 		writer.WriteKeyvalue("Namespace", entry->m_pszNamespace);
 		writer.WriteKeyvalue("ClassName", entry->m_pszName);
 		writer.WriteKeyvalue("Documentation", entry->m_pszDocumentation);
-		_snprintf(flags, sizeof(flags), "%d", (int)entry->m_Flags);
+		UTIL_FormatString(flags, "%d", (int)entry->m_Flags);
 		writer.WriteKeyvalue("Flags", flags);
 		writer.BeginBlock("Methods");
 
@@ -338,7 +338,7 @@ void CASDocumentation::OutputGlobalsDocs(const char *fileName)
 
 	char path[FILE_NAME_LENGTH];
 
-	if ((unsigned int)_snprintf(path, sizeof(path), "%s.txt", fileName) >= FILE_NAME_LENGTH)
+	if ((unsigned int)UTIL_FormatString(path, "%s.txt", fileName) >= FILE_NAME_LENGTH)
 	{
 		CASLog::GetInstance()->Error(AS_LOG_DEFAULT,
 			"as_outputdocs: Failed to output globals docs to file '%s'\n", fileName);

@@ -8,7 +8,6 @@
 #include "monsters.h"
 #include "item_inventory.h"
 #include "ASEntityHeaderSupport.h"
-#include "PathCondition.h"
 #include "ASBaseAnimating.h"
 #include "ASBaseToggle.h"
 #include "ASBaseEffects.h"
@@ -71,6 +70,7 @@ void RegisterSCScriptEntities( CASDocumentation *documentation )
 	RegisterSCScriptBaseMonsterEntity<CBaseMonster>( documentation, "CBaseMonster" );
 	RegisterSCScriptBaseCineMonsterEntity<CCineMonster>( documentation, "CCineMonster" );
 	RegisterSCScriptBasePlayerEntity<CBasePlayer>( documentation, "CBasePlayer" );
+	RegisterASScriptEntityHeaderCasts<CGrenade, CGrenade>( documentation, "CGrenade", "CGrenade" );
 	RegisterSCScriptBaseMonsterEntity<CGrenade>( documentation, "CGrenade" );
 
 	RegisterSCScriptGrenadeEntityDependencies( documentation );
@@ -86,7 +86,6 @@ void RegisterSCScriptEntities( CASDocumentation *documentation )
 
 	RegisterSCScriptBeamEntityDependencies( documentation );
 	RegisterSCScriptBaseBeamEntity<CBeam>( documentation, "CBeam" );
-	RegisterSCScriptPathConditionEntity( documentation );
 	RegisterSCScriptBaseLaserEntity<CLaser>( documentation, "CLaser" );
 	RegisterSCScriptTankEntityDependencies( documentation );
 	RegisterSCScriptBaseTankEntity<CFuncTank>( documentation, "CBaseTank" );

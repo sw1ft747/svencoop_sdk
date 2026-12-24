@@ -111,7 +111,7 @@ bool CASEntityLoader::LoadFromFile( const CString &fileName, const Vector &offse
 	}
 
 	char path[512 + 4]; // path +ext
-	int result = UTIL_FormatString( path, sizeof( path ), "%s/%s", module->m_pModuleInfo->m_pszDirectory, fileName.Data() );
+	int result = UTIL_FormatString( path, "%s/%s", module->m_pModuleInfo->m_pszDirectory, fileName.Data() );
 
 	if ( result == -1 )
 		return false;
@@ -133,12 +133,15 @@ bool CASEntityLoader::LoadFromFile( const CString &fileName, const Vector &offse
 		buffer = new char[size + 1];
 		bytesRead = g_pFileSystem->Read( buffer, size, file );
 		read = bytesRead != 0 || size == 0;
+
+		if ( !read )
+			delete[] buffer;
+
 		g_pFileSystem->Close( file );
 	}
 
 	if ( !read )
 	{
-		delete[] buffer;
 		CASLog::GetInstance()->Error( AS_LOG_DEFAULT,
 		                              "CEntityLoader::LoadFromFile: file '%s' does not exist!\n", fileName.Data() );
 		return false;
@@ -149,8 +152,7 @@ bool CASEntityLoader::LoadFromFile( const CString &fileName, const Vector &offse
 
 	if ( parser.Parse() == CBaseKeyvaluesParser::PARSE_SUCCESS )
 	{
-		std::shared_ptr<CKeyvalues> keyvalues = parser.GetKeyvalues();
-		std::shared_ptr<CKvBlockNode> root = keyvalues->GetRoot();
+		std::shared_ptr<CKvBlockNode> root = parser.GetKeyvalues()->GetRoot();
 		const CKvBlockNode::Children &children = root->GetChildren();
 
 		for ( CKvBlockNode::Children::const_iterator entry = children.begin(); entry != children.end(); entry++ )

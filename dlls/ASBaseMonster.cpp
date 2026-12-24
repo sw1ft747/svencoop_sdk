@@ -58,7 +58,7 @@ bool MonsterEntity_FInViewCone( const Vector &origin, CBaseMonster *entity )
 
 Schedule_t *MonsterEntity_ScheduleInList( const CString &name, CScriptArray *array, CBaseMonster *entity )
 {
-	asIScriptEngine *engine = array->GetArrayObjectType()->GetEngine();
+	asIScriptEngine *engine = CASServerManager::GetInstance()->m_pEngine;
 	asITypeInfo *element = engine->GetTypeInfoById( array->GetElementTypeId() );
 
 	if ( !element || !element->DerivesFrom( CASServerManager::GetInstance()->GetTypeInfoByName( "Schedule" ) ) )
@@ -93,7 +93,7 @@ void MonsterEntity_SetSequenceByName( const CString &sequence, CBaseMonster *ent
 
 CBaseEntity *MonsterEntity_DropItem( const CString &name, const Vector &position, const Vector &angles, CBaseMonster *entity )
 {
-	return entity->DropItem( name.Data(), position, angles );
+	return entity->DropItem( STRING( AllocStringLocal( name.Data() ) ), position, angles );
 }
 
 CString MonsterEntity_Get_m_szTextureName( CBaseMonster *entity )

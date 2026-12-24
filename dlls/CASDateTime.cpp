@@ -69,12 +69,13 @@ CASTimeDifference::CASTimeDifference(double value) : m_flTimeDifference(value)
 {
 }
 
-CASTimeDifference::CASTimeDifference(const CASDateTime &time)
+CASTimeDifference::CASTimeDifference(const CASDateTime &time) : m_flTimeDifference(0)
 {
 	SetTime(time);
 }
 
 CASTimeDifference::CASTimeDifference(const CASDateTime &end, const CASDateTime &begin)
+	: m_flTimeDifference(0)
 {
 	SetDifferenceBetween(end, begin);
 }
@@ -374,17 +375,15 @@ CASTimeDifference CASDateTime::operator-(const CASDateTime &other) const
 
 CASDateTime &CASDateTime::operator+=(const CASTimeDifference &difference)
 {
-	SetUnixTimestamp(ToUnixTimestamp() + (long long)difference.GetTimeDifference());
+	SetUnixTimestamp(ToUnixTimestamp() + (time_t)difference.GetTimeDifference());
 	return *this;
 }
 
 CASDateTime CASDateTime::operator+(const CASTimeDifference &difference) const
 {
-	CASTimeDifference wholeSeconds((double)(long long)difference.GetTimeDifference());
-	CASDateTime result(*this);
+	CASTimeDifference wholeSeconds((double)(time_t)difference.GetTimeDifference());
 
-	result += wholeSeconds;
-	return result;
+	return CASDateTime(*this) += wholeSeconds;
 }
 
 void CASDateTime::Validate(void)

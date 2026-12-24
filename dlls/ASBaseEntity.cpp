@@ -77,10 +77,16 @@ CString Entity_SOUNDREPLACEMENT_Find( const CString &filename, CBaseEntity *enti
 	return CString( entity->SOUNDREPLACEMENT_Find( filename.Data() ) );
 }
 
+bool Entity_Equals( CBaseEntity *other, CBaseEntity *entity )
+{
+	return other == entity;
+}
+}
+
 int Entity_FindMonstersInWorld( CScriptArray *array, int flagMask, CBaseEntity *entity )
 {
+	asIScriptEngine *engine = CASServerManager::GetInstance()->m_pEngine;
 	asITypeInfo *expectedType = CASServerManager::GetInstance()->GetTypeInfoByName( "CBaseEntity" );
-	asIScriptEngine *engine = array->GetArrayObjectType()->GetEngine();
 
 	if ( expectedType != engine->GetTypeInfoById( array->GetElementTypeId() ) )
 	{
@@ -90,12 +96,6 @@ int Entity_FindMonstersInWorld( CScriptArray *array, int flagMask, CBaseEntity *
 
 	// Don't release the input array handle
 	return entity->FindMonstersInWorld( (CBaseEntity **) array->GetBuffer(), array->GetSize(), flagMask );
-}
-
-bool Entity_Equals( CBaseEntity *other, CBaseEntity *entity )
-{
-	return other == entity;
-}
 }
 
 void RegisterSCScriptEntityInternal( CASDocumentation *documentation, const char *name )

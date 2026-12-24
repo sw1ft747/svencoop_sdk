@@ -15,6 +15,7 @@
 #include "extdll.h"
 #include "util.h"
 #include "cbase.h"
+#include "monsters.h"
 #include "animation.h"
 #include "effects.h"
 #include "actanimating.h"
@@ -42,6 +43,15 @@ void XenPlaceEntity( entvars_t *pev )
 	}
 }
 
+void XenRestoreRenderVars( CBaseEntity *pEntity )
+{
+	entvars_t *pev = pEntity->pev;
+
+	pev->rendermode = pEntity->m_iOriginalRenderMode;
+	pev->renderfx = pEntity->m_iOriginalRenderFX;
+	pev->renderamt = pEntity->m_flOriginalRenderAmount;
+	pev->rendercolor = pEntity->m_vecOriginalRenderColor;
+}
 
 
 #define XEN_PLANT_GLOW_SPRITE		"sprites/flare3.spr"
@@ -125,8 +135,8 @@ void CXenPLight :: Spawn( void )
 
 void CXenPLight :: Precache( void )
 {
-	UTIL_PrecacheModel( this, "models/light.mdl" );
-	UTIL_PrecacheModel( this, XEN_PLANT_GLOW_SPRITE );
+	PrecacheModel_Intercept( this, "models/light.mdl" );
+	PrecacheModel_Intercept( this, XEN_PLANT_GLOW_SPRITE );
 }
 
 
@@ -163,16 +173,13 @@ void CXenPLight :: Think( void )
 		break;
 	}
 
-	pev->rendermode = m_iOriginalRenderMode;
-	pev->renderfx = m_iOriginalRenderFX;
-	pev->renderamt = m_flOriginalRenderAmount;
-	pev->rendercolor = m_vecOriginalRenderColor;
+	XenRestoreRenderVars( this );
 }
 
 
 void CXenPLight :: Touch( CBaseEntity *pOther )
 {
-	if ( pOther->IsPlayer() )
+	if ( IRelationship( pOther ) >= R_NO && ( Classify() != CLASS_PLAYER_ALLY || pOther->Classify() != CLASS_PLAYER_ALLY ) )
 	{
 		pev->dmgtime = gpGlobals->time + XEN_PLANT_HIDE_TIME;
 		if ( GetActivity() == ACT_IDLE || GetActivity() == ACT_STAND )
@@ -245,12 +252,14 @@ void CXenHair::Think( void )
 {
 	StudioFrameAdvance();
 	pev->nextthink = gpGlobals->time + 0.5;
+
+	XenRestoreRenderVars( this );
 }
 
 
 void CXenHair::Precache( void )
 {
-	PRECACHE_MODEL( "models/hair.mdl" );
+	PrecacheModel_Intercept( this, "models/hair.mdl" );
 }
 
 
@@ -377,8 +386,8 @@ const char *CXenTree::pAttackMissSounds[] =
 
 void CXenTree :: Precache( void )
 {
-	UTIL_PrecacheModel( this, "models/tree.mdl" );
-	UTIL_PrecacheModel( this, XEN_PLANT_GLOW_SPRITE );
+	PrecacheModel_Intercept( this, "models/tree.mdl" );
+	PrecacheModel_Intercept( this, XEN_PLANT_GLOW_SPRITE );
 
 	for ( int i = 0; i < ARRAYSIZE( pAttackHitSounds ); i++ )
 		PrecacheSound_Intercept( this, pAttackHitSounds[i] );
@@ -419,21 +428,21 @@ void CXenTree :: HandleAnimEvent( MonsterEvent_t *pEvent )
 			CXenTreeTrigger *pTrigger = m_hTrigger;
 			Vector forward;
 
+			if ( !pTrigger )
+				return;
+
 			int count = UTIL_EntitiesInBox( pList, 8, pTrigger->pev->absmin, pTrigger->pev->absmax, FL_MONSTER|FL_CLIENT );
 
 			UTIL_MakeVectorsPrivate( pev->angles, forward, NULL, NULL );
 
 			for ( int i = 0; i < count; i++ )
 			{
-				if ( pList[i] != this )
+				if ( pList[i] != this || pev->owner != edict() || pev->deadflag == DEAD_NO || pev->solid != SOLID_NOT )
 				{
-					if ( pList[i]->pev->owner != edict() )
-					{
-						sound = TRUE;
-						pList[i]->TakeDamage( pev, pev, 25, DMG_CRUSH | DMG_SLASH );
-						pList[i]->pev->punchangle.x = 15;
-						pList[i]->pev->velocity = pList[i]->pev->velocity + forward * 100;
-					}
+					sound = TRUE;
+					pList[i]->TakeDamage( pev, pev, 25, DMG_CRUSH | DMG_SLASH );
+					pList[i]->pev->punchangle.x = 15;
+					pList[i]->pev->velocity = pList[i]->pev->velocity + forward * 100;
 				}
 			}
 					
@@ -469,6 +478,8 @@ void CXenTree :: Think( void )
 		break;
 
 	}
+
+	XenRestoreRenderVars( this );
 }
 
 
@@ -578,6 +589,9 @@ void CXenSporeLarge::Spawn( void )
 	
 	Vector forward, right;
 
+	if ( pev->spawnflags & SF_SPORE_NOT_SOLID )
+		return;
+
 	UTIL_MakeVectorsPrivate( pev->angles, forward, right, NULL );
 
 	// Rotate the leg hulls into position
@@ -592,16 +606,10 @@ void CXenSpore::DropToFloor( void )
 	UTIL_MakeVectors( pev->angles );
 	UTIL_TraceLine( pev->origin, pev->origin - gpGlobals->v_up * 20000, ignore_monsters, edict(), &tr );
 
-	// Stand along the surface normal, keeping its side axis level
+	// Stand along the surface normal, keeping the y axis level
 	Vector up = tr.vecPlaneNormal;
-	Vector side = CrossProduct( Vector( 0, 0, 1 ), up );
-
-	if ( side.Length() > 0 )
-		side = side.Normalize();
-	else
-		side = Vector( 0, 1, 0 );
-
-	Vector forward = CrossProduct( side, up );
+	Vector forward = CrossProduct( up, Vector( 0, 1, 0 ) ).Normalize();
+	Vector side = CrossProduct( up, forward );
 	float matrix[3][3] = {
 		{ forward.x, forward.y, forward.z },
 		{ side.x, side.y, side.z },
@@ -622,6 +630,9 @@ void CXenSpore::DropToFloor( void )
 void CXenSpore :: Spawn( void )
 {
 	Precache();
+
+	for ( int i = 0; i < 6; i++ )
+		PrecacheSound_Intercept( this, CBreakable::pSoundsFlesh[i] );
 
 	if ( pev->spawnflags & SF_SPORE_DROP_TO_FLOOR )
 		DropToFloor();
@@ -656,7 +667,7 @@ const char *CXenSpore::pModelNames[] =
 
 void CXenSpore :: Precache( void )
 {
-	UTIL_PrecacheModel( this, pModelNames[pev->skin] );
+	PrecacheModel_Intercept( this, pModelNames[pev->skin] );
 }
 
 int CXenSpore::TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType )
@@ -682,6 +693,8 @@ void CXenSpore :: Think( void )
 {
 	float flInterval = StudioFrameAdvance();
 	pev->nextthink = gpGlobals->time + 0.1;
+
+	XenRestoreRenderVars( this );
 
 #if 0
 	DispatchAnimEvents( flInterval );

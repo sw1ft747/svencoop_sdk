@@ -41,6 +41,28 @@ CString GetCvarString(cvar_t *cvar)
 	return CString(cvar->string);
 }
 
+void ConstructColor24(void *memory)
+{
+	new(memory) color24;
+}
+
+void CopyConstructColor24(const color24 &color, void *memory)
+{
+	new(memory) color24(color);
+}
+
+void Byte3ConstructColor24(byte r, byte g, byte b, color24 *destination)
+{
+	destination->r = r;
+	destination->g = g;
+	destination->b = b;
+}
+
+void DestructColor24(void *memory)
+{
+	((color24 *)memory)->~color24();
+}
+
 void RegisterSCScriptTraceResult(CASDocumentation *documentation)
 {
 	documentation->RegisterObjectType("Trace result structure", "TraceResult", sizeof(TraceResult),
@@ -124,6 +146,23 @@ void RegisterSCScriptCvar(CASDocumentation *documentation)
 		"const int flags", asOFFSET(cvar_t, flags));
 	documentation->RegisterObjectProperty("The value of this cvar as a float.", "Cvar",
 		"const float value", asOFFSET(cvar_t, value));
+}
+
+// Not called, so scripts never see this type
+void RegisterSCScriptColor24(CASDocumentation *documentation)
+{
+	documentation->RegisterObjectType("Color24 structure", "color24", sizeof(color24), asOBJ_VALUE);
+	documentation->RegisterObjectBehaviour("Default constructs color24", "color24", asBEHAVE_CONSTRUCT,
+		"void color24()", asFUNCTION(ConstructColor24), asCALL_CDECL_OBJLAST);
+	documentation->RegisterObjectBehaviour("Copy constructs a color24", "color24", asBEHAVE_CONSTRUCT,
+		"void color24(const color24& in color)", asFUNCTION(CopyConstructColor24), asCALL_CDECL_OBJLAST);
+	documentation->RegisterObjectBehaviour("Constructs a color24 from 3 bytes", "color24", asBEHAVE_CONSTRUCT,
+		"void color24(int8 r, int8 g, int8 b)", asFUNCTION(Byte3ConstructColor24), asCALL_CDECL_OBJLAST);
+	documentation->RegisterObjectBehaviour("Destructor", "color24", asBEHAVE_DESTRUCT,
+		"void Destructcolor24()", asFUNCTION(DestructColor24), asCALL_CDECL_OBJLAST);
+	documentation->RegisterObjectProperty("Red value", "color24", "int8 r", asOFFSET(color24, r));
+	documentation->RegisterObjectProperty("Green value", "color24", "int8 g", asOFFSET(color24, g));
+	documentation->RegisterObjectProperty("Blue value", "color24", "int8 b", asOFFSET(color24, b));
 }
 
 void RegisterSCScriptEngineMoveType(CASDocumentation *documentation)

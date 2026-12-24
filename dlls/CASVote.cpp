@@ -9,11 +9,11 @@
 #include "../external/angelscript/sdk/add_on/scriptany/scriptany.h"
 
 CASVote::CASVote( const CString &name, const CString &text, float length, float percentage )
-    : m_szName( name ), m_szVoteText( text ), m_pVoteBlockedCallback( NULL ),
-      m_pVoteEndCallback( NULL ), m_pUserData( NULL )
+    : m_szName( name ), m_szVoteText( text ),
+      m_flVoteLength( length < 0.0f ? 30.0f : length ),
+      m_flPercentageNeeded( percentage < 0.0f || percentage > 100.0f ? 50.0f : percentage ),
+      m_pVoteBlockedCallback( NULL ), m_pVoteEndCallback( NULL ), m_pUserData( NULL )
 {
-	m_flVoteLength = length < 0.0f ? 30.0f : length;
-	m_flPercentageNeeded = percentage < 0.0f || percentage > 100.0f ? 50.0f : percentage;
 }
 
 CASVote::~CASVote()

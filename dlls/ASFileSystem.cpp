@@ -8,6 +8,7 @@
 #include "CKeyvaluesWriter.h"
 #include <stdlib.h>
 #include "CASDocumentation.h"
+#include "CASClassRegistration.h"
 #include "CASBLOB.h"
 #include "ASBLOB.h"
 #include "CASFile.h"
@@ -276,8 +277,7 @@ void CASVirtualFileSystem_RemoveFile(CASVirtualFileSystem *fileSystem, const CSt
 void RegisterSCScriptFile(CASDocumentation *documentation)
 {
 	documentation->RegisterObjectType("File class.\nIs used to read from/write to files in disk.", "File", sizeof(CASFile), asOBJ_REF);
-	documentation->RegisterObjectBehaviour("AddRef", "File", asBEHAVE_ADDREF, "void AddRef()", asMETHOD(CASFile, AddRef), asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour("Release", "File", asBEHAVE_RELEASE, "void Release()", asMETHOD(CASFile, Release), asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<CASFile>(documentation, "File");
 	documentation->RegisterObjectMethod(
 		"Returns whether the file was successfully opened.",
 		"File",
@@ -416,14 +416,7 @@ void RegisterSCScriptFileSystemUtils(CASDocumentation *documentation)
 void RegisterSCScriptQuota(CASDocumentation *documentation)
 {
 	documentation->RegisterObjectType("Represents a quota that filesystems adhere to when handling write operations.", "FileQuota", 0, asOBJ_REF);
-	documentation->RegisterObjectBehaviour("AddRef", "FileQuota", asBEHAVE_ADDREF, "void AddRef()", asMETHOD(CASFileQuota, AddRef), asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour(
-		"Release",
-		"FileQuota",
-		asBEHAVE_RELEASE,
-		"void Release()",
-		asMETHOD(CASFileQuota, Release),
-		asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<CASFileQuota>(documentation, "FileQuota");
 	documentation->RegisterObjectMethod(
 		"Gets the total size, in bytes, that is allowed to be used by filesystems using this quota object.",
 		"FileQuota",

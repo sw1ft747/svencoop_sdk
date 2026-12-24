@@ -166,14 +166,17 @@ CString CASRegexMatchResults::GetString(size_t index) const
 
 CString CASRegexMatchResults::Format(const CString &format, int flags) const
 {
-	std::string result = m_Matches.format(std::string(format.Data()),
-		(std::regex_constants::match_flag_type)flags);
-
-	return CString(result.c_str());
+	return CString(m_Matches.format(std::string(format.Data()),
+		(std::regex_constants::match_flag_type)flags).c_str());
 }
 
 void CASRegexMatchResults::Swap(CASRegexMatchResults *other)
 {
-	if (other && this != other)
-		m_Matches.swap(other->m_Matches);
+	if (!other)
+		return;
+
+	std::cmatch matches(m_Matches);
+
+	m_Matches = other->m_Matches;
+	other->m_Matches = matches;
 }

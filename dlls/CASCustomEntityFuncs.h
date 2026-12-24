@@ -45,6 +45,7 @@ private:
 
 	bool IsDefaultEntity( const CString &entityName ) const;
 	bool InheritsFromCustomEntity( CASObjectType *type, const CustomEntityData_t **data ) const;
+	bool InheritsFromCustomEntity( const CString &className, const CustomEntityData_t **data ) const;
 
 	EntityMap_t	m_Entities;
 };

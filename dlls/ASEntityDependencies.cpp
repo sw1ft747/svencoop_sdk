@@ -1,41 +1,40 @@
 #include "ASEntityDependencies.h"
+#include "ASDebugEntities.h"
 #include "CASDocumentation.h"
+
+ASEntityType_t g_ASEntityTypes[] =
+{
+	{ "All entities derive from this", "CBaseEntity", SCScriptEntityToString },
+	{ "All entities that can trigger with a delay derive from this", "CBaseDelay", SCScriptEntityToString },
+	{ "All entities that can animate derive from this", "CBaseAnimating", SCScriptEntityToString },
+	{ "All entities that can be toggled derive from this", "CBaseToggle", SCScriptEntityToString },
+	{ "Player item base class", "CBasePlayerItem", SCScriptEntityToString },
+	{ "Player Weapon entity base class", "CBasePlayerWeapon", SCScriptEntityToString },
+	{ "Player ammo class", "CBasePlayerAmmo", SCScriptEntityToString },
+	{ "Item_inventory entity class\nCollection rules -- DENY/CAN'T have rules take precedence over REQUIRE/MUST\nAll string filters can be tokenized with a semi-colon ';'", "CItemInventory", SCScriptEntityToString },
+	{ "Generic item class", "CItem", SCScriptEntityToString },
+	{ "Grenade class", "CGrenade", SCScriptEntityToString },
+	{ "Monster entity base class", "CBaseMonster", SCScriptEntityToString },
+	{ "Cinematic monster entity base class", "CCineMonster", SCScriptEntityToString },
+	{ "Player entity base class", "CBasePlayer", SCScriptPlayerEntityToString },
+	{ "Sprite class", "CSprite", SCScriptEntityToString },
+	{ "Path track class", "CPathTrack", SCScriptEntityToString },
+	{ "Beam class", "CBeam", SCScriptEntityToString },
+	{ "Laser class", "CLaser", SCScriptEntityToString },
+	{ "Tank base class", "CBaseTank", SCScriptEntityToString },
+	{ "Path condition entity", "CPathCondition", SCScriptEntityToString },
+	{ "Button entity base class", "CBaseButton", SCScriptEntityToString },
+	{ "Door entity base class", "CBaseDoor", SCScriptEntityToString },
+	{ "Gib class", "CGib", SCScriptEntityToString },
+};
+
+const unsigned int g_uiASEntityTypeCount = sizeof( g_ASEntityTypes ) / sizeof( g_ASEntityTypes[0] );
 
 void RegisterASEntityReferenceTypes( CASDocumentation *documentation )
 {
-	static const struct
+	for ( unsigned int i = 0; i < g_uiASEntityTypeCount; i++ )
 	{
-		const char *description;
-		const char *name;
-	} types[] =
-	{
-		{ "All entities derive from this", "CBaseEntity" },
-		{ "All entities that can trigger with a delay derive from this", "CBaseDelay" },
-		{ "All entities that can animate derive from this", "CBaseAnimating" },
-		{ "All entities that can be toggled derive from this", "CBaseToggle" },
-		{ "Player item base class", "CBasePlayerItem" },
-		{ "Player Weapon entity base class", "CBasePlayerWeapon" },
-		{ "Player ammo class", "CBasePlayerAmmo" },
-		{ "Item_inventory entity class\nCollection rules -- DENY/CAN'T have rules take precedence over REQUIRE/MUST\nAll string filters can be tokenized with a semi-colon ';'", "CItemInventory" },
-		{ "Generic item class", "CItem" },
-		{ "Grenade class", "CGrenade" },
-		{ "Monster entity base class", "CBaseMonster" },
-		{ "Cinematic monster entity base class", "CCineMonster" },
-		{ "Player entity base class", "CBasePlayer" },
-		{ "Sprite class", "CSprite" },
-		{ "Path track class", "CPathTrack" },
-		{ "Beam class", "CBeam" },
-		{ "Laser class", "CLaser" },
-		{ "Tank base class", "CBaseTank" },
-		{ "Path condition entity", "CPathCondition" },
-		{ "Button entity base class", "CBaseButton" },
-		{ "Door entity base class", "CBaseDoor" },
-		{ "Gib class", "CGib" },
-	};
-
-	for ( unsigned int i = 0; i < sizeof( types ) / sizeof( types[0] ); i++ )
-	{
-		documentation->RegisterObjectType( types[i].description, types[i].name,
+		documentation->RegisterObjectType( g_ASEntityTypes[i].description, g_ASEntityTypes[i].name,
 		    0, asOBJ_REF | asOBJ_NOCOUNT );
 	}
 }

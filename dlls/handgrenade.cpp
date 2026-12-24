@@ -289,15 +289,18 @@ void CHandGrenade::WeaponIdle( void )
 			PLAYBACK_EVENT_FULL( FEV_NOTHOST, m_hPlayer->edict(), g_evWeaponCustom, 0.0, (float *) &g_vecZero, (float *) &g_vecZero,
 			                     WEAPONCUSTOM_SND_BBCOVER, 1.0, WEAPONCUSTOM_SOUND, CHAN_WEAPON, 0, 0 );
 		}
+#ifdef CLIENT_DLL
 		else
-		{
-#ifndef CLIENT_DLL
-			if ( flVel >= 500 )
-				SendWeaponAnim( flVel >= 1000 ? HANDGRENADE_THROW3 : HANDGRENADE_THROW2, 0, 0 );
-			else
-#endif
 			SendWeaponAnim( HANDGRENADE_THROW1, 0, 0 );
-		}
+#else
+
+		if ( flVel < 500 )
+			SendWeaponAnim( HANDGRENADE_THROW1, 0, 0 );
+		else if ( flVel < 1000 )
+			SendWeaponAnim( HANDGRENADE_THROW2, 0, 0 );
+		else
+			SendWeaponAnim( HANDGRENADE_THROW3, 0, 0 );
+#endif
 
 		// player "shoot" animation
 		m_hPlayer->SetAnimation( PLAYER_ATTACK1 );

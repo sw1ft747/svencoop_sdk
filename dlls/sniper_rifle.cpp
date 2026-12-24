@@ -98,7 +98,7 @@ void CSniperRifle::PrimaryAttack( void )
 {
 	m_iId = WEAPON_SNIPERRIFLE;
 
-	if ( m_iReloadEndAnim )
+	if ( m_iSpecialState )
 	{
 		WeaponIdle();
 		return;
@@ -201,7 +201,7 @@ void CSniperRifle::Reload( void )
 	if ( m_flNextPrimaryAttack > UTIL_WeaponTimeBase() )
 		return;
 
-	if ( m_fInReload && m_iReloadEndAnim )
+	if ( m_fInReload && m_iSpecialState )
 		return;
 
 	if ( m_iClip )
@@ -235,12 +235,12 @@ bool CSniperRifle::SpecialReload( int iClipSize, int iAnim, float fDelay, int fT
 	{
 		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 2.2;
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 3.5;
-		m_iReloadEndAnim = SNIPERRIFLE_RELOAD2;
+		m_iSpecialState = SNIPERRIFLE_RELOAD2;
 	}
 	else
 	{
 		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 3.0;
-		m_iReloadEndAnim = 0;
+		m_iSpecialState = 0;
 	}
 
 	return true;
@@ -248,7 +248,7 @@ bool CSniperRifle::SpecialReload( int iClipSize, int iAnim, float fDelay, int fT
 
 void CSniperRifle::ItemPostFrame( void )
 {
-	if ( m_fInReload && m_iReloadEndAnim )
+	if ( m_fInReload && m_iSpecialState )
 		WeaponIdle();
 
 	CBasePlayerWeapon::ItemPostFrame();
@@ -261,12 +261,12 @@ void CSniperRifle::WeaponIdle( void )
 	if ( m_flTimeWeaponIdle > UTIL_WeaponTimeBase() )
 		return;
 
-	if ( m_iReloadEndAnim )
+	if ( m_iSpecialState )
 	{
 		// second half of the reload
-		SendWeaponAnim( m_iReloadEndAnim, 0 );
+		SendWeaponAnim( m_iSpecialState, 0 );
 
-		m_iReloadEndAnim = 0;
+		m_iSpecialState = 0;
 		m_fInReload = true;
 
 		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 1.5;
@@ -283,12 +283,12 @@ void CSniperRifle::GetWeaponData( weapon_data_t *data )
 {
 	data->iuser1 = m_iPrimaryAmmoType;
 	data->iuser2 = m_hPlayer->m_rgAmmo[m_iPrimaryAmmoType];
-	data->fuser1 = m_iReloadEndAnim;
+	data->fuser1 = m_iSpecialState;
 }
 
 void CSniperRifle::SetWeaponData( weapon_data_t *data )
 {
 	m_iPrimaryAmmoType = data->iuser1;
 	m_hPlayer->m_rgAmmo[m_iPrimaryAmmoType] = data->iuser2;
-	m_iReloadEndAnim = (int) data->fuser1;
+	m_iSpecialState = (int) data->fuser1;
 }

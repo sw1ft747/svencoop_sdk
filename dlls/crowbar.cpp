@@ -51,7 +51,6 @@ enum crowbar_e
 void CCrowbar::Spawn( void )
 {
 	Precache( );
-	m_iId = WEAPON_CROWBAR;
 
 	const char *model;
 
@@ -61,8 +60,10 @@ void CCrowbar::Spawn( void )
 		model = "models/w_crowbar.mdl";
 
 	SetModel_Intercept( edict(), GetW_Model( model ) );
+	m_iId = WEAPON_CROWBAR;
 	m_iClip = WEAPON_NOCLIP;
 	m_flCustomDmg = pev->dmg;
+	m_fElectric = false;
 	CBasePhysicsObject::Spawn();// get ready to fall down.
 }
 
@@ -78,9 +79,9 @@ void CCrowbar::Precache( void )
 
 	bool classic = CClassicMode::GetInstance()->IsEnabled();
 
-	UTIL_PrecacheModel( this, classic ? "models/hlclassic/v_crowbar.mdl" : "models/v_crowbar.mdl");
-	UTIL_PrecacheModel( this, classic ? "models/hlclassic/w_crowbar.mdl" : "models/w_crowbar.mdl");
-	UTIL_PrecacheModel( this, classic ? "models/hlclassic/p_crowbar.mdl" : "models/p_crowbar.mdl");
+	PrecacheModel_Intercept( this, classic ? "models/hlclassic/v_crowbar.mdl" : "models/v_crowbar.mdl");
+	PrecacheModel_Intercept( this, classic ? "models/hlclassic/w_crowbar.mdl" : "models/w_crowbar.mdl");
+	PrecacheModel_Intercept( this, classic ? "models/hlclassic/p_crowbar.mdl" : "models/p_crowbar.mdl");
 
 	const char *sounds[] = {
 		"weapons/cbar_hit1.wav", "weapons/cbar_hit2.wav",
@@ -433,11 +434,14 @@ void CCrowbar::SecondaryAttack( void )
 
 void CCrowbar::TurnElectricOn( void )
 {
-	if ( m_fElectric || ( m_hPlayer->pev->flags & FL_INWATER ) )
+	if ( m_hPlayer->pev->flags & FL_INWATER )
 	{
 		TurnElectricOff();
 		return;
 	}
+
+	if ( m_fElectric )
+		return;
 
 	m_fElectric = true;
 	MESSAGE_BEGIN( MSG_ALL, gmsgCbElec );
@@ -516,7 +520,7 @@ void CCrowbar::LaunchCrowbar( void )
 {
 	UTIL_MakeVectors( m_hPlayer->pev->v_angle + m_hPlayer->pev->punchangle );
 
-	Vector origin = m_hPlayer->pev->origin + gpGlobals->v_forward * 10 + gpGlobals->v_up * 6 + gpGlobals->v_right * 20;
+	Vector origin = m_hPlayer->pev->origin + gpGlobals->v_forward * 10 + gpGlobals->v_right * 6 + gpGlobals->v_up * 20;
 	float yaw = m_hPlayer->pev->angles.y;
 	edict_t *owner = m_hPlayer->edict();
 
@@ -565,11 +569,11 @@ void CCrowbar::ThrownTouch( CBaseEntity *other )
 
 		if ( other->pev->flags & ( FL_MONSTER | FL_CLIENT ) )
 		{
-			if ( other->pev->flags & FL_CLIENT )
+			if ( other->pev->flags & FL_MONSTER )
 			{
 				CBaseMonster *monster = other->MyMonsterPointer();
 
-				if ( !monster->CheckAttacker( CBaseEntity::Instance( pev->owner ) ) )
+				if ( monster && !monster->CheckAttacker( CBaseEntity::Instance( pev->owner ) ) )
 					monster->SetConditions( bits_COND_HEAVY_DAMAGE );
 			}
 

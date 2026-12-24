@@ -1,14 +1,12 @@
 #include "ASKeyValueBuffer.h"
 #include "CASDocumentation.h"
+#include "CASClassRegistration.h"
 #include "CKeyValueBuffer.h"
 
 void RegisterASKeyValueBuffer(CASDocumentation *documentation)
 {
 	documentation->RegisterObjectType("Buffer containing keyvalue pairs", "KeyValueBuffer", 0, asOBJ_REF);
-	documentation->RegisterObjectBehaviour("AddRef", "KeyValueBuffer", asBEHAVE_ADDREF,
-		"void AddRef()", asMETHODPR(CKeyValueBuffer, AddRef, () const, void), asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour("Release", "KeyValueBuffer", asBEHAVE_RELEASE,
-		"void Release()", asMETHOD(CKeyValueBuffer, Release), asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<CKeyValueBuffer>(documentation, "KeyValueBuffer");
 	documentation->RegisterObjectMethod("Gets the client that this buffer belongs to.", "KeyValueBuffer",
 		"edict_t@ GetClient() const", asMETHOD(CKeyValueBuffer, GetClient), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Gets a key value", "KeyValueBuffer",

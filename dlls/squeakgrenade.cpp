@@ -110,6 +110,9 @@ void CSqueakGrenade :: Spawn( void )
 
 	m_flNextBounceSoundTime = gpGlobals->time;// reset each time a snark is spawned.
 
+	if ( !m_FormattedName )
+		m_FormattedName = MAKE_STRING( "Snark" );
+
 	pev->sequence = WSQUEAK_RUN;
 	ResetSequenceInfo( );
 	m_bNestAlly = false;
@@ -133,6 +136,14 @@ void CSqueakGrenade::Precache( void )
 }
 
 
+bool IsPlayerSnark( CBaseEntity *entity )
+{
+	if ( !entity )
+		return false;
+
+	return FClassnameIs( entity->edict(), "monster_snark" ) && ( (CSqueakGrenade *) entity )->m_bNestAlly;
+}
+
 void CSqueakGrenade :: Killed( entvars_t *pevAttacker, int iGib )
 {
 	pev->model = iStringNull;// make invisible
@@ -148,18 +159,16 @@ void CSqueakGrenade :: Killed( entvars_t *pevAttacker, int iGib )
 	// play squeek blast
 	EMIT_SOUND_DYN(ENT(pev), CHAN_ITEM, "squeek/sqk_blast1.wav", 1, 0.5, 0, PITCH_NORM);	
 
-	CSoundEnt::InsertSound ( bits_SOUND_COMBAT, pev->origin, SMALL_EXPLOSION_VOLUME, 3.0 );
+	CSoundEnt::InsertSound ( bits_SOUND_COMBAT, pev->origin, SMALL_EXPLOSION_VOLUME, 3.0, this );
 
 	UTIL_BloodDrips( pev->origin, g_vecZero, BloodColor(), 80 );
 
-	if (m_hOwner != NULL)
-		RadiusDamage ( pev, m_hOwner->pev, pev->dmg, CLASS_NONE, DMG_BLAST );
+	CBaseEntity *pOwner = pev->owner ? Instance( pev->owner ) : NULL;
+
+	if ( pOwner )
+		RadiusDamage ( pev, pOwner->pev, pev->dmg, CLASS_NONE, DMG_BLAST );
 	else
 		RadiusDamage ( pev, pev, pev->dmg, CLASS_NONE, DMG_BLAST );
-
-	// reset owner so death message happens
-	if (m_hOwner != NULL)
-		pev->owner = m_hOwner->edict();
 
 	CBaseMonster :: Killed( pevAttacker, GIB_ALWAYS );
 }
@@ -204,7 +213,7 @@ void CSqueakGrenade::HuntThink( void )
 		pev->velocity = pev->velocity * 0.9;
 		pev->velocity.z += 8.0;
 	}
-	else if (pev->movetype = MOVETYPE_FLY)
+	else if (pev->movetype == MOVETYPE_FLY)
 	{
 		pev->movetype = MOVETYPE_BOUNCE;
 	}
@@ -236,7 +245,7 @@ void CSqueakGrenade::HuntThink( void )
 	if ((m_flDie - gpGlobals->time <= 0.5) && (m_flDie - gpGlobals->time >= 0.3))
 	{
 		EMIT_SOUND_DYN(ENT(pev), CHAN_VOICE, "squeek/sqk_die1.wav", 1, ATTN_NORM, 0, 100 + RANDOM_LONG(0,0x3F));
-		CSoundEnt::InsertSound ( bits_SOUND_COMBAT, pev->origin, 256, 0.25 );
+		CSoundEnt::InsertSound ( bits_SOUND_COMBAT, pev->origin, 256, 0.25, this );
 	}
 
 	// higher pitch as squeeker gets closer to detonation time
@@ -298,11 +307,11 @@ void CSqueakGrenade::SuperBounceTouch( CBaseEntity *pOther )
 	TraceResult tr = UTIL_GetGlobalTrace( );
 
 	// don't hit the guy that launched this grenade
-	if ( pev->owner && pOther->edict() == pev->owner )
+	if ( m_hOwner && pOther == m_hOwner )
 		return;
 
 	// at least until we've bounced once
-	pev->owner = NULL;
+	m_hOwner = NULL;
 
 	pev->angles.x = 0;
 	pev->angles.z = 0;
@@ -326,9 +335,18 @@ void CSqueakGrenade::SuperBounceTouch( CBaseEntity *pOther )
 			{
 				// ALERT( at_console, "hit enemy\n");
 				ClearMultiDamage( );
-				pOther->TraceAttack(pev, sk_snark_dmg_bite.value, gpGlobals->v_forward, &tr, DMG_SLASH );
-				if (m_hOwner != NULL)
-					ApplyMultiDamage( pev, m_hOwner->pev );
+
+				float flDamage = sk_snark_dmg_bite.value;
+
+				if ( pev->dmg != sk_snark_dmg_pop.value )
+					flDamage = pev->dmg * 2;
+
+				pOther->TraceAttack(pev, flDamage, gpGlobals->v_forward, &tr, DMG_SLASH );
+
+				CBaseEntity *pOwner = pev->owner ? Instance( pev->owner ) : NULL;
+
+				if ( pOwner && pOwner->IsPlayer() )
+					ApplyMultiDamage( pev, pOwner->pev );
 				else
 					ApplyMultiDamage( pev, pev );
 
@@ -370,12 +388,12 @@ void CSqueakGrenade::SuperBounceTouch( CBaseEntity *pOther )
 			EMIT_SOUND_DYN(ENT(pev), CHAN_VOICE, "squeek/sqk_hunt2.wav", 1, ATTN_NORM, 0, (int)flpitch);
 		else 
 			EMIT_SOUND_DYN(ENT(pev), CHAN_VOICE, "squeek/sqk_hunt3.wav", 1, ATTN_NORM, 0, (int)flpitch);
-		CSoundEnt::InsertSound ( bits_SOUND_COMBAT, pev->origin, 256, 0.25 );
+		CSoundEnt::InsertSound ( bits_SOUND_COMBAT, pev->origin, 256, 0.25, this );
 	}
 	else
 	{
 		// skittering sound
-		CSoundEnt::InsertSound ( bits_SOUND_COMBAT, pev->origin, 100, 0.1 );
+		CSoundEnt::InsertSound ( bits_SOUND_COMBAT, pev->origin, 100, 0.1, this );
 	}
 
 	m_flNextBounceSoundTime = gpGlobals->time + 0.5;// half second.
@@ -509,11 +527,11 @@ void CSqueak::PrimaryAttack( void )
 	SendWeaponAnim( SQUEAK_THROW, 0, 0 );
 	m_hPlayer->SetAnimation( PLAYER_ATTACK1 );
 
-	CSqueakGrenade *pSqueak = (CSqueakGrenade *) CBaseEntity::Create( "monster_snark", g_vecZero, m_hPlayer->pev->v_angle, false, m_hPlayer->edict() );
+	CSqueakGrenade *pSqueak = (CSqueakGrenade *) CBaseEntity::Create( "monster_snark", tr.vecEndPos, m_hPlayer->pev->v_angle, false, m_hPlayer->edict() );
 			pSqueak->pev->velocity = gpGlobals->v_forward * 200 + m_hPlayer->pev->velocity;
 	pSqueak->SetClassification( m_hPlayer->Classify() );
 	pSqueak->m_bNestAlly = true;
-	pSqueak->pev->spawnflags = 1;
+	pSqueak->pev->iuser2 = 1;
 
 	if ( m_flCustomDmg > 0.0f )
 	{
@@ -593,7 +611,7 @@ void CSqueak::SecondaryAttack( void )
 
 	m_hPlayer->m_hChumtoad = chumtoad;
 	chumtoad->Spawn();
-	chumtoad->pev->spawnflags = 1;
+	chumtoad->pev->iuser2 = 1;
 	m_flNextSecondaryAttack = gpGlobals->time + 1.0f;
 }
 

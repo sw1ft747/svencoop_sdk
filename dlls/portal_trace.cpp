@@ -45,7 +45,7 @@ void P_TracePortal( const Vector &start, const Vector &direction, float distance
 			if ( portal && portal->IsActive() && portal->GetPortalMode() == PORTAL_PORTAL &&
 			     portal->IsShootThroughEnabled() )
 			{
-				P_TraceSurface( portal->edict(), portal, traceStart, traceDirection, hitDistance, portalTrace );
+				P_TraceSurface( trace.pHit, portal, traceStart, traceDirection, hitDistance, portalTrace );
 			}
 		}
 

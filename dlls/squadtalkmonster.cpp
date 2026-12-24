@@ -32,7 +32,7 @@ TYPEDESCRIPTION CSquadTalkMonster::m_SaveData[] = {
 	DEFINE_FIELD( CSquadTalkMonster, m_hTalkTarget, FIELD_EHANDLE )
 };
 
-IMPLEMENT_SAVERESTORE( CSquadTalkMonster, CSquadMonster );
+IMPLEMENT_SAVERESTORE( CSquadTalkMonster, CBaseMonster );
 
 static Task_t tlSquadTalkIdleResponse[] = {
 	{ TASK_SET_ACTIVITY, (float) ACT_IDLE },
