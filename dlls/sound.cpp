@@ -1247,9 +1247,11 @@ env_sound_Think_slow:
 //
 void CEnvSound :: Spawn( )
 {
+	SetUse( &CEnvSound::Use );
+
 	if ( m_flRadius != 0 && !( pev->spawnflags & SF_ENVSOUND_START_OFF ) )
 	{
-		SetThink( NULL );
+		SetThink( &CEnvSound::Think );
 		pev->nextthink = gpGlobals->time + 0.1;
 	}
 	else
@@ -1942,15 +1944,7 @@ void TEXTURETYPE_Init()
 
 char TEXTURETYPE_Find(char *name)
 {
-	// CONSIDER: pre-sort texture names and perform faster binary search here
-
-	for (int i = 0; i < gcTextures; i++)
-	{
-		if (!strnicmp(name, &(grgszTextureName[i][0]), CBTEXTURENAMEMAX-1))
-			return (grgchTextureType[i]);
-	}
-
-	return CHAR_TEX_CONCRETE;
+	return CServer_SoundEngine::GetSoundEngine()->m_Materials.FindMaterialType( name );
 }
 
 // play a strike sound based on the texture that was hit by the attack traceline.  VecSrc/VecEnd are the
@@ -2005,8 +1999,8 @@ float TEXTURETYPE_PlaySound(TraceResult *ptr,  Vector vecSrc, Vector vecEnd, int
 			if (*pTextureName == '{' || *pTextureName == '!' || *pTextureName == '~' || *pTextureName == ' ')
 				pTextureName++;
 			// '}}'
-			strcpy(szbuffer, pTextureName);
-			szbuffer[CBTEXTURENAMEMAX - 1] = 0;
+			strncpy(szbuffer, pTextureName, sizeof(szbuffer) - 1);
+			szbuffer[MAX_MATERIAL_NAME - 1] = 0;
 				
 			// ALERT ( at_console, "texture hit: %s\n", szbuffer);
 
@@ -2193,7 +2187,7 @@ void CSpeaker :: Precache( void )
 }
 void CSpeaker :: SpeakerThink( void )
 {
-	const char* szSoundFile;
+	const char* szSoundFile = NULL;
 	float flvolume = pev->health * 0.1;
 	float flattenuation = 0.3;
 	int flags = 0;
@@ -2228,7 +2222,7 @@ void CSpeaker :: SpeakerThink( void )
 	} else
 		szSoundFile = STRING(pev->message);
 	
-	if (szSoundFile[0] == '!')
+	if (!m_preset && szSoundFile[0] == '!')
 	{
 		// play single sentence, one shot
 		UTIL_EmitAmbientSound ( ENT(pev), pev->origin, szSoundFile, 

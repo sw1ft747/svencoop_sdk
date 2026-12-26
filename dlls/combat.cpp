@@ -64,7 +64,7 @@ void CGib :: LimitVelocity( void )
 	if ( length > 1500.0 )
 		pev->velocity = pev->velocity.Normalize() * 1500;		// This should really be sv_maxvelocity * 0.75 or something
 
-	if ( pev->waterlevel > 0 )
+	if ( pev->waterlevel > WATERLEVEL_DRY )
 		pev->velocity = pev->velocity * 0.33;
 
 	pev->movetype = MOVETYPE_TOSS;
@@ -217,7 +217,7 @@ void CGib :: SpawnRandomGibs( entvars_t *pevVictim, int cGibs, int human )
 	velocity.y += RANDOM_FLOAT ( -0.25, 0.25 );
 	velocity.z += RANDOM_FLOAT ( -0.25, 0.25 );
 
-	velocity = velocity * RANDOM_FLOAT ( 320, 400 );
+	velocity = velocity * RANDOM_FLOAT ( 300, 400 );
 
 			if ( pevVictim->health > -50)
 			{
@@ -377,7 +377,7 @@ Activity CBaseMonster :: GetDeathActivity ( void )
 
 
 	// dying in deep water or thrown by a blast: always pick a directional death
-	if ( pev->waterlevel > 1 || m_fDeathKnockback )
+	if ( pev->waterlevel > WATERLEVEL_FEET || m_fDeathKnockback )
 	{
 		fTriedDirection = TRUE;
 
@@ -421,7 +421,7 @@ Activity CBaseMonster :: GetDeathActivity ( void )
 	}
 
 	// No room checks for underwater or blast deaths
-	if ( pev->waterlevel > 1 || m_fDeathKnockback )
+	if ( pev->waterlevel > WATERLEVEL_FEET || m_fDeathKnockback )
 		return deathActivity;
 
 	if ( deathActivity == ACT_DIEFORWARD )
@@ -601,7 +601,7 @@ void CBaseMonster::FloatInWater( void )
 	if ( CVAR_GET_FLOAT( "sv_gravity" ) == 0 )
 		return;
 
-	if ( pev->waterlevel > 0 )
+	if ( pev->waterlevel > WATERLEVEL_DRY )
 	{
 		if ( pev->movetype == MOVETYPE_NONE )
 			return;
@@ -799,7 +799,7 @@ void CBaseMonster :: Killed( entvars_t *pevAttacker, int iGib )
 		g_MonsterKilledHook.Call( 0, this, pevAttacker ? CBaseEntity::Instance( pevAttacker ) : NULL, iGib );
 
 	pev->gaitsequence = 255;
-	m_LastHitGroup = HITGROUP_GENERIC;
+	m_GaitActivity = ACT_RESET;
 
 	if ( HasMemory( bits_MEMORY_KILLED ) )
 	{
@@ -911,7 +911,7 @@ void CBaseEntity :: SUB_StartFadeOut ( void )
 	}
 
 	if ( !m_fCanFadeStart
-		&& ( ( ( pev->flags & FL_ONGROUND ) && pev->velocity == g_vecZero && pev->waterlevel < 2 )
+		&& ( ( ( pev->flags & FL_ONGROUND ) && pev->velocity == g_vecZero && pev->waterlevel < WATERLEVEL_WAIST )
 			|| gpGlobals->time > m_flMaximumFadeWait ) )
 	{
 		m_fCanFadeStart = true;
@@ -1260,7 +1260,7 @@ int CBaseMonster :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker,
 
 	if ( pev->health <= 0 )
 	{
-		if ( !( bitsDamageType & ( DMG_BLAST | DMG_BUCKSHOT ) ) || pev->movetype == MOVETYPE_FLY || pev->waterlevel != 0 )
+		if ( !( bitsDamageType & ( DMG_BLAST | DMG_BUCKSHOT ) ) || pev->movetype == MOVETYPE_FLY || pev->waterlevel != WATERLEVEL_DRY )
 		{
 			m_fDeathKnockback = false;
 		}
@@ -1272,7 +1272,7 @@ int CBaseMonster :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker,
 			&& !FClassnameIs( pev, "monster_shocktrooper" )
 			&& !FClassnameIs( pev, "monster_barnacle" ) )
 		{
-			float flForce = DamageForce( flDamage, bitsDamageType );
+			float flForce = (int)DamageForce( flDamage, bitsDamageType );
 
 			if ( bitsDamageType & DMG_BLAST )
 				flForce = V_max( 256.0f, flForce );
@@ -1315,7 +1315,7 @@ int CBaseMonster :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker,
 		BOOL isPlayer = IsPlayer();
 		if ( ( bitsDamageType & ( DMG_BLAST | DMG_BUCKSHOT ) ) && !isPlayer )
 		{
-			float flForce = DamageForce( flDamage, bitsDamageType );
+			float flForce = (int)DamageForce( flDamage, bitsDamageType );
 
 			if ( bitsDamageType & DMG_ENERGYBEAM )
 				flForce = V_min( 256.0f, flForce );
@@ -1485,9 +1485,9 @@ void RadiusDamage( Vector vecSrc, entvars_t *pevInflictor, entvars_t *pevAttacke
 			}
 
 			// blast's don't tavel into or out of water
-			if (bInWater && pEntity->pev->waterlevel == 0)
+			if (bInWater && pEntity->pev->waterlevel == WATERLEVEL_DRY)
 				continue;
-			if (!bInWater && pEntity->pev->waterlevel == 3)
+			if (!bInWater && pEntity->pev->waterlevel == WATERLEVEL_HEAD)
 				continue;
 
 			vecSpot = pEntity->BodyTarget( vecSrc );
@@ -1706,8 +1706,8 @@ bool CBaseEntity :: FVisible ( CBaseEntity *pEntity, bool fIgnoreGlass )
 		return FALSE;
 
 	// don't look through water
-	if ((pev->waterlevel != 3 && pEntity->pev->waterlevel == 3) 
-		|| (pev->waterlevel == 3 && pEntity->pev->waterlevel == 0))
+	if ((pev->waterlevel != WATERLEVEL_HEAD && pEntity->pev->waterlevel == WATERLEVEL_HEAD) 
+		|| (pev->waterlevel == WATERLEVEL_HEAD && pEntity->pev->waterlevel == WATERLEVEL_DRY))
 		return FALSE;
 
 	// a monster walking up to man a tank sees through the tank's eye
@@ -2058,6 +2058,10 @@ void CBaseEntity::FireBullets(ULONG cShots, Vector vecTracerSrc, Vector vecDirSh
 		{
 			for ( unsigned int i = 0; i < tr.m_Steps.size(); i++ )
 			{
+				// without a tracer only the last step is sent
+				if ( !DrawTracer && i + 1 != tr.m_Steps.size() )
+					continue;
+
 				PortalTraceStep *step = tr.m_Steps[ i ];
 
 				( *g_engfuncs.pfnMessageBegin )( MSG_PVS, gmsgTracerDecal, step->m_vecStart, NULL );

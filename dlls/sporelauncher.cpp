@@ -28,8 +28,6 @@
 #include "playerammo.h"
 #include "sporegrenade.h"
 
-#define SF_ITEM_TOUCH_ONLY		128
-#define SF_ITEM_USE_WITHOUT_LOS	512
 
 #undef PRECACHE_MODEL
 #define PRECACHE_MODEL( path ) UTIL_PrecacheModel( this, path )

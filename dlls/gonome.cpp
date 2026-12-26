@@ -3,6 +3,7 @@
 #include "cbase.h"
 #include "monsters.h"
 #include "schedule.h"
+#include "nodes.h"
 #include "soundent.h"
 #include "decals.h"
 #include "weapons.h"
@@ -14,11 +15,20 @@ extern cvar_t sk_gonome_dmg_one_slash;
 extern cvar_t sk_gonome_dmg_guts;
 extern cvar_t sk_gonome_dmg_one_bite;
 
+#define GONOME_AE_SLASH_RIGHT	( 1 )
+#define GONOME_AE_SLASH_LEFT	( 2 )
+#define GONOME_AE_SPIT			( 3 )
+#define GONOME_AE_THROW			( 4 )
+#define GONOME_AE_BITE1			( 19 )
+#define GONOME_AE_BITE2			( 20 )
+#define GONOME_AE_BITE3			( 21 )
+#define GONOME_AE_BITE4			( 22 )
+
 LINK_ENTITY_TO_CLASS( monster_gonome, CGonome );
 LINK_ENTITY_TO_CLASS( monster_gonome_dead, CGonomeDead );
 LINK_ENTITY_TO_CLASS( gonomespit, CGonomeSpit );
 
-enum { SCHED_GONOME_EAT = 59 };
+enum { SCHED_GONOME_EAT = LAST_COMMON_SCHEDULE + 2 };
 
 static const char *gonomeAlertSounds[] =
 {
@@ -277,17 +287,22 @@ void CGonome::SetYawSpeed( void )
 
 int CGonome::ISoundMask( void )
 {
-	return 95;
+	return bits_SOUND_WORLD |
+			bits_SOUND_COMBAT |
+			bits_SOUND_CARCASS |
+			bits_SOUND_MEAT |
+			bits_SOUND_GARBAGE |
+			bits_SOUND_PLAYER;
 }
 
 void CGonome::HandleAnimEvent( MonsterEvent_t *event )
 {
 	int pitch = RANDOM_LONG( 0, 10 ) + 100;
 
-	if ( event->event == 1 || event->event == 2 || ( event->event >= 19 && event->event <= 22 ) )
+	if ( event->event == GONOME_AE_SLASH_RIGHT || event->event == GONOME_AE_SLASH_LEFT || ( event->event >= GONOME_AE_BITE1 && event->event <= GONOME_AE_BITE4 ) )
 	{
-		bool bite = event->event >= 19;
-		int damageType = event->event == 1 ? DMG_CLUB | DMG_ALWAYSGIB : DMG_SLASH;
+		bool bite = event->event >= GONOME_AE_BITE1;
+		int damageType = event->event == GONOME_AE_SLASH_RIGHT ? DMG_CLUB | DMG_ALWAYSGIB : DMG_SLASH;
 		CBaseEntity *hit = CheckTraceHullAttack( bite ? 30 : 85,
 			(int) ( bite ? sk_gonome_dmg_one_bite.value : sk_gonome_dmg_one_slash.value ), damageType );
 
@@ -301,7 +316,7 @@ void CGonome::HandleAnimEvent( MonsterEvent_t *event )
 
 		if ( ( hit->pev->flags & FL_CLIENT ) || ( ( hit->pev->flags & FL_MONSTER ) && hit->pev->movetype != MOVETYPE_FLY ) )
 		{
-			if ( event->event == 1 )
+			if ( event->event == GONOME_AE_SLASH_RIGHT )
 			{
 				hit->pev->punchangle.z = -20;
 				hit->pev->punchangle.x = 20;
@@ -324,7 +339,7 @@ void CGonome::HandleAnimEvent( MonsterEvent_t *event )
 
 	switch ( event->event )
 	{
-	case 3:
+	case GONOME_AE_SPIT:
 	{
 		Vector position( 0, 0, 0 ), angles( 0, 0, 0 );
 
@@ -332,7 +347,7 @@ void CGonome::HandleAnimEvent( MonsterEvent_t *event )
 		SpawnBlood( position, BLOOD_COLOR_RED, 40 );
 		break;
 	}
-	case 4:
+	case GONOME_AE_THROW:
 	{
 		Vector position( 0, 0, 0 ), angles( 0, 0, 0 );
 
@@ -363,7 +378,7 @@ void CGonome::IdleSound( void )
 {
 	static const char *sounds[] = { "gonome/gonome_idle1.wav", "gonome/gonome_idle2.wav", "gonome/gonome_idle3.wav" };
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 1, 0.7f, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 1, 0.7f, 0, PITCH_NORM );
 }
 
 void CGonome::PainSound( void )
@@ -381,7 +396,7 @@ void CGonome::DeathSound( void )
 {
 	static const char *sounds[] = { "gonome/gonome_death2.wav", "gonome/gonome_death3.wav", "gonome/gonome_death4.wav" };
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 1, ATTN_NORM, 0, PITCH_NORM );
 }
 
 void CGonome::AlertSound( void )
@@ -393,7 +408,7 @@ void CGonome::AlertSound( void )
 
 void CGonome::UseSound( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "gonome/gonome_pain1.wav", 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "gonome/gonome_pain1.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 }
 
 void CGonome::UnUseSound( void )
@@ -634,7 +649,7 @@ void CGonome::SetActivity( Activity activity )
 	if ( activity == ACT_RANGE_ATTACK1 )
 	{
 		sequence = LookupSequence( "attack3" );
-		EMIT_SOUND_DYN( edict(), CHAN_VOICE, "gonome/gonome_eat.wav", 1, 2, 0, 100 );
+		EMIT_SOUND_DYN( edict(), CHAN_VOICE, "gonome/gonome_eat.wav", 1, ATTN_IDLE, 0, PITCH_NORM );
 	}
 	else if ( activity == ACT_MELEE_ATTACK1 || activity == ACT_MELEE_ATTACK2 )
 	{
@@ -643,7 +658,7 @@ void CGonome::SetActivity( Activity activity )
 		sequence = LookupSequence( second ? "attack2" : "attack1" );
 
 		if ( m_hEnemy != NULL && m_hEnemy->IsAlive() )
-			EMIT_SOUND_DYN( edict(), CHAN_VOICE, second ? "gonome/gonome_melee2.wav" : "gonome/gonome_melee1.wav", 1, ATTN_NORM, 0, 100 );
+			EMIT_SOUND_DYN( edict(), CHAN_VOICE, second ? "gonome/gonome_melee2.wav" : "gonome/gonome_melee1.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 		else
 			IdleSound();
 	}
@@ -683,7 +698,7 @@ int CGonome::IgnoreConditions( void )
 
 BOOL CGonome::FValidateHintType( short type )
 {
-	if ( type == 10 )
+	if ( type == HINT_WORLD_HUMAN_BLOOD )
 		return TRUE;
 
 	ALERT( at_aiconsole, "Couldn't validate hint type" );

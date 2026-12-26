@@ -52,6 +52,8 @@
 #include "teamplay_gamerules.h"
 #include "monsters.h"
 #include "talkmonster.h"
+#include "squadtalkmonster.h"
+#include "osprey.h"
 
 #define MAX_MAP_GAME_VERSION	SVEN_GAME_VERSION_NUMBER
 
@@ -183,11 +185,11 @@ void CDecal :: TriggerDecal ( CBaseEntity *pActivator, CBaseEntity *pCaller, USE
 		WRITE_COORD( pev->origin.x );
 		WRITE_COORD( pev->origin.y );
 		WRITE_COORD( pev->origin.z );
-		WRITE_SHORT( (int)pev->skin );
-		entityIndex = (short)ENTINDEX(trace.pHit);
+		WRITE_SHORT( V_min( V_max( pev->skin, 0 ), 32767 ) );
+		entityIndex = V_min( V_max( ENTINDEX(trace.pHit), 0 ), 32767 );
 		WRITE_SHORT( entityIndex );
 		if ( entityIndex )
-			WRITE_SHORT( (int)VARS(trace.pHit)->modelindex );
+			WRITE_SHORT( V_min( V_max( VARS(trace.pHit)->modelindex, 0 ), 32767 ) );
 	MESSAGE_END();
 
 	SetThink( &CDecal::SUB_Remove );
@@ -202,7 +204,7 @@ void CDecal :: StaticDecal( void )
 
 	UTIL_TraceLine( pev->origin - Vector(5,5,5), pev->origin + Vector(5,5,5),  ignore_monsters, ENT(pev), &trace );
 
-	entityIndex = (short)ENTINDEX(trace.pHit);
+	entityIndex = ENTINDEX(trace.pHit);
 	if ( entityIndex )
 		modelIndex = (int)VARS(trace.pHit)->modelindex;
 	else
@@ -443,7 +445,6 @@ LINK_ENTITY_TO_CLASS( worldspawn, CWorld );
 #define SF_WORLD_FORCETEAM	0x0004		// Force teams
 
 extern DLL_GLOBAL bool		g_fGameOver;
-float g_flWeaponCheat;
 
 CWorld *CWorld::GetInstance( void )
 {
@@ -519,11 +520,11 @@ void CWorld::PrecacheStandardWeaponModels( void )
 		if ( strcmp( models.view, gszNoCustomMdl ) )
 			UTIL_PrecacheModel( this, models.view );
 
-		if ( strcmp( models.world, gszNoCustomMdl ) )
-			UTIL_PrecacheModel( this, models.world );
-
 		if ( strcmp( models.player, gszNoCustomMdl ) )
 			UTIL_PrecacheModel( this, models.player );
+
+		if ( strcmp( models.world, gszNoCustomMdl ) )
+			UTIL_PrecacheModel( this, models.world );
 	}
 }
 
@@ -611,7 +612,6 @@ void CWorld :: Spawn( void )
 {
 	SetupEntVars();
 
-	g_fGameOver = FALSE;
 	Precache( );
 
 	if ( g_iMapForGameVersion > MAX_MAP_GAME_VERSION )
@@ -620,19 +620,16 @@ void CWorld :: Spawn( void )
 
 		sprintf( szError, "This map requires game version %d. You can't run it on version %d.\n", g_iMapForGameVersion, MAX_MAP_GAME_VERSION );
 		UTIL_HostError( szError, -1 );
-		return;
 	}
-
-	g_flWeaponCheat = CVAR_GET_FLOAT( "sv_cheats" );  // Is the impulse 101 command allowed?
 }
 
 static const char *g_szMapGenericFiles[] =
 {
-	"maps/%s_skl.cfg",
-	"maps/%s.cfg",
 	"maps/%s.res",
 	"maps/%s.txt",
 	"maps/%s_motd.txt",
+	"maps/%s.cfg",
+	"maps/%s_skl.cfg",
 	"maps/%s.gmr",
 	"maps/%s.gsr",
 };
@@ -654,8 +651,8 @@ void CWorld :: Precache( void )
 			g_engfuncs.pfnPrecacheGeneric( (char *) STRING( ALLOC_STRING( szFile ) ) );
 	}
 
-	PRECACHE_MODEL( "models/error.mdl" );
-	PRECACHE_MODEL( "sprites/error.spr" );
+	PrecacheModel_Intercept( this, "models/error.mdl" );
+	PrecacheModel_Intercept( this, "sprites/error.spr" );
 
 	CVAR_SET_FLOAT( "skill", 2 );
 	CVAR_SET_STRING( "mp_nomedkit", "0" );
@@ -689,11 +686,16 @@ void CWorld :: Precache( void )
 	CServer_SoundEngine::GetSoundEngine()->Precache();
 
 	g_flNextAmbientRefresh = 0;
+	g_fGameOver = FALSE;
+
+	// Old maps may hand out the M16 with its grenades
+	g_iARGrenadesHack = g_iMapForGameVersion < 400 ? 0 : -1;
 
 	// Set up game rules
 	if (g_pGameRules)
 	{
 		delete g_pGameRules;
+		g_pGameRules = NULL;
 	}
 
 	CServer::GetInstance()->MapInit();
@@ -734,15 +736,15 @@ void CWorld :: Precache( void )
 	g_Language = (int)CVAR_GET_FLOAT( "sv_language" );
 	if ( g_Language == LANGUAGE_GERMAN )
 	{
-		PRECACHE_MODEL( "models/germangibs.mdl" );
+		PrecacheModel_Intercept( this, "models/germangibs.mdl" );
 	}
 	else
 	{
-		PRECACHE_MODEL( "models/hgibs.mdl" );
-		PRECACHE_MODEL( "models/agibs.mdl" );
+		PrecacheModel_Intercept( this, "models/hgibs.mdl" );
+		PrecacheModel_Intercept( this, "models/agibs.mdl" );
 	}
 
-	PRECACHE_MODEL( "sprites/muzzleflash_saw.spr" );
+	PrecacheModel_Intercept( this, "sprites/muzzleflash_saw.spr" );
 
 	PrecacheSound_Intercept( this, "weapons/ric1.wav");
 	PrecacheSound_Intercept( this, "weapons/ric2.wav");
@@ -864,6 +866,10 @@ void CWorld :: Precache( void )
 		m_pSoundReplacementMap = CMap::GetInstance()->GetSoundReplacementMap( STRING( g_szSoundReplacement ), true );
 
 	CTalkMonster::g_talkWaitTime = 0;
+	CSquadTalkMonster::g_talkWaitTime = 0;
+	CSquadTalkMonster::g_talkWaitTimeEvil = 0;
+
+	COsprey::InitializePreData();
 
 	CString mapPath;
 	CMemory<unsigned int> mapData;
@@ -998,7 +1004,7 @@ void CWorld :: KeyValue( KeyValueData *pkvd )
 		}
 		pkvd->fHandled = TRUE;
 	}
-	else
+	else if ( !CMap::GetInstance()->KeyValue( pkvd->szKeyName, pkvd->szValue ) )
 		CBaseEntity::KeyValue( pkvd );
 
 	WeaponModelKey( pkvd );

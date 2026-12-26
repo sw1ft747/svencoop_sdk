@@ -22,9 +22,6 @@
 #include "particle_effects.h"
 #include "IClient.h"
 
-#include "particleman.h"
-extern IParticleMan *g_pParticleMan;
-
 void Game_AddObjects( void );
 
 extern vec3_t v_origin;
@@ -551,13 +548,6 @@ void DLLEXPORT HUD_TempEntUpdate (
 	int			i;
 	TEMPENTITY	*pTemp, *pnext, *pprev;
 	float		gravity, gravitySlow, life, fastFreq;
-
-	Vector		vAngles;
-
-	gEngfuncs.GetViewAngles( (float*)vAngles );
-
-	if ( g_pParticleMan )
-		 g_pParticleMan->SetVariables( cl_gravity, vAngles );
 
 	// in order to have tents collide with players, we have to run the player prediction code so
 	// that the client has the player list. We run this code once when we detect any COLLIDEALL

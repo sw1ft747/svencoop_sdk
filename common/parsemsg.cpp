@@ -173,94 +173,16 @@ float READ_HIRESANGLE( void )
 	return (float)(READ_SHORT() * (360.0/65536));
 }
 
+void READ_ANGLES( float *angles )
+{
+	angles[0] = READ_ANGLE();
+	angles[1] = READ_ANGLE();
+	angles[2] = READ_ANGLE();
+}
+
 void READ_VECTOR( float *vec )
 {
 	vec[0] = READ_COORD();
 	vec[1] = READ_COORD();
 	vec[2] = READ_COORD();
 }
-
-//--------------------------------------------------------------------------------------------------------------
-BufferWriter::BufferWriter()
-{
-	Init( NULL, 0 );
-}
-
-//--------------------------------------------------------------------------------------------------------------
-BufferWriter::BufferWriter( unsigned char *buffer, int bufferLen )
-{
-	Init( buffer, bufferLen );
-}
-
-//--------------------------------------------------------------------------------------------------------------
-void BufferWriter::Init( unsigned char *buffer, int bufferLen )
-{
-	m_overflow = false;
-	m_buffer = buffer;
-	m_remaining = bufferLen;
-	m_overallLength = bufferLen;
-}
-
-//--------------------------------------------------------------------------------------------------------------
-void BufferWriter::WriteByte( unsigned char data )
-{
-	if (!m_buffer || !m_remaining)
-	{
-		m_overflow = true;
-		return;
-	}
-
-	*m_buffer = data;
-	++m_buffer;
-	--m_remaining;
-}
-
-//--------------------------------------------------------------------------------------------------------------
-void BufferWriter::WriteLong( int data )
-{
-	if (!m_buffer || m_remaining < 4)
-	{
-		m_overflow = true;
-		return;
-	}
-
-	m_buffer[0] = data&0xff;
-	m_buffer[1] = (data>>8)&0xff;
-	m_buffer[2] = (data>>16)&0xff;
-	m_buffer[3] = data>>24;
-	m_buffer += 4;
-	m_remaining -= 4;
-}
-
-//--------------------------------------------------------------------------------------------------------------
-void BufferWriter::WriteString( const char *str )
-{
-	if (!m_buffer || !m_remaining)
-	{
-		m_overflow = true;
-		return;
-	}
-
-	if (!str)
-		str = "";
-
-	int len = strlen(str)+1;
-	if ( len > m_remaining )
-	{
-		m_overflow = true;
-		str = "";
-		len = 1;
-	}
-
-	strcpy((char *)m_buffer, str);
-	m_remaining -= len;
-	m_buffer += len;
-}
-
-//--------------------------------------------------------------------------------------------------------------
-int BufferWriter::GetSpaceUsed()
-{
-	return m_overallLength - m_remaining;
-}
-
-//--------------------------------------------------------------------------------------------------------------

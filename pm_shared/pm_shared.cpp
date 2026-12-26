@@ -303,7 +303,7 @@ void CPlayerMove::PlayStepSound(int step, float volume, bool force)
 void CPlayerMove::GenericSplashSearch(void)
 {
 #ifdef CLIENT_DLL
-	if (Length(pmove->velocity) > 150 && pmove->waterlevel > 0 && pmove->waterlevel != 3)
+	if (Length(pmove->velocity) > 150 && pmove->waterlevel > WATERLEVEL_DRY && pmove->waterlevel != WATERLEVEL_HEAD)
 	{
 		vec3_t origin;
 
@@ -1002,7 +1002,7 @@ void CPlayerMove::WalkMove ()
 	}
 
 	if (oldonground == -1 &&   // Don't walk up stairs if not on ground.
-		pmove->waterlevel  == 0)
+		pmove->waterlevel  == WATERLEVEL_DRY)
 		return;
 
 	if (pmove->waterjumptime)         // If we are jumping out of water, don't do anything more.
@@ -1342,7 +1342,7 @@ void CPlayerMove::AirMove (void)
 
 qboolean CPlayerMove::InWater( void )
 {
-	return ( pmove->waterlevel > 1 );
+	return ( pmove->waterlevel > WATERLEVEL_FEET );
 }
 
 /*
@@ -1415,7 +1415,7 @@ qboolean CPlayerMove::CheckWater ()
 		}
 	}
 
-	return pmove->waterlevel > 1;
+	return pmove->waterlevel > WATERLEVEL_FEET;
 }
 
 /*
@@ -1466,7 +1466,7 @@ void CPlayerMove::CategorizePosition (void)
 			// Then we are not in water jump sequence
 			pmove->waterjumptime = 0;
 			// If we could make the move, drop us down that 1 pixel
-			if (pmove->waterlevel < 2 && !tr.startsolid && !tr.allsolid)
+			if (pmove->waterlevel < WATERLEVEL_WAIST && !tr.startsolid && !tr.allsolid)
 				VectorCopy (tr.endpos, pmove->origin);
 		}
 
@@ -2397,7 +2397,7 @@ void CPlayerMove::Jump (void)
 	}
 
 	// If we are in the water most of the way...
-	if (pmove->waterlevel >= 2)
+	if (pmove->waterlevel >= WATERLEVEL_WAIST)
 	{	// swimming, not jumping
 		pmove->onground = -1;
 
@@ -2576,7 +2576,7 @@ void CPlayerMove::CheckFalling(void)
 	{
 		bool bLanded = true;
 
-		if (pmove->waterlevel <= 0)
+		if (pmove->waterlevel <= WATERLEVEL_DRY)
 		{
 			if (pmove->flFallVelocity > PLAYER_MAX_SAFE_FALL_SPEED)
 			{
@@ -2847,9 +2847,9 @@ void CPlayerMove::FullWalkMove( void )
 
 	// If we are swimming in the water, see if we are nudging against a place we can jump up out
 	//  of, and, if so, start out jump.  Otherwise, if we are not moving up, then reset jump timer to 0
-	if ( pmove->waterlevel >= 2 )
+	if ( pmove->waterlevel >= WATERLEVEL_WAIST )
 	{
-		if ( pmove->waterlevel == 2 )
+		if ( pmove->waterlevel == WATERLEVEL_WAIST )
 		{
 			CheckWaterJump();
 		}

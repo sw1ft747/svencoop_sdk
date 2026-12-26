@@ -52,8 +52,10 @@ private:
 
 	float  m_flNextGrenadeCheck;
 	float  m_flNextPainTime;
+	int    m_iUnknown668;
 	float  m_flHealthScale;
 	float  m_flNextAmmoRecharge;
+	int    m_iUnknown674;
 	float  m_flMuzzleSprite;
 
 	Vector m_vecTossVelocity;

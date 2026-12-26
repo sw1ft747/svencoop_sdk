@@ -108,8 +108,6 @@ static float s_flCamResetTime;
 
 void CAM_ToThirdPerson(void);
 void CAM_ToFirstPerson(void);
-void CAM_StartMouseMove(void);
-void CAM_EndMouseMove(void);
 void CAM_StartDistance(void);
 void CAM_EndDistance(void);
 
@@ -432,8 +430,6 @@ void CAM_Init( void )
 	gEngfuncs.pfnAddCommand( "-camout", CAM_OutUp );
 	gEngfuncs.pfnAddCommand( "thirdperson", CAM_ToThirdPerson );
 	gEngfuncs.pfnAddCommand( "firstperson", CAM_ToFirstPerson );
-	gEngfuncs.pfnAddCommand( "+cammousemove", CAM_StartMouseMove );
-	gEngfuncs.pfnAddCommand( "-cammousemove", CAM_EndMouseMove );
 	gEngfuncs.pfnAddCommand( "+camdistance", CAM_StartDistance );
 	gEngfuncs.pfnAddCommand( "-camdistance", CAM_EndDistance );
 	gEngfuncs.pfnAddCommand( "snapto", CAM_ToggleSnapto );
@@ -473,7 +469,6 @@ void CAM_ClearStates( void )
 
 	cam_thirdperson = 0;
 	cam_command->value = 0;
-	cam_mousemove=0;
 
 	cam_snapto->value = 0;
 	cam_distancemove = 0;
@@ -485,53 +480,6 @@ void CAM_ClearStates( void )
 	cam_idealpitch->value = viewangles[ PITCH ];
 	cam_idealyaw->value = viewangles[ YAW ];
 	cam_idealdist->value = CAM_MIN_DIST;
-}
-
-//----------------------------------------------------------
-//routines to start the process of moving the cam with the mouse
-//----------------------------------------------------------
-void CAM_StartMouseMove(void)
-{
-	float flSensitivity;
-
-	//only move the cam with mouse if we are in third person.
-	if (CL_IsThirdPerson())
-	{
-		//set appropriate flags and initialize the old mouse position
-		//variables for mouse camera movement
-		if (!cam_mousemove)
-		{
-			cam_mousemove = 1;
-			iMouseInUse = 1;
-
-			SDL_GetCursorPos(&cam_mouse);
-
-			if ((flSensitivity = gHUD.GetSensitivity()) != 0)
-			{
-				cam_old_mouse_x = cam_mouse.x * flSensitivity;
-				cam_old_mouse_y = cam_mouse.y * flSensitivity;
-			}
-			else
-			{
-				cam_old_mouse_x = cam_mouse.x;
-				cam_old_mouse_y = cam_mouse.y;
-			}
-		}
-	}
-	//we are not in 3rd person view..therefore do not allow camera movement
-	else
-	{
-		cam_mousemove = 0;
-		iMouseInUse = 0;
-	}
-}
-
-//the key has been released for camera movement
-//tell the engine that mouse camera movement is off
-void CAM_EndMouseMove(void)
-{
-	cam_mousemove = 0;
-	iMouseInUse = 0;
 }
 
 //----------------------------------------------------------

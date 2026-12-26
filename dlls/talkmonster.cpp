@@ -16,6 +16,8 @@
 #include	"util.h"
 #include	"cbase.h"
 #include	"monsters.h"
+#include	"player.h"
+#include	"observer.h"
 #include	"schedule.h"
 #include	"talkmonster.h"
 #include "squadtalkmonster.h"
@@ -836,7 +838,7 @@ CBaseEntity *CTalkMonster :: FindNearestFriend(BOOL fPlayer)
 			pFriend = UTIL_PlayerByIndex( i );
 
 			// spectators don't count
-			if ( !pFriend || pFriend->pev->iuser1 )
+			if ( !pFriend || ( (CBasePlayer *)pFriend )->GetObserver()->IsObserver() )
 				continue;
 
 			vecCheck = pFriend->pev->origin;
@@ -1142,10 +1144,10 @@ int CTalkMonster :: FIdleSpeak ( void )
 
 		// force friend to answer
 		if ( FClassnameIs( pFriend->pev, "monster_barney" ) ||
-		     FClassnameIs( pFriend->pev, "monster_scientist" ) ||
-		     FClassnameIs( pFriend->pev, "monster_sitting_scientist" ) ||
 		     FClassnameIs( pFriend->pev, "monster_otis" ) ||
-		     FClassnameIs( pFriend->pev, "monster_cleansuit_scientist" ) )
+		     FClassnameIs( pFriend->pev, "monster_scientist" ) ||
+		     FClassnameIs( pFriend->pev, "monster_cleansuit_scientist" ) ||
+		     FClassnameIs( pFriend->pev, "monster_sitting_scientist" ) )
 		{
 			CTalkMonster *pTalkMonster = (CTalkMonster *) pFriend;
 		pTalkMonster->SetAnswerQuestion( this ); // UNDONE: This is EVIL!!!
@@ -1260,7 +1262,7 @@ int CTalkMonster :: TakeDamage( entvars_t* pevInflictor, entvars_t* pevAttacker,
 			CBaseEntity *pFriend = FindNearestFriend(FALSE);
 
 			if (pFriend && pFriend->IsAlive() && pFriend->IsPlayerAlly() == IsPlayerAlly() )
-			pFriend->MyMonsterPointer()->ChangeSchedule( slIdleStopShooting );
+			( (CBaseMonster *)pFriend )->ChangeSchedule( slIdleStopShooting );
 	}
 	return CBaseMonster::TakeDamage(pevInflictor, pevAttacker, flDamage, bitsDamageType);
 }

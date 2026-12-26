@@ -34,7 +34,6 @@
 #undef SET_MODEL
 #define SET_MODEL( entity, model ) SetModel_Intercept( entity, model )
 #define m_bFireOnEmpty m_fFireOnEmpty
-#define m_iSilencerState m_iSpecialState
 #define GLOCK_BODY_PLAIN 0
 #define GLOCK_BODY_SILENCER 1
 #define GLOCK_SILENCER_NONE 0
@@ -177,13 +176,13 @@ void CGlock::SecondaryAttack( void )
 		if ( pev->body == GLOCK_BODY_SILENCER )
 		{
 			SendWeaponAnim( GLOCK_REMOVE_SILENCER, 0, GLOCK_BODY_SILENCER );
-			m_iSilencerState = GLOCK_SILENCER_REMOVE;
+			m_iSpecialState = GLOCK_SILENCER_REMOVE;
 			flDelay = UTIL_WeaponTimeBase() + 1.5;
 		}
 		else
 		{
 			SendWeaponAnim( GLOCK_HOLSTER, 0, GLOCK_BODY_PLAIN );
-			m_iSilencerState = GLOCK_SILENCER_ADD;
+			m_iSpecialState = GLOCK_SILENCER_ADD;
 			flDelay = UTIL_WeaponTimeBase() + 0.3;
 		}
 
@@ -257,7 +256,7 @@ void CGlock::GlockFire( float flSpread, float flCycleTime, bool fUseAutoAim )
 
 bool CGlock::Deploy( void )
 {
-	m_iSilencerState = GLOCK_SILENCER_NONE;
+	m_iSpecialState = GLOCK_SILENCER_NONE;
 #ifndef CLIENT_DLL
 	m_fInZoom = CVAR_GET_FLOAT( "weaponmode_9mmhandgun" ) == 1.0f;
 #endif
@@ -293,29 +292,29 @@ void CGlock::WeaponIdle( void )
 	if ( m_flTimeWeaponIdle > UTIL_WeaponTimeBase() )
 		return;
 
-	if ( m_iSilencerState > GLOCK_SILENCER_NONE )
+	if ( m_iSpecialState > GLOCK_SILENCER_NONE )
 	{
-		if ( m_iSilencerState == GLOCK_SILENCER_ADD )
+		if ( m_iSpecialState == GLOCK_SILENCER_ADD )
 		{
 			pev->body = GLOCK_BODY_SILENCER;
 			SendWeaponAnim( GLOCK_ADD_SILENCER, 0, pev->body );
 
-			m_iSilencerState = GLOCK_SILENCER_NONE;
+			m_iSpecialState = GLOCK_SILENCER_NONE;
 			m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 1.7;
 			return;
 		}
 
-		if ( m_iSilencerState == GLOCK_SILENCER_REMOVE )
+		if ( m_iSpecialState == GLOCK_SILENCER_REMOVE )
 		{
 			pev->body = GLOCK_BODY_PLAIN;
 			SendWeaponAnim( GLOCK_DRAW, 0, pev->body );
 
-			m_iSilencerState = GLOCK_SILENCER_NONE;
+			m_iSpecialState = GLOCK_SILENCER_NONE;
 			m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 0.75;
 			return;
 		}
 
-		m_iSilencerState = GLOCK_SILENCER_NONE;
+		m_iSpecialState = GLOCK_SILENCER_NONE;
 	}
 
 	// only idle if the slid isn't back

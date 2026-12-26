@@ -138,7 +138,7 @@ CParticleUnit CParticleBloodSplurt::DefaultParticle(void)
 	particle.m_flDieTime = gEngfuncs.GetClientTime() + 5.0f;
 	particle.m_flLifeTime = 5.0f;
 	particle.m_flSizeTarget = 30.0f;
-	particle.m_flSizeSpeed = 15.0f;
+	particle.m_flSizeSpeed = 16.0f;
 	return particle;
 }
 
@@ -348,7 +348,7 @@ void CParticleSystem::SystemSpecific(CParticleUnit *particle)
 			particle->m_flSize = fminf(particle->m_flSizeTarget,
 				particle->m_flSize + particle->m_flSizeSpeed * frameTime);
 
-		particle->m_flFrame = fminf(100, particle->m_flFrame + frameTime * particle->m_flFrameRate);
+		particle->m_flFrame = fminf(100, (int)(particle->m_flFrame + frameTime * particle->m_flFrameRate));
 
 		double alphaSpeed;
 
@@ -357,7 +357,7 @@ void CParticleSystem::SystemSpecific(CParticleUnit *particle)
 		else
 			alphaSpeed = particle->m_flAlpha <= 100 ? 150.0 : 350.0;
 
-		particle->m_flAlpha = fmax(0.0, particle->m_flAlpha - frameTime * alphaSpeed);
+		particle->m_flAlpha = fmax(0.0, (int)(particle->m_flAlpha - frameTime * alphaSpeed));
 
 		if (particle->m_flAlpha == 0)
 			particle->m_bActive = false;
@@ -381,19 +381,19 @@ void CParticleSystem::SystemSpecific(CParticleUnit *particle)
 			particle->m_vecAngles.x = 90;
 			particle->m_vecAngles.y = 0;
 			particle->m_flSize += frameTime * 8.0;
-			particle->m_flAlpha = fmax(0.0, particle->m_flAlpha - frameTime * 64.0);
+			particle->m_flAlpha = fmax(0.0, (int)(particle->m_flAlpha - frameTime * 64.0));
 		}
 		else if (particle->m_iFlags & PARTICLE_DROPLET)
 		{
 			particle->m_vecAngles.z += frameTime * 64.0;
 
 			if (particle->m_vecVelocity.z < 0)
-				particle->m_flAlpha = fmax(0.0, particle->m_flAlpha - frameTime * 640.0);
+				particle->m_flAlpha = fmax(0.0, (int)(particle->m_flAlpha - frameTime * 640.0));
 		}
 		else
 		{
 			if (particle->m_vecVelocity.z < 0 && (float)gEngfuncs.GetClientTime() > particle->m_flEffectTime)
-				particle->m_flAlpha = fmax(0.0, particle->m_flAlpha - frameTime * 640.0);
+				particle->m_flAlpha = fmax(0.0, (int)(particle->m_flAlpha - frameTime * 640.0));
 
 			particle->m_vecAngles.x = 0;
 			particle->m_vecAngles.z = 90;
@@ -459,7 +459,7 @@ bool CParticleSystem::SystemSpecificDraw(CParticleUnit *particle)
 		gEngfuncs.pTriAPI->Color4ub((byte)(int)particle->m_vecColor.x,
 			(byte)(int)particle->m_vecColor.y, (byte)(int)particle->m_vecColor.z,
 			(byte)(int)(particle->m_flAlpha / 255.0f));
-		gEngfuncs.pTriAPI->Brightness(255);
+		gEngfuncs.pTriAPI->Brightness(200);
 		gEngfuncs.GetLocalPlayer();
 
 		Vector direction = particle->m_vecVelocity.Normalize();

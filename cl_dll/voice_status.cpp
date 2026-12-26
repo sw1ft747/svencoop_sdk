@@ -392,6 +392,13 @@ void CVoiceStatus::UpdateSpeakerStatus( int entindex, qboolean bTalking )
 {
 	cvar_t *pVoiceLoopback = NULL;
 
+	// Can't do anything when we're not in a level.
+	const char *pLevelName = gEngfuncs.pfnGetLevelName();
+	if ( !pLevelName || !pLevelName[0] )
+	{
+		return;
+	}
+
 	if ( !m_pParentPanel || !*m_pParentPanel )
 	{
 		return;
@@ -404,7 +411,13 @@ void CVoiceStatus::UpdateSpeakerStatus( int entindex, qboolean bTalking )
 		gEngfuncs.pfnConsolePrint( msg );
 	}
 
-	int iLocalPlayerIndex = gEngfuncs.GetLocalPlayer()->index;
+	cl_entity_t *pLocalPlayer = gEngfuncs.GetLocalPlayer();
+	if ( !pLocalPlayer )
+	{
+		return;
+	}
+
+	int iLocalPlayerIndex = pLocalPlayer->index;
 
 	// Is it the local player talking?
 	if ( entindex == -1 )
@@ -734,14 +747,15 @@ void CVoiceStatus::RepositionLabels()
 		pLabel->m_pLabel->getContentSize( textWide, textTall );
 
 		// Don't let it stretch too far across their screen.
-		if( textWide > (ScreenWidth*2)/3 )
-			textWide = (ScreenWidth*2)/3;
+		int maxWide = (ScreenWidth - gHUD.GetBorderSize()*2)*2 / 3;
+		if( textWide > maxWide )
+			textWide = maxWide;
 
 		// Setup the background label to fit everything in.
 		int border = 2;
 		int bgWide = textWide + iconWide + border*3;
 		int bgTall = V_max( textTall, iconTall ) + border*2;
-		pLabel->m_pBackground->setBounds( ScreenWidth - bgWide - 8, y, bgWide, bgTall );
+		pLabel->m_pBackground->setBounds( ScreenWidth - bgWide - gHUD.GetBorderSize(), y, bgWide, bgTall );
 
 		// Put the text at the left.
 		pLabel->m_pLabel->setBounds( border, (bgTall - textTall) / 2, textWide, textTall );

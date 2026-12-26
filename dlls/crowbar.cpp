@@ -70,7 +70,7 @@ void CCrowbar::Spawn( void )
 void CCrowbar::OnCreate( void )
 {
 	CBasePlayerWeapon::OnCreate();
-	m_iBounceMaterial = 1;
+	m_iBounceMaterial = BOUNCE_MATERIAL_METAL;
 }
 
 void CCrowbar::Precache( void )
@@ -421,7 +421,7 @@ void CCrowbar::SecondaryAttack( void )
 		return;
 	}
 
-	if ( m_hPlayer->pev->waterlevel > 0 || m_hPlayer->pev->armorvalue < 3 )
+	if ( m_hPlayer->pev->waterlevel > WATERLEVEL_DRY || m_hPlayer->pev->armorvalue < 3 )
 	{
 		TurnElectricOff();
 		m_flNextSecondaryAttack = gpGlobals->time + 0.5f;
@@ -525,7 +525,7 @@ void CCrowbar::LaunchCrowbar( void )
 	edict_t *owner = m_hPlayer->edict();
 
 	DetachFromPlayer();
-	m_dropType = 1;
+	m_dropType = DROP_PLAYER_CMD;
 	Dropped( this );
 	pev->owner = owner;
 	pev->origin = origin;

@@ -13,6 +13,7 @@
 #include "InventoryRules.h"
 #include "sporegrenade.h"
 #include "squeakgrenade.h"
+#include "nodes.h"
 
 #define SF_KINGPIN_NO_ROUTE_TELEPORT		0x400
 #define SF_TRIGGER_HURT_CLIENTONLYTOUCH	32
@@ -98,7 +99,7 @@ public:
 	int ObjectCaps( void ) { return m_fPlayerAlly ? FCAP_IMPULSE_USE : FCAP_ACROSS_TRANSITION; }
 	int Classify( void ) { return GetClassification( CLASS_ALIEN_MILITARY ); }
 	void SetYawSpeed( void ) { pev->yaw_speed = 100; }
-	BOOL FCanCheckAttacks( void ) { return !HasConditions( bits_COND_ENEMY_OCCLUDED ); }
+	BOOL FCanCheckAttacks( void ) { return !HasConditions( bits_COND_ENEMY_TOOFAR ); }
 	int IgnoreConditions( void ) { return CBaseMonster::IgnoreConditions() | bits_COND_LIGHT_DAMAGE; }
 	BOOL CheckRangeAttack2( float dot, float distance );
 	float GetPointsForDamage( float damage );
@@ -120,6 +121,7 @@ public:
 	void AlertSound( void );
 	void IdleSound( void );
 	void DeathSound( void );
+	void AttackSound( void );
 	CUSTOM_SCHEDULES;
 
 private:
@@ -136,6 +138,10 @@ private:
 	void ChargeEyes( void );
 	void LightningAttack( int eye );
 	void DoShockWave( Vector position, int red, int green, int blue );
+	bool CheckTelefragAttack( float distance );
+	float FindVantagePoint( Vector *position );
+	void AdjustTeleTarget( void );
+	Schedule_t *GetSwitchVantagePointSchedule( void );
 
 	int		m_iBlastSprite;
 	int		m_iShockWaveSprite;
@@ -147,9 +153,11 @@ private:
 	float	m_flTeleportStartTime;
 	bool	m_fTeleportEffect;
 	int		m_iPreviousRoute;
+	int		m_iLastVantageNode;
 
 	EHANDLE	m_hDeflectTarget;
 	EHANDLE	m_hDeflectBeam;
+	int		m_iUnused;	// never read or written
 
 	int		m_iRestoreRenderMode;
 	int		m_iRestoreRenderFX;
@@ -417,7 +425,7 @@ void CKingpin::TraceAttack( entvars_t *attacker, float damage, Vector direction,
 {
 	if ( m_fShieldEnabled )
 	{
-		trace->iHitgroup = 0;
+		trace->iHitgroup = HITGROUP_GENERIC;
 		Vector position = trace->vecEndPos - direction * m_flShieldCharge * 0.0625f;
 
 		MESSAGE_BEGIN( MSG_PVS, gmsgShieldRic, position );
@@ -509,7 +517,7 @@ void CKingpin::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/kingpin.mdl" );
+		SetModel_Intercept( edict(), "models/kingpin.mdl" );
 
 	UTIL_SetSize( pev, Vector( -24, -24, 0 ), Vector( 24, 24, 112 ) );
 	UTIL_SetOrigin( pev, pev->origin );
@@ -520,18 +528,18 @@ void CKingpin::Spawn( void )
 	if ( pev->health == 0 )
 		pev->health = sk_kingpin_health.value;
 
-	m_afCapability |= bits_CAP_RANGE_ATTACK1 | bits_CAP_RANGE_ATTACK2;
+	m_afCapability |= bits_CAP_RANGE_ATTACK2 | bits_CAP_MELEE_ATTACK1;
 	m_flFieldOfView = -1;
 	m_MonsterState = MONSTERSTATE_NONE;
 
 	if ( !m_FormattedName )
-		m_FormattedName = AllocStringLocal( m_fPlayerAlly ? "Friendly Kingpin" : "Kingpin" );
+		m_FormattedName = m_fPlayerAlly ? MAKE_STRING( "Friendly Kingpin" ) : MAKE_STRING( "Kingpin" );
 
 	MonsterInit();
 
 	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::MonsterUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 
@@ -541,6 +549,7 @@ void CKingpin::Spawn( void )
 	m_flTeleportStartTime = 0;
 	m_fTeleportEffect = false;
 	m_iPreviousRoute = -1;
+	m_iLastVantageNode = 0;
 	m_hDeflectTarget = NULL;
 	m_hDeflectBeam = NULL;
 	m_iRestoreRenderMode = pev->rendermode;
@@ -602,7 +611,15 @@ void CKingpin::DeathSound( void )
 	int pitch = GetVoicePitch();
 	float volume = GetSoundVolue();
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pDeathSounds[RANDOM_LONG( 0, ARRAYSIZE( pDeathSounds ) - 1 )], volume, ATTN_IDLE, 0, pitch );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pDeathSounds[RANDOM_LONG( 0, ARRAYSIZE( pDeathSounds ) - 1 )], volume, 0.5f, 0, pitch );
+}
+
+void CKingpin::AttackSound( void )
+{
+	int pitch = GetVoicePitch();
+	float volume = GetSoundVolue();
+
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pAttackSounds[RANDOM_LONG( 0, ARRAYSIZE( pAttackSounds ) - 1 )], volume, ATTN_NORM, 0, pitch );
 }
 
 void CKingpin::RemoveEffects( bool remove )
@@ -671,14 +688,14 @@ bool CKingpin::TryToDetonateTarget( CBaseEntity *target )
 	if ( FClassnameIs( target->pev, "grenade" ) || FClassnameIs( target->pev, "rpg_rocket" ) || FClassnameIs( target->pev, "monster_satchel" ) )
 	{
 		CreateDetBeam( target );
-		dynamic_cast<CGrenade *>( target )->Detonate();
+		static_cast<CGrenade *>( target )->Detonate();
 		return true;
 	}
 
 	if ( FClassnameIs( target->pev, "sporegrenade" ) )
 	{
 		CreateDetBeam( target );
-		dynamic_cast<CSporeGrenade *>( target )->Detonate();
+		static_cast<CSporeGrenade *>( target )->Detonate();
 		return true;
 	}
 
@@ -765,6 +782,119 @@ void CKingpin::ChargeEyes( void )
 	}
 }
 
+bool CKingpin::CheckTelefragAttack( float distance )
+{
+	if ( !m_hEnemy || gpGlobals->time - m_flTeleportStartTime < 10 || !FVisible( m_hEnemy, true ) )
+		return false;
+
+	m_vecTeleportTarget = m_hEnemy->pev->origin;
+
+	if ( m_hEnemy->pev->flags & FL_CLIENT )
+		m_vecTeleportTarget.z = m_hEnemy->pev->absmin.z;
+
+	m_vecTeleportTarget = m_vecTeleportTarget + Vector( 0, 0, 8 );
+	return true;
+}
+
+// Finds a node that sees the enemy's last known position and returns its distance to it, or 0
+float CKingpin::FindVantagePoint( Vector *position )
+{
+	if ( !WorldGraph.m_fGraphPresent || !WorldGraph.m_fGraphPointersSet )
+		return 0;
+
+	Vector center = Center();
+	Vector offset = center - pev->origin;
+	Vector target = m_vecEnemyLKP + offset;
+	Vector direction = ( target - center ).Normalize();
+	float maxDot = -0.5f;
+	int node = 0;
+
+	// Prefer the far side of the enemy, then work back to this side
+	for ( int pass = 0; pass < 4; pass++, maxDot += 0.5f )
+	{
+		for ( int i = 0; i < WorldGraph.m_cNodes; i++ )
+		{
+			node = ( m_iLastVantageNode + i ) % WorldGraph.m_cNodes;
+
+			if ( !( WorldGraph.m_pNodes[node].m_afNodeInfo & bits_NODE_LAND ) )
+				continue;
+
+			Vector vantage = WorldGraph.m_pNodes[node].m_vecOrigin - Vector( 0, 0, 32 ) + offset;
+			Vector delta = target - vantage;
+			float distance = delta.Length();
+			float dot = DotProduct( delta / distance, direction );
+
+			if ( dot > maxDot || dot < maxDot - 0.5f || distance < 256 || distance > 1843.2f )
+				continue;
+
+			TraceResult trace;
+
+			UTIL_TraceLine( center, vantage, ignore_monsters, dont_ignore_glass, edict(), &trace );
+
+			if ( trace.flFraction != 1 )
+				continue;
+
+			UTIL_TraceLine( center, target, ignore_monsters, ignore_glass, edict(), &trace );
+
+			if ( trace.flFraction != 1 )
+				continue;
+
+			m_iLastVantageNode = node + 1;
+
+			if ( position )
+				*position = vantage;
+
+			return distance;
+		}
+	}
+
+	m_iLastVantageNode = node + 1;
+	return 0;
+}
+
+void CKingpin::AdjustTeleTarget( void )
+{
+	float height = pev->size.x * 0.5f + 1;
+	TraceResult trace;
+
+	UTIL_TraceLine( m_vecTeleportTarget, m_vecTeleportTarget - Vector( 0, 0, height ), ignore_monsters, edict(), &trace );
+
+	if ( trace.flFraction < 1 )
+	{
+		UTIL_TraceLine( m_vecTeleportTarget, m_vecTeleportTarget + Vector( 0, 0, pev->size.z + height + 1 ), dont_ignore_monsters, edict(), &trace );
+		m_vecTeleportTarget = m_vecTeleportTarget + Vector( 0, 0, height * trace.flFraction );
+	}
+}
+
+Schedule_t *CKingpin::GetSwitchVantagePointSchedule( void )
+{
+	if ( !m_hEnemy )
+		return NULL;
+
+	Vector position = g_vecZero;
+	float distance = FindVantagePoint( &position );
+
+	if ( distance == 0 )
+		return GetScheduleOfType( SCHED_CHASE_ENEMY );
+
+	if ( distance < 512 && MoveToLocation( ACT_RUN, 0, position ) )
+	{
+		if ( gpGlobals->time - m_flTeleportStartTime < 10 )
+			return slKingpinSimpleMoveToLocation;
+
+		int start = WorldGraph.FindNearestNode( pev->origin, this );
+		int end = WorldGraph.FindNearestNode( position, this );
+
+		if ( start != NO_NODE && end != NO_NODE
+			&& distance * 1.5f > WorldGraph.PathLength( start, end, WorldGraph.HullIndex( this ), m_afCapability ) )
+			return slKingpinSimpleMoveToLocation;
+	}
+
+	m_vecTeleportTarget = position;
+	AdjustTeleTarget();
+	return slKingpinTeleport;
+}
+
 void CKingpin::Move( float interval )
 {
 	if ( !( pev->spawnflags & SF_KINGPIN_NO_ROUTE_TELEPORT ) && m_MonsterState == MONSTERSTATE_COMBAT && m_iPreviousRoute != m_iRouteIndex )
@@ -830,8 +960,8 @@ void CKingpin::HandleAnimEvent( MonsterEvent_t *event )
 			{
 				if ( ( hit->pev->flags & FL_CLIENT ) || ( ( hit->pev->flags & FL_MONSTER ) && hit->pev->movetype != MOVETYPE_FLY ) )
 				{
-					hit->pev->punchangle.x = -20;
-					hit->pev->punchangle.z = 10;
+					hit->pev->punchangle.z = -15;
+					hit->pev->punchangle.x = 10;
 					hit->pev->flags &= ~FL_ONGROUND;
 					hit->pev->velocity = hit->pev->velocity + gpGlobals->v_forward * 100 + gpGlobals->v_up * 200
 						+ gpGlobals->v_right * ( event->event == 1 ? 200 : -200 );
@@ -888,7 +1018,7 @@ void CKingpinTeleportCheck::Spawn( void )
 {
 	pev->solid = SOLID_SLIDEBOX;
 	pev->movetype = MOVETYPE_FLY;
-	UTIL_SetModel( this, STRING( pev->model ) );
+	SetModel_Intercept( edict(), STRING( pev->model ) );
 	pev->effects |= EF_NODRAW;
 	UTIL_SetSize( pev, Vector( -24, -24, 0 ), Vector( 24, 24, 112 ) );
 	UTIL_SetOrigin( pev, pev->origin );
@@ -1124,7 +1254,7 @@ void CKingpinPlasmaBall::Precache( void )
 void CKingpinPlasmaBall::Spawn( void )
 {
 	Precache();
-	UTIL_SetModel( this, "sprites/nhth1.spr" );
+	SetModel_Intercept( edict(), "sprites/nhth1.spr" );
 	pev->movetype = MOVETYPE_FLY;
 	pev->solid = SOLID_BBOX;
 	pev->rendermode = kRenderTransAdd;
@@ -1157,7 +1287,7 @@ void CKingpinPlasmaBall::Spawn( void )
 	WRITE_BYTE( 255 );
 	MESSAGE_END();
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "kingpin/kingpin_seeker_amb.wav", 1, ATTN_IDLE, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "kingpin/kingpin_seeker_amb.wav", 1, 0.5f, 0, PITCH_NORM );
 }
 
 void CKingpinPlasmaBall::Die( void )
@@ -1368,7 +1498,7 @@ void CKingpin::DoShockWave( Vector position, int red, int green, int blue )
 		if ( trace.flFraction < 1 )
 			continue;
 
-		float damage = target->pev->movetype == MOVETYPE_PUSHSTEP ? 1 : sk_kingpin_tele_blast.value;
+		float damage = target->pev->movetype == MOVETYPE_BOUNCE ? 1 : sk_kingpin_tele_blast.value;
 		Vector direction = center - position;
 		float distance = direction.Length();
 
@@ -1464,7 +1594,7 @@ void CKingpinPlasmaBall::ExplodeTouch( CBaseEntity *other )
 		if ( trace.flFraction < 1 )
 			continue;
 
-		float damage = target->pev->movetype == MOVETYPE_PUSHSTEP ? 1 : sk_kingpin_plasma_blast.value;
+		float damage = target->pev->movetype == MOVETYPE_BOUNCE ? 1 : sk_kingpin_plasma_blast.value;
 		Vector direction = center - position;
 		float distance = direction.Length();
 
@@ -1620,7 +1750,7 @@ void CKingpin::StartTask( Task_t *task )
 
 			if ( m_hTeleportCheck )
 			{
-				m_hTeleportCheck->pev->model = pev->model ? pev->model : AllocStringLocal( "models/kingpin.mdl" );
+				m_hTeleportCheck->pev->model = pev->model ? pev->model : MAKE_STRING( "models/kingpin.mdl" );
 				DispatchSpawn( m_hTeleportCheck->edict() );
 			}
 
@@ -1681,7 +1811,7 @@ void CKingpin::RunTask( Task_t *task )
 				WRITE_BYTE( 96 );
 				MESSAGE_END();
 
-				GibMonster();
+				CallGibMonster();
 				return;
 			}
 
@@ -1721,13 +1851,7 @@ void CKingpin::RunTask( Task_t *task )
 					|| target->pev->solid == SOLID_NOT || target->pev->solid == SOLID_BSP )
 					continue;
 
-				Vector direction = target->Center() - m_vecTeleportTarget;
-				float distance = direction.Length();
-
-				if ( distance != 0 )
-					direction = direction * ( 1.0f / distance );
-				else
-					direction = g_vecZero;
+				Vector direction = ( target->Center() - m_vecTeleportTarget ).Normalize();
 
 				target->pev->velocity = target->pev->velocity + KingpinBlastDirection( direction ) * 200;
 			}
@@ -1772,13 +1896,13 @@ void CKingpin::RunTask( Task_t *task )
 			if ( gpGlobals->time - m_flTeleportStartTime <= 0.1f )
 				return;
 
-			CKingpinTeleportCheck *check = dynamic_cast<CKingpinTeleportCheck *>( (CBaseEntity *) m_hTeleportCheck );
+			CKingpinTeleportCheck *check = static_cast<CKingpinTeleportCheck *>( (CBaseEntity *) m_hTeleportCheck );
 
 			m_hTeleportCheck = NULL;
 
 			if ( check && !check->m_fBlocked )
 			{
-				UTIL_Remove( check );
+				check->SUB_Remove();
 				TaskComplete();
 				return;
 			}
@@ -1885,9 +2009,9 @@ void CKingpin::FindNewProjectileThreats( void )
 
 		if ( snark )
 		{
-			CSqueakGrenade *grenade = dynamic_cast<CSqueakGrenade *>( projectile );
+			CSqueakGrenade *grenade = static_cast<CSqueakGrenade *>( projectile );
 
-			if ( grenade && grenade->GetOriginalOwner() )
+			if ( grenade->GetOriginalOwner() )
 				owner = grenade->GetOriginalOwner();
 		}
 		else if ( projectile->pev->owner )

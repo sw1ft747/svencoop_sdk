@@ -22,36 +22,14 @@ extern cvar_t sk_grunt_handgrenades;
 #define HGRUNT_SHOTGUN			( 1 << 3 )
 #define HGRUNT_SAW				( 1 << 4 )
 #define HGRUNT_UNARMED			( 1 << 5 )
-#define HGRUNT_RPG				( 1 << 6 )
-#define HGRUNT_SNIPER			( 1 << 7 )
 #define HGRUNT_NODROP			( 1 << 8 )
 
 #define MEDIC_DEAGLE			( 1 << 0 )
 #define MEDIC_GLOCK				( 1 << 1 )
 
-#define TORCH_DEAGLE			( 1 << 0 )
-
 #define MASSN_SNIPERRIFLE		( 1 << 3 )
 #define MASSN_WEAPON_NONE		16	// fights bare-handed after losing the gun
 #define MASSN_WEAPON_LOST		32
-
-enum
-{
-	BG_WEAPON_PISTOL = 1,
-	BG_WEAPON_DEAGLE,
-	BG_WEAPON_SHOTGUN,
-	BG_WEAPON_UZIS,
-	BG_WEAPON_MP5,
-	BG_WEAPON_SNIPER,
-	BG_WEAPON_MINIGUN
-};
-
-enum
-{
-	HWGRUNT_SIDEARM_GLOCK = 1,
-	HWGRUNT_SIDEARM_DEAGLE,
-	HWGRUNT_SIDEARM_357
-};
 
 // Bodygroups
 #define HEAD_GROUP				1
@@ -61,9 +39,7 @@ enum
 #define GUN_MP5					0
 #define GUN_SHOTGUN				1
 #define GUN_NONE				2
-#define GUN_RPG					3
 #define GUN_M16					4
-#define GUN_SNIPER				5
 #define MASSN_GUN_M16			3
 
 #define OP4_HEAD_GASMASK		0
@@ -81,11 +57,7 @@ enum
 #define MEDIC_GUN_GLOCK			1
 #define MEDIC_GUN_NEEDLE		2
 
-#define TORCH_GUN_GROUP			2
-
-#define HWGRUNT_GUN_GROUP		1
-#define HWGRUNT_GUN_MINIGUN		0
-#define HWGRUNT_GUN_NONE		1
+#define OP4_HEAD_LAST			7
 
 // The "head" keyvalue is stored with this added, to tell a set head from none
 #define HUMAN_HEAD_KEYVALUE_BIAS	25
@@ -107,464 +79,11 @@ enum
 #define MEDIC_AE_HOLSTER_NEEDLE	17
 #define MEDIC_AE_EQUIP_GUN		18
 
-#define TORCH_AE_HOLSTER_TORCH		17
-#define TORCH_AE_HOLSTER_GUN		18
-#define TORCH_AE_HOLSTER_BOTH		19
-#define TORCH_AE_ACTIVATE_TORCH		20
-#define TORCH_AE_DEACTIVATE_TORCH	21
-
-#define HWGRUNT_AE_SHOOT		1
-#define HWGRUNT_AE_RELOAD		2
-#define HWGRUNT_AE_DROP_MINIGUN	3
-
-#define BG_AE_SHOOT1			3
-#define BG_AE_SHOOT2			4
-
 // Hitgroups of the armored models
 #define HITGROUP_HELMET			10
 #define HITGROUP_HEADGEAR		11
 
-#define bits_MOVESHOOTCAP_RPG	( 1 << 4 )
 #define bits_COND_GRUNT_NOFIRE	( bits_COND_SPECIAL1 )
-
-enum HumanCombatType
-{
-	HUMAN_OP4,
-	HUMAN_MEDIC,
-	HUMAN_TORCH,
-	HUMAN_HEAVY,
-	HUMAN_ROBOT,
-	HUMAN_MASSN,
-	HUMAN_BODYGUARD
-};
-
-struct HumanCombatData
-{
-	int m_cClipSize;
-	int m_iBrassShell;
-	int m_iShotgunShell;
-	int m_iSawShell;
-	int m_iHead;
-	int m_iSidearm;
-	int m_voicePitch;
-
-	float m_flNextGrenadeCheck;
-	float m_flNextPainTime;
-
-	Vector m_vecTossVelocity;
-
-	bool m_fThrowGrenade;
-	bool m_fStanding;
-	BOOL m_fGunHolstered;
-	BOOL m_fTorchActive;
-
-	EHANDLE m_hTorchBeam;
-	EHANDLE m_hSavedTarget;
-
-	float m_flHealTime;
-
-	int  m_iSentence;		// spoken by the next speak task
-	int  m_iPlayerDamage;	// hits taken from players before turning on them
-	bool m_fFirstEncounter;
-};
-
-const char *HumanDefaultModel( CBaseMonster *monster, HumanCombatType type )
-{
-	switch ( type )
-	{
-		case HUMAN_OP4:
-			return monster->IsPlayerAlly() ? "models/hgrunt_opforf.mdl" : "models/hgrunt_opfor.mdl";
-		case HUMAN_MEDIC:
-			return monster->IsPlayerAlly() ? "models/hgrunt_medicf.mdl" : "models/hgrunt_medic.mdl";
-		case HUMAN_TORCH:
-			return monster->IsPlayerAlly() ? "models/hgrunt_torchf.mdl" : "models/hgrunt_torch.mdl";
-		case HUMAN_HEAVY:
-			return monster->IsPlayerAlly() ? "models/hwgruntf.mdl" : "models/hwgrunt.mdl";
-		case HUMAN_ROBOT:
-			return monster->IsPlayerAlly() ? "models/rgruntf.mdl" : "models/rgrunt.mdl";
-		case HUMAN_MASSN:
-			return monster->IsPlayerAlly() ? "models/massnf.mdl" : "models/massn.mdl";
-		default:
-			return "models/bgman.mdl";
-	}
-}
-
-const char *HumanDisplayName( CBaseMonster *monster, HumanCombatType type )
-{
-	switch ( type )
-	{
-		case HUMAN_OP4:
-			return "Grunt";
-		case HUMAN_MEDIC:
-			return "Medic Grunt";
-		case HUMAN_TORCH:
-			return "Torch Grunt";
-		case HUMAN_HEAVY:
-			return "Heavy Weapons Grunt";
-		case HUMAN_ROBOT:
-			return "Robo Grunt";
-		case HUMAN_MASSN:
-			return "Male Assassin";
-		default:
-			return monster->IsPlayerAlly() ? "Body Guard" : "Agent";
-	}
-}
-
-void HumanSetupFriendly( CBaseMonster *monster, HumanCombatType type )
-{
-	UTIL_SetModel( monster, HumanDefaultModel( monster, type ) );
-
-	if ( type == HUMAN_ROBOT )
-	{
-		UTIL_SetSize( monster->pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
-		monster->pev->solid = SOLID_SLIDEBOX;
-		monster->pev->movetype = MOVETYPE_STEP;
-	}
-}
-
-void HumanPrecache( CBaseMonster *monster, HumanCombatData &data, HumanCombatType type )
-{
-	static const char *fgruntSounds[] = {
-		"fgrunt/death1.wav", "fgrunt/death2.wav", "fgrunt/death3.wav",
-		"fgrunt/gr_pain1.wav", "fgrunt/gr_pain2.wav", "fgrunt/gr_pain3.wav",
-		"fgrunt/gr_pain4.wav", "fgrunt/gr_pain5.wav"
-	};
-	static const char *gruntDeaths[] = { "hgrunt/gr_die1.wav", "hgrunt/gr_die2.wav", "hgrunt/gr_die3.wav" };
-	static const char *bodyguardSounds[] = {
-		"bodyguard/pain1.ogg", "bodyguard/pain2.ogg", "bodyguard/pain3.ogg",
-		"bodyguard/die1.ogg", "bodyguard/die2.ogg", "bodyguard/die3.ogg"
-	};
-	static const char *gunSounds[] = { "weapons/hks1.wav", "weapons/hks2.wav", "weapons/hks3.wav" };
-
-	if ( FStringNull( monster->pev->model ) )
-		UTIL_PrecacheModel( monster, HumanDefaultModel( monster, type ) );
-
-	if ( type == HUMAN_OP4 )
-	{
-		PrecacheSound_Intercept( monster, "weapons/saw_fire1.wav" );
-		for ( int i = 0; i < ARRAYSIZE( gunSounds ); i++ )
-			PrecacheSound_Intercept( monster, gunSounds[i] );
-
-		PrecacheSound_Intercept( monster, "weapons/m16_3round.wav" );
-	}
-	else if ( type == HUMAN_MEDIC || type == HUMAN_TORCH )
-	{
-		PrecacheSound_Intercept( monster, "otis/ot_attack.wav" );
-
-		if ( type == HUMAN_TORCH )
-			PrecacheSound_Intercept( monster, "hgrunt/gr_mgun1.wav" );
-	}
-
-	if ( type <= HUMAN_TORCH )
-	{
-		for ( int i = 0; i < ARRAYSIZE( fgruntSounds ); i++ )
-			PrecacheSound_Intercept( monster, fgruntSounds[i] );
-	}
-	else if ( type == HUMAN_ROBOT )
-	{
-		PrecacheSound_Intercept( monster, "turret/tu_die.wav" );
-		PrecacheSound_Intercept( monster, "turret/tu_die2.wav" );
-	}
-	else if ( type == HUMAN_BODYGUARD )
-	{
-		for ( int i = 0; i < ARRAYSIZE( bodyguardSounds ); i++ )
-			PrecacheSound_Intercept( monster, bodyguardSounds[i] );
-	}
-	else
-	{
-		if ( type == HUMAN_HEAVY )
-		{
-			static const char *painSounds[] = {
-				"hgrunt/gr_pain5.wav", "hgrunt/gr_pain4.wav", "hgrunt/gr_pain3.wav",
-				"hgrunt/gr_pain2.wav", "hgrunt/gr_pain1.wav"
-			};
-
-			for ( int i = 0; i < ARRAYSIZE( painSounds ); i++ )
-				PrecacheSound_Intercept( monster, painSounds[i] );
-		}
-
-		for ( int i = 0; i < ARRAYSIZE( gruntDeaths ); i++ )
-			PrecacheSound_Intercept( monster, gruntDeaths[i] );
-	}
-
-	if ( type == HUMAN_HEAVY || type == HUMAN_BODYGUARD )
-	{
-		PrecacheSound_Intercept( monster, "hassault/hw_spinup.wav" );
-		PrecacheSound_Intercept( monster, "hassault/hw_spindown.wav" );
-		PrecacheSound_Intercept( monster, "hassault/hw_spin.wav" );
-		PrecacheSound_Intercept( monster, "weapons/pl_gun3.wav" );
-		PrecacheSound_Intercept( monster, "otis/ot_attack.wav" );
-		PrecacheSound_Intercept( monster, "weapons/357_shot1.wav" );
-		PrecacheSound_Intercept( monster, "minigun/hw_shoot1.wav" );
-	}
-
-	if ( type == HUMAN_MASSN || type == HUMAN_ROBOT || type == HUMAN_BODYGUARD )
-	{
-		for ( int i = 0; i < ARRAYSIZE( gunSounds ); i++ )
-			PrecacheSound_Intercept( monster, gunSounds[i] );
-
-		PrecacheSound_Intercept( monster, "weapons/m16_3round.wav" );
-		PrecacheSound_Intercept( monster, "weapons/sniper_fire.wav" );
-		PrecacheSound_Intercept( monster, "weapons/sniper_reload_first_seq.wav" );
-		PrecacheSound_Intercept( monster, "weapons/sniper_bolt1.wav" );
-	}
-
-	PrecacheSound_Intercept( monster, "hgrunt/gr_reload1.wav" );
-	PrecacheSound_Intercept( monster, "zombie/claw_miss2.wav" );
-
-	if ( type != HUMAN_MEDIC )
-		PrecacheSound_Intercept( monster, "weapons/glauncher.wav" );
-
-	if ( type != HUMAN_MEDIC && type != HUMAN_TORCH && type != HUMAN_HEAVY )
-	{
-		PrecacheSound_Intercept( monster, "hgrunt/gr_mgun1.wav" );
-		PrecacheSound_Intercept( monster, "weapons/sbarrel1.wav" );
-	}
-
-	if ( type == HUMAN_OP4 )
-	{
-		PrecacheSound_Intercept( monster, "weapons/saw_reload.wav" );
-		data.m_iSawShell = UTIL_PrecacheModel( monster, "models/saw_shell.mdl" );
-		PrecacheSound_Intercept( monster, "fgrunt/medic.wav" );
-	}
-
-	if ( type == HUMAN_ROBOT )
-	{
-		PrecacheSound_Intercept( monster, "buttons/button3.wav" );
-		PrecacheSound_Intercept( monster, "buttons/button2.wav" );
-		PrecacheSound_Intercept( monster, "debris/beamstart14.wav" );
-		UTIL_PrecacheModel( monster, "models/chromegibs.mdl" );
-		UTIL_PrecacheModel( monster, "models/computergibs.mdl" );
-	}
-
-	if ( type == HUMAN_MASSN )
-	{
-		PrecacheSound_Intercept( monster, "barney/teamup2.wav" );
-		PrecacheSound_Intercept( monster, "barney/standguard.wav" );
-		PrecacheSound_Intercept( monster, "barney/heyfella.wav" );
-		PrecacheSound_Intercept( monster, "barney/stop2.wav" );
-	}
-
-	if ( type == HUMAN_TORCH )
-		UTIL_PrecacheModel( monster, "sprites/lgtning.spr" );
-
-	if ( type == HUMAN_BODYGUARD )
-		PrecacheSound_Intercept( monster, "weapons/uzi/fire_both1.wav" );
-
-	data.m_iBrassShell = UTIL_PrecacheModel( monster, "models/shell.mdl" );
-
-	if ( type == HUMAN_OP4 || type == HUMAN_ROBOT || type == HUMAN_BODYGUARD )
-		data.m_iShotgunShell = UTIL_PrecacheModel( monster, "models/shotgunshell.mdl" );
-
-	data.m_voicePitch = type == HUMAN_ROBOT ? 100 : RANDOM_LONG( 0, 1 ) ? 93 + RANDOM_LONG( 0, 7 )
-	                                                                    : 100;
-}
-
-void HumanSpawn( CBaseMonster *monster, HumanCombatData &data, HumanCombatType type, bool headSet = true )
-{
-	entvars_t *pev = monster->pev;
-
-	if ( !monster->SetupModel() )
-		HumanSetupFriendly( monster, type );
-
-	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
-	pev->solid = SOLID_SLIDEBOX;
-	pev->movetype = MOVETYPE_STEP;
-	monster->m_bloodColor = type == HUMAN_ROBOT ? DONT_BLEED : BLOOD_COLOR_RED;
-	pev->effects = 0;
-
-	if ( pev->health == 0 )
-		pev->health = type == HUMAN_BODYGUARD ? 100 : CVAR_GET_FLOAT( type == HUMAN_HEAVY ? "sk_hwgrunt_health" : "sk_hgrunt_health" );
-
-	monster->m_flFieldOfView = type == HUMAN_ROBOT ? 0.2f : -0.7f;
-	monster->m_MonsterState = MONSTERSTATE_NONE;
-	monster->m_afCapability = bits_CAP_TURN_HEAD | bits_CAP_DOORS_GROUP;
-
-	if ( type != HUMAN_BODYGUARD )
-		monster->m_afCapability |= bits_CAP_SQUAD;
-
-	if ( type == HUMAN_HEAVY || type == HUMAN_BODYGUARD )
-		monster->m_afCapability |= bits_CAP_HEAR;
-
-	if ( type != HUMAN_HEAVY && type != HUMAN_ROBOT )
-		monster->m_afCapability |= bits_CAP_USE_TANK;
-
-	monster->m_afMoveShootCap = type == HUMAN_BODYGUARD ? bits_MOVESHOOTCAP_RANGE_ATTACK1 : 0;
-	monster->m_fCheckCreatureDanger = type != HUMAN_ROBOT && type != HUMAN_HEAVY;
-	monster->m_HackedGunPos = Vector( 0, 0, 55 );
-	data.m_flNextGrenadeCheck = gpGlobals->time + 1;
-	data.m_flNextPainTime = gpGlobals->time;
-	data.m_fStanding = FALSE;
-	data.m_fThrowGrenade = FALSE;
-	data.m_cClipSize = 30;
-
-	if ( type == HUMAN_BODYGUARD )
-	{
-		static const int clips[] = { 0, 17, 7, 8, 32, 30, 1, 0 };
-
-		pev->view_ofs = Vector( 0, 0, 50 );
-		pev->body = 0;
-		if ( RANDOM_LONG( 0, 10 ) > 8 )
-			pev->skin = 1;
-
-		if ( !pev->weapons )
-			pev->weapons = RANDOM_LONG( BG_WEAPON_PISTOL, BG_WEAPON_MINIGUN );
-
-		if ( pev->weapons >= BG_WEAPON_PISTOL && pev->weapons <= BG_WEAPON_MINIGUN )
-			data.m_cClipSize = clips[pev->weapons];
-
-		monster->SetBodygroup( GUN_GROUP, pev->weapons );
-		if ( pev->weapons == BG_WEAPON_SNIPER )
-			monster->m_flDistLook = 4096;
-	}
-	else if ( type == HUMAN_HEAVY )
-	{
-		if ( pev->scale <= 0 )
-			pev->scale = 1;
-
-		pev->view_ofs = Vector( 0, 0, 28 );
-		if ( pev->weapons == HGRUNT_NODROP )
-			pev->weapons = HWGRUNT_SIDEARM_GLOCK;
-		else if ( pev->weapons < 0 || pev->weapons > 4 )
-			pev->weapons = 0;
-
-		data.m_iSidearm = pev->weapons ? pev->weapons : RANDOM_LONG( HWGRUNT_SIDEARM_GLOCK, HWGRUNT_SIDEARM_357 );
-		data.m_cClipSize = data.m_iSidearm == HWGRUNT_SIDEARM_GLOCK ? 17 : data.m_iSidearm == HWGRUNT_SIDEARM_DEAGLE ? 7
-		                                                                    : 6;
-		monster->SetBodygroup( HWGRUNT_GUN_GROUP, HWGRUNT_GUN_MINIGUN );
-	}
-	else if ( type == HUMAN_MEDIC )
-	{
-		if ( !pev->weapons )
-			pev->weapons = RANDOM_LONG( 0, 50 ) > 35 ? RANDOM_LONG( MEDIC_DEAGLE, MEDIC_GLOCK ) : MEDIC_GLOCK;
-
-		if ( pev->weapons & MEDIC_DEAGLE )
-		{
-			monster->SetBodygroup( OP4_GUN_GROUP, MEDIC_GUN_DEAGLE );
-			data.m_cClipSize = 7;
-		}
-		else if ( pev->weapons & MEDIC_GLOCK )
-		{
-			monster->SetBodygroup( OP4_GUN_GROUP, MEDIC_GUN_GLOCK );
-			data.m_cClipSize = 17;
-		}
-
-		data.m_iHead -= HUMAN_HEAD_KEYVALUE_BIAS;
-		monster->SetBodygroup( MEDIC_HEAD_GROUP, data.m_iHead < 0 ? RANDOM_LONG( 0, 99 ) >= 80 : data.m_iHead );
-	}
-	else if ( type == HUMAN_TORCH )
-	{
-		data.m_cClipSize = 7;
-		data.m_fGunHolstered = !( pev->weapons & TORCH_DEAGLE );
-		monster->SetBodygroup( TORCH_GUN_GROUP, data.m_fGunHolstered );
-	}
-	else
-	{
-		if ( type == HUMAN_MASSN )
-		{
-			monster->SetBodygroup( HEAD_GROUP, data.m_iHead == -1 ? RANDOM_LONG( 0, 2 ) : data.m_iHead );
-			if ( pev->weapons == HGRUNT_NODROP )
-				pev->weapons |= MASSN_SNIPERRIFLE;
-		}
-
-		if ( !pev->weapons )
-			pev->weapons = HGRUNT_9MMAR | HGRUNT_HANDGRENADE;
-
-		if ( pev->weapons & HGRUNT_SHOTGUN )
-		{
-			data.m_cClipSize = type == HUMAN_MASSN ? 5 : 8;
-			monster->SetBodygroup( GUN_GROUP, type == HUMAN_OP4 ? OP4_TORSO_SHOTGUN : GUN_SHOTGUN );
-			if ( type == HUMAN_OP4 )
-				monster->SetBodygroup( OP4_GUN_GROUP, OP4_GUN_SHOTGUN );
-		}
-		else if ( type == HUMAN_OP4 && ( pev->weapons & HGRUNT_SAW ) )
-		{
-			data.m_cClipSize = 200;
-			monster->SetBodygroup( OP4_TORSO_GROUP, OP4_TORSO_SAW );
-			monster->SetBodygroup( OP4_GUN_GROUP, OP4_GUN_SAW );
-		}
-		else if ( type == HUMAN_ROBOT && ( pev->weapons & HGRUNT_RPG ) )
-		{
-			data.m_cClipSize = 1;
-			monster->m_afMoveShootCap = bits_MOVESHOOTCAP_RPG;
-			monster->SetBodygroup( GUN_GROUP, GUN_RPG );
-		}
-		else if ( type == HUMAN_ROBOT && ( pev->weapons & HGRUNT_SNIPER ) )
-		{
-			data.m_cClipSize = 5;
-			monster->SetBodygroup( GUN_GROUP, GUN_SNIPER );
-		}
-		else if ( type == HUMAN_OP4 && ( pev->weapons & HGRUNT_UNARMED ) )
-			monster->SetBodygroup( OP4_GUN_GROUP, OP4_GUN_NONE );
-		else if ( monster->LookupSequence( "standing_m16a2" ) != -1 )
-			monster->SetBodygroup( type == HUMAN_OP4 ? OP4_GUN_GROUP : GUN_GROUP, GUN_M16 );
-
-		if ( type == HUMAN_MASSN && ( pev->weapons == MASSN_WEAPON_NONE || pev->weapons == MASSN_WEAPON_LOST ) )
-		{
-			pev->weapons = MASSN_WEAPON_NONE;
-			monster->SetBodygroup( GUN_GROUP, GUN_NONE );
-			monster->m_fCheckCreatureDanger = false;
-		}
-		else if ( pev->weapons & HGRUNT_GRENADELAUNCHER )
-		{
-			pev->weapons = HGRUNT_9MMAR | HGRUNT_GRENADELAUNCHER;
-			monster->SetBodygroup( type == HUMAN_OP4 ? OP4_GUN_GROUP : GUN_GROUP, type == HUMAN_MASSN ? MASSN_GUN_M16 : GUN_MP5 );
-		}
-
-		if ( type == HUMAN_OP4 )
-		{
-			if ( !headSet )
-				data.m_iHead = 0;
-
-			data.m_iHead -= HUMAN_HEAD_KEYVALUE_BIAS;
-			if ( data.m_iHead >= 0 && data.m_iHead <= 7 )
-				monster->SetBodygroup( HEAD_GROUP, data.m_iHead );
-			else if ( pev->weapons & HGRUNT_SHOTGUN )
-				monster->SetBodygroup( HEAD_GROUP, HEAD_SHOTGUN );
-		}
-	}
-
-	monster->m_cAmmoLoaded = data.m_cClipSize;
-
-	if ( !monster->m_FormattedName )
-		monster->m_FormattedName = MAKE_STRING( HumanDisplayName( monster, type ) );
-
-	monster->MonsterInit();
-
-	if ( type == HUMAN_MASSN && ( pev->weapons & MASSN_SNIPERRIFLE ) )
-		monster->m_flDistLook = 4096;
-
-	if ( monster->IsPlayerAlly() && ( type == HUMAN_OP4 || type == HUMAN_TORCH || !( pev->spawnflags & SF_MONSTER_PREDISASTER ) ) )
-	{
-		monster->SetUse( &CBaseMonster::CallFollowerPlayerUse );
-		monster->m_fCanPlayerFollow = true;
-	}
-}
-
-Vector HumanGunPosition( CBaseMonster *monster, HumanCombatData &data, HumanCombatType type )
-{
-	if ( type == HUMAN_BODYGUARD )
-		return monster->pev->origin + Vector( 0, 0, 55 );
-
-	if ( data.m_fStanding && !( monster->pev->weapons & HGRUNT_RPG ) )
-		return monster->pev->origin + Vector( 0, 0, 60 );
-
-	return monster->pev->origin + Vector( 0, 0, ( monster->pev->weapons & HGRUNT_SNIPER ) ? 64 : 48 );
-}
-
-BOOL HumanCheckRangeAttack1( CBaseMonster *monster, float flDot, float flDist )
-{
-	if ( monster->m_hEnemy == NULL || flDot < 0.5f || flDist > monster->m_flDistLook || monster->HasConditions( bits_COND_ENEMY_OCCLUDED ) )
-		return FALSE;
-
-	TraceResult tr;
-	Vector source = monster->GetGunPosition();
-	Vector target = monster->m_hEnemy->BodyTarget( source );
-
-	UTIL_TraceLine( source, target, dont_ignore_monsters, monster->edict(), &tr );
-
-	return tr.flFraction == 1.0f || tr.pHit == monster->m_hEnemy->edict();
-}
 
 BOOL HumanCheckMeleeAttack1( CBaseMonster *monster, float flDot, float flDist )
 {
@@ -578,7 +97,8 @@ BOOL HumanCheckMeleeAttack1( CBaseMonster *monster, float flDot, float flDist )
 
 extern cvar_t sk_hgrunt_gspeed;
 
-BOOL HumanCheckRangeAttack2( CSquadMonster *monster, HumanCombatData &data, float flDot, float flDist )
+template <class T>
+BOOL HumanCheckRangeAttack2( T *monster, bool moving )
 {
 	entvars_t *pev = monster->pev;
 	CBaseEntity *enemy = monster->m_hEnemy;
@@ -587,18 +107,18 @@ BOOL HumanCheckRangeAttack2( CSquadMonster *monster, HumanCombatData &data, floa
 		return FALSE;
 
 	// if the grunt is moving, don't check
-	if ( monster->m_flGroundSpeed != 0 )
+	if ( moving )
 	{
-		data.m_fThrowGrenade = FALSE;
+		monster->m_fThrowGrenade = FALSE;
 		return FALSE;
 	}
 
-	if ( gpGlobals->time < data.m_flNextGrenadeCheck )
-		return data.m_fThrowGrenade;
+	if ( gpGlobals->time < monster->m_flNextGrenadeCheck )
+		return monster->m_fThrowGrenade;
 
-	if ( !( enemy->pev->flags & FL_ONGROUND ) && enemy->pev->waterlevel == 0 && monster->m_vecEnemyLKP.z > pev->absmax.z )
+	if ( !( enemy->pev->flags & FL_ONGROUND ) && enemy->pev->waterlevel == WATERLEVEL_DRY && monster->m_vecEnemyLKP.z > pev->absmax.z )
 	{
-		data.m_fThrowGrenade = FALSE;
+		monster->m_fThrowGrenade = FALSE;
 		return FALSE;
 	}
 
@@ -629,8 +149,8 @@ BOOL HumanCheckRangeAttack2( CSquadMonster *monster, HumanCombatData &data, floa
 
 	if ( monster->SquadMemberInRange( target, 256 ) || ( target - pev->origin ).Length2D() <= 256 )
 	{
-		data.m_flNextGrenadeCheck = gpGlobals->time + 1;
-		data.m_fThrowGrenade = FALSE;
+		monster->m_flNextGrenadeCheck = gpGlobals->time + 1;
+		monster->m_fThrowGrenade = FALSE;
 		return FALSE;
 	}
 
@@ -643,303 +163,15 @@ BOOL HumanCheckRangeAttack2( CSquadMonster *monster, HumanCombatData &data, floa
 
 	if ( toss != g_vecZero )
 	{
-		data.m_vecTossVelocity = toss;
-		data.m_fThrowGrenade = TRUE;
-		data.m_flNextGrenadeCheck = gpGlobals->time + 0.3;
+		monster->m_vecTossVelocity = toss;
+		monster->m_fThrowGrenade = TRUE;
+		monster->m_flNextGrenadeCheck = gpGlobals->time + 0.3;
 		return TRUE;
 	}
 
-	data.m_fThrowGrenade = FALSE;
-	data.m_flNextGrenadeCheck = gpGlobals->time + 1;
+	monster->m_fThrowGrenade = FALSE;
+	monster->m_flNextGrenadeCheck = gpGlobals->time + 1;
 	return FALSE;
-}
-
-void HumanCheckAmmo( CBaseMonster *monster, HumanCombatData &data, HumanCombatType type )
-{
-	if ( type == HUMAN_HEAVY && !data.m_fGunHolstered )
-		return;
-
-	if ( type == HUMAN_BODYGUARD && monster->pev->weapons == BG_WEAPON_MINIGUN )
-		return;
-
-	if ( monster->m_cAmmoLoaded <= 0 )
-		monster->SetConditions( bits_COND_NO_AMMO_LOADED );
-}
-
-void HumanShoot( CBaseMonster *monster, HumanCombatData &data, HumanCombatType type )
-{
-	if ( monster->m_hEnemy == NULL )
-		return;
-
-	Vector source = monster->GetGunPosition();
-	Vector direction = monster->ShootAtEnemy( source );
-	int weapon = monster->pev->weapons;
-	int bullet = BULLET_MONSTER_MP5;
-	int shots = 1;
-	int shell = data.m_iBrassShell;
-	int bounce = TE_BOUNCE_SHELL;
-	float distance = 2048;
-	Vector spread = VECTOR_CONE_5DEGREES;
-	const char *sound = "hgrunt/gr_mgun1.wav";
-
-	if ( type == HUMAN_BODYGUARD )
-	{
-		static const char *sounds[] = {
-			"", "weapons/pl_gun3.wav", "otis/ot_attack.wav", "weapons/sbarrel1.wav",
-			"weapons/uzi/fire_both1.wav", "weapons/hks1.wav", "weapons/sniper_fire.wav", "minigun/hw_shoot1.wav"
-		};
-
-		if ( weapon < BG_WEAPON_PISTOL || weapon > BG_WEAPON_MINIGUN )
-			return;
-
-		sound = sounds[weapon];
-		if ( weapon == BG_WEAPON_PISTOL )
-			bullet = BULLET_MONSTER_9MM;
-		else if ( weapon == BG_WEAPON_DEAGLE )
-			bullet = BULLET_MONSTER_EAGLE;
-		else if ( weapon == BG_WEAPON_SHOTGUN )
-			bullet = BULLET_MONSTER_BUCKSHOT;
-		else if ( weapon == BG_WEAPON_UZIS )
-			shots = 2;
-		else if ( weapon == BG_WEAPON_SNIPER )
-			bullet = BULLET_MONSTER_SNIPER;
-		else if ( weapon == BG_WEAPON_MINIGUN )
-			bullet = BULLET_MONSTER_12MM;
-	}
-	else if ( type == HUMAN_MEDIC || type == HUMAN_TORCH )
-	{
-		bullet = type == HUMAN_TORCH || ( weapon & MEDIC_DEAGLE ) ? BULLET_MONSTER_EAGLE : BULLET_MONSTER_9MM;
-		spread = bullet == BULLET_MONSTER_EAGLE && type == HUMAN_MEDIC ? VECTOR_CONE_2DEGREES : VECTOR_CONE_1DEGREES;
-		sound = bullet == BULLET_MONSTER_EAGLE ? "otis/ot_attack.wav" : "weapons/pl_gun3.wav";
-		if ( type == HUMAN_TORCH )
-			distance = 1024;
-	}
-	else if ( type == HUMAN_HEAVY )
-	{
-		if ( !data.m_fGunHolstered )
-		{
-			bullet = BULLET_MONSTER_12MM;
-			sound = "minigun/hw_shoot1.wav";
-		}
-		else
-		{
-			bullet = data.m_iSidearm == HWGRUNT_SIDEARM_GLOCK ? BULLET_MONSTER_9MM : data.m_iSidearm == HWGRUNT_SIDEARM_DEAGLE ? BULLET_MONSTER_EAGLE : BULLET_PLAYER_357;
-			spread = data.m_iSidearm == HWGRUNT_SIDEARM_DEAGLE ? VECTOR_CONE_2DEGREES : VECTOR_CONE_1DEGREES;
-			sound = data.m_iSidearm == HWGRUNT_SIDEARM_GLOCK ? "weapons/pl_gun3.wav" : data.m_iSidearm == HWGRUNT_SIDEARM_DEAGLE ? "otis/ot_attack.wav"
-			                                                                            : "weapons/357_shot1.wav";
-		}
-		distance = 4096;
-	}
-	else if ( type == HUMAN_ROBOT && ( weapon & HGRUNT_RPG ) )
-	{
-		CBaseEntity *rocket = CBaseEntity::Create( "rpg_rocket", source, UTIL_VecToAngles( direction ), false, monster->edict() );
-
-		if ( rocket )
-			rocket->pev->velocity = direction * 600;
-
-		monster->m_cAmmoLoaded--;
-		return;
-	}
-	else if ( type == HUMAN_ROBOT && ( weapon & HGRUNT_SNIPER ) )
-	{
-		bullet = BULLET_MONSTER_SNIPER;
-		spread = VECTOR_CONE_1DEGREES;
-		sound = "weapons/sniper_fire.wav";
-		distance = 4096;
-	}
-	else if ( weapon & HGRUNT_SHOTGUN )
-		bullet = BULLET_MONSTER_BUCKSHOT;
-	else if ( weapon & HGRUNT_GRENADELAUNCHER )
-		sound = "weapons/m16_3round.wav";
-
-	if ( bullet == BULLET_MONSTER_BUCKSHOT )
-	{
-		shots = (int) CVAR_GET_FLOAT( "sk_hgrunt_pellets" );
-		spread = VECTOR_CONE_15DEGREES;
-		shell = data.m_iShotgunShell;
-		bounce = TE_BOUNCE_SHOTSHELL;
-		sound = "weapons/sbarrel1.wav";
-	}
-
-	UTIL_MakeVectors( monster->pev->angles );
-	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 ) + gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
-
-	EjectBrass( source - direction * 24, shellVelocity, monster->pev->angles.y, shell, bounce );
-	monster->FireBullets( shots, source, direction, spread, distance, bullet );
-	EMIT_SOUND( monster->edict(), CHAN_WEAPON, sound, 1, ATTN_NORM );
-	CSoundEnt::InsertSound( bits_SOUND_COMBAT, monster->pev->origin, 1024, 0.3 );
-	monster->pev->effects |= EF_MUZZLEFLASH;
-	monster->m_cAmmoLoaded--;
-
-	Vector aim = UTIL_VecToAngles( direction );
-
-	monster->SetBlending( 0, aim.x );
-}
-
-void HumanKick( CBaseMonster *monster )
-{
-	TraceResult tr;
-	Vector source = monster->pev->origin + Vector( 0, 0, monster->pev->size.z * 0.5f );
-
-	UTIL_MakeVectors( monster->pev->angles );
-	UTIL_TraceHull( source, source + gpGlobals->v_forward * 70, dont_ignore_monsters, head_hull, monster->edict(), &tr );
-	CBaseEntity *target = CBaseEntity::Instance( tr.pHit );
-
-	if ( !target )
-		return;
-
-	target->pev->punchangle.x = 45;
-	target->pev->velocity = target->pev->velocity + gpGlobals->v_forward * 100 + gpGlobals->v_up * 50;
-	target->TakeDamage( monster->pev, monster->pev, CVAR_GET_FLOAT( "sk_hgrunt_kick" ), DMG_CLUB );
-}
-
-void HumanTorch( CBaseMonster *monster, HumanCombatData &data, BOOL active )
-{
-	if ( data.m_hTorchBeam != NULL )
-		UTIL_Remove( data.m_hTorchBeam );
-
-	data.m_hTorchBeam = NULL;
-	data.m_fTorchActive = active;
-
-	if ( !active )
-		return;
-
-	data.m_fGunHolstered = TRUE;
-
-	CBeam *beam = CBeam::BeamCreate( "sprites/lgtning.spr", 30 );
-
-	if ( !beam )
-		return;
-
-	beam->EntsInit( monster->entindex(), monster->entindex() );
-	beam->SetStartAttachment( 3 );
-	beam->SetEndAttachment( 4 );
-	beam->SetColor( 96, 96, 255 );
-	beam->SetBrightness( 255 );
-	beam->SetScrollRate( 5 );
-	beam->SetNoise( 8 );
-	beam->SetFlags( BEAM_FSHADEOUT );
-	data.m_hTorchBeam = beam;
-}
-
-const char *HumanDroppedWeapon( HumanCombatType type, int weapons )
-{
-	if ( type == HUMAN_TORCH )
-		return "weapon_eagle";
-
-	if ( type == HUMAN_ROBOT )
-	{
-		if ( weapons & HGRUNT_RPG )
-			return "weapon_rpg";
-
-		if ( weapons & HGRUNT_SNIPER )
-			return "weapon_sniperrifle";
-	}
-
-	if ( type == HUMAN_MASSN )
-	{
-		if ( weapons & MASSN_SNIPERRIFLE )
-			return "weapon_sniperrifle";
-
-		if ( weapons == MASSN_WEAPON_NONE )
-			return "weapon_crowbar";
-	}
-
-	return weapons & HGRUNT_SHOTGUN ? "weapon_shotgun" : "weapon_9mmAR";
-}
-
-BOOL HumanAnimEvent( CBaseMonster *monster, HumanCombatData &data, HumanCombatType type, MonsterEvent_t *event )
-{
-	if ( type == HUMAN_BODYGUARD )
-	{
-		if ( event->event != BG_AE_SHOOT1 && event->event != BG_AE_SHOOT2 )
-			return FALSE;
-
-		HumanShoot( monster, data, type );
-		return TRUE;
-	}
-
-	if ( type == HUMAN_HEAVY )
-	{
-		if ( event->event == HWGRUNT_AE_SHOOT )
-			HumanShoot( monster, data, type );
-		else if ( event->event == HWGRUNT_AE_RELOAD )
-		{
-			monster->m_cAmmoLoaded = data.m_cClipSize;
-			monster->ClearConditions( bits_COND_NO_AMMO_LOADED );
-		}
-		else if ( event->event == HWGRUNT_AE_DROP_MINIGUN && !data.m_fGunHolstered )
-		{
-			monster->DropItem( "weapon_minigun", monster->GetGunPosition(), monster->pev->angles );
-			data.m_fGunHolstered = TRUE;
-			monster->m_cAmmoLoaded = data.m_cClipSize;
-			monster->SetBodygroup( HWGRUNT_GUN_GROUP, HWGRUNT_GUN_NONE );
-		}
-		else
-			return FALSE;
-
-		return TRUE;
-	}
-
-	if ( type == HUMAN_TORCH && event->event >= TORCH_AE_HOLSTER_TORCH && event->event <= TORCH_AE_DEACTIVATE_TORCH )
-	{
-		if ( event->event >= TORCH_AE_ACTIVATE_TORCH )
-			HumanTorch( monster, data, event->event == TORCH_AE_ACTIVATE_TORCH );
-		else
-		{
-			data.m_fGunHolstered = event->event != TORCH_AE_HOLSTER_TORCH;
-			monster->SetBodygroup( TORCH_GUN_GROUP, data.m_fGunHolstered );
-		}
-
-		return TRUE;
-	}
-
-	switch ( event->event )
-	{
-		case HGRUNT_AE_RELOAD:
-			EMIT_SOUND( monster->edict(), CHAN_WEAPON, "hgrunt/gr_reload1.wav", 1, ATTN_NORM );
-			monster->m_cAmmoLoaded = data.m_cClipSize;
-			monster->ClearConditions( bits_COND_NO_AMMO_LOADED );
-			return TRUE;
-		case HGRUNT_AE_KICK:
-			HumanKick( monster );
-			return TRUE;
-		case HGRUNT_AE_BURST1:
-			HumanShoot( monster, data, type );
-			return TRUE;
-		case HGRUNT_AE_BURST2:
-		case HGRUNT_AE_BURST3:
-			if ( ( type == HUMAN_ROBOT || type == HUMAN_MASSN ) && ( monster->pev->weapons & ( HGRUNT_9MMAR | HGRUNT_GRENADELAUNCHER ) ) )
-				HumanShoot( monster, data, type );
-			return TRUE;
-		case HGRUNT_AE_GREN_TOSS:
-			CGrenade::ShootTimed( monster->pev, monster->GetGunPosition(), data.m_vecTossVelocity, 3.5 );
-			data.m_fThrowGrenade = FALSE;
-			data.m_flNextGrenadeCheck = gpGlobals->time + 6;
-			return TRUE;
-		case HGRUNT_AE_GREN_LAUNCH:
-			EMIT_SOUND( monster->edict(), CHAN_WEAPON, "weapons/glauncher.wav", 0.8, ATTN_NORM );
-			CGrenade::ShootContact( monster->pev, monster->GetGunPosition(), data.m_vecTossVelocity );
-			data.m_fThrowGrenade = FALSE;
-			data.m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 5, 10 );
-			return TRUE;
-		case HGRUNT_AE_GREN_DROP:
-			UTIL_MakeVectors( monster->pev->angles );
-			CGrenade::ShootTimed( monster->pev, monster->pev->origin + gpGlobals->v_forward * 17 - gpGlobals->v_right * 27 + gpGlobals->v_up * 6, g_vecZero, 3 );
-			return TRUE;
-		case HGRUNT_AE_DROP_GUN:
-		{
-			const char *weapon = HumanDroppedWeapon( type, monster->pev->weapons );
-
-			if ( weapon )
-				monster->DropItem( weapon, monster->GetGunPosition(), monster->pev->angles );
-
-			monster->SetBodygroup( GUN_GROUP, GUN_NONE );
-			return TRUE;
-		}
-		default:
-			return FALSE;
-	}
 }
 
 enum
@@ -2658,7 +1890,7 @@ public:
 	void SpeakSentence( void );
 	void Spawn( void );
 	void Precache( void );
-	void SetupFriendly( void ) { HumanSetupFriendly( this, HUMAN_OP4 ); }
+	void SetupFriendly( void );
 	int Classify( void ) { return GetClassification( CLASS_HUMAN_MILITARY ); }
 	void SetPlayerAlly( bool state ) { SetPlayerAllyDirect( !state ); }
 	void KeyValue( KeyValueData *pkvd );
@@ -2666,8 +1898,8 @@ public:
 	BOOL CheckRangeAttack1( float flDot, float flDist );
 	BOOL CheckRangeAttack2( float flDot, float flDist );
 	BOOL CheckMeleeAttack1( float flDot, float flDist ) { return HumanCheckMeleeAttack1( this, flDot, flDist ); }
-	void CheckAmmo( void ) { HumanCheckAmmo( this, m_Combat, HUMAN_OP4 ); }
-	Vector GetGunPosition( void ) { return HumanGunPosition( this, m_Combat, HUMAN_OP4 ); }
+	void CheckAmmo( void );
+	Vector GetGunPosition( void ) { return pev->origin + Vector( 0, 0, m_fStanding ? 60 : 48 ); }
 	void HandleAnimEvent( MonsterEvent_t *event );
 	CBaseEntity *Kick( void );
 	void Shoot( void );
@@ -2682,16 +1914,33 @@ public:
 	Schedule_t *GetScheduleOfType( int type );
 	void PainSound( void );
 	void DeathSound( void );
-	void Killed( entvars_t *attacker, int gib );
 	int Save( CSave &save );
 	int Restore( CRestore &restore );
 	static TYPEDESCRIPTION m_SaveData[];
 	CUSTOM_SCHEDULES;
 	void TalkInit( void );
 
-	HumanCombatData m_Combat;
-	bool            m_bHeadSet;
-	bool            m_bSawRestarts;	// the model fires each SAW shot from frame 0 of its sequence
+	bool  m_bHeadSet;
+	float m_flNextGrenadeCheck;
+	float m_flNextPainTime;
+	int   m_iUnknown6E0;
+
+	Vector m_vecTossVelocity;
+
+	bool m_fThrowGrenade;
+	bool m_fStanding;
+	bool m_fFirstEncounter;
+	int  m_cClipSize;
+	int  m_iSawShell;
+	int  m_iBrassShell;
+	int  m_iShotgunShell;
+	int  m_iPlayerDamage;	// hits taken from players before turning on them
+	int  m_iSentence;		// spoken by the next speak task
+	int  m_iHead;
+
+	float m_flScaredTime;	// set, but read by nothing
+	bool  m_fHasM16;
+	bool  m_bSawRestarts;	// the model fires each SAW shot from frame 0 of its sequence
 };
 
 LINK_ENTITY_TO_CLASS( monster_human_grunt_ally, CHGruntOp4 );
@@ -2703,15 +1952,15 @@ void SquadMakerPrepareHumanGrunt( CBaseEntity *entity )
 
 TYPEDESCRIPTION CHGruntOp4::m_SaveData[] =
 {
-	{ FIELD_TIME, "m_flNextGrenadeCheck", offsetof( CHGruntOp4, m_Combat.m_flNextGrenadeCheck ), 1, 0 },
-	{ FIELD_TIME, "m_flNextPainTime", offsetof( CHGruntOp4, m_Combat.m_flNextPainTime ), 1, 0 },
-	{ FIELD_VECTOR, "m_vecTossVelocity", offsetof( CHGruntOp4, m_Combat.m_vecTossVelocity ), 1, 0 },
-	{ FIELD_CHARACTER, "m_fThrowGrenade", offsetof( CHGruntOp4, m_Combat.m_fThrowGrenade ), 1, 0 },
-	{ FIELD_CHARACTER, "m_fStanding", offsetof( CHGruntOp4, m_Combat.m_fStanding ), 1, 0 },
-	{ FIELD_CHARACTER, "m_fFirstEncounter", offsetof( CHGruntOp4, m_Combat.m_fFirstEncounter ), 1, 0 },
-	{ FIELD_INTEGER, "m_cClipSize", offsetof( CHGruntOp4, m_Combat.m_cClipSize ), 1, 0 },
+	DEFINE_FIELD( CHGruntOp4, m_flNextGrenadeCheck, FIELD_TIME ),
+	DEFINE_FIELD( CHGruntOp4, m_flNextPainTime, FIELD_TIME ),
+	DEFINE_FIELD( CHGruntOp4, m_vecTossVelocity, FIELD_VECTOR ),
+	DEFINE_FIELD( CHGruntOp4, m_fThrowGrenade, FIELD_CHARACTER ),
+	DEFINE_FIELD( CHGruntOp4, m_fStanding, FIELD_CHARACTER ),
+	DEFINE_FIELD( CHGruntOp4, m_fFirstEncounter, FIELD_CHARACTER ),
+	DEFINE_FIELD( CHGruntOp4, m_cClipSize, FIELD_INTEGER ),
 	DEFINE_FIELD( CHGruntOp4, m_voicePitch, FIELD_INTEGER ),
-	{ FIELD_INTEGER, "m_iSentence", offsetof( CHGruntOp4, m_Combat.m_iSentence ), 1, 0 },
+	DEFINE_FIELD( CHGruntOp4, m_iSentence, FIELD_INTEGER ),
 };
 
 IMPLEMENT_SAVERESTORE( CHGruntOp4, CSquadTalkMonster );
@@ -2742,13 +1991,50 @@ DEFINE_CUSTOM_SCHEDULES( CHGruntOp4 ){
 
 IMPLEMENT_CUSTOM_SCHEDULES( CHGruntOp4, CSquadTalkMonster );
 
+void CHGruntOp4::SetupFriendly( void )
+{
+	if ( IsPlayerAlly() )
+		SetModel_Intercept( edict(), "models/hgrunt_opforf.mdl" );
+	else
+		SetModel_Intercept( edict(), "models/hgrunt_opfor.mdl" );
+}
+
+void CHGruntOp4::CheckAmmo( void )
+{
+	if ( m_cAmmoLoaded <= 0 )
+		SetConditions( bits_COND_NO_AMMO_LOADED );
+}
+
 void CHGruntOp4::Spawn( void )
 {
 	Precache();
-	HumanSpawn( this, m_Combat, HUMAN_OP4, m_bHeadSet );
-	m_Combat.m_iSentence = -1;
-	m_Combat.m_fFirstEncounter = true;
-	m_voicePitch = m_Combat.m_voicePitch;
+
+	if ( !SetupModel() )
+		SetupFriendly();
+
+	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
+	pev->solid = SOLID_SLIDEBOX;
+	pev->movetype = MOVETYPE_STEP;
+	m_bloodColor = BLOOD_COLOR_RED;
+	pev->effects = 0;
+
+	if ( pev->health == 0 )
+		pev->health = sk_hgrunt_health.value;
+
+	m_flFieldOfView = -0.7f;
+	m_MonsterState = MONSTERSTATE_NONE;
+	m_flNextGrenadeCheck = gpGlobals->time + 1;
+	m_flNextPainTime = gpGlobals->time;
+	m_iSentence = -1;
+	m_afCapability = bits_CAP_SQUAD | bits_CAP_TURN_HEAD | bits_CAP_DOORS_GROUP | bits_CAP_USE_TANK;
+	m_fEnemyEluded = FALSE;
+	m_fFirstEncounter = true;
+	m_fCheckCreatureDanger = true;
+	m_HackedGunPos = Vector( 0, 0, 55 );
+	m_afMoveShootCap = 0;
+	m_cClipSize = 30;
+	m_iPlayerDamage = 0;
+	m_flNextMedicCallTime = gpGlobals->time;
 	m_bSawRestarts = false;
 
 	int saw = LookupSequence( "standing_saw" );
@@ -2760,20 +2046,156 @@ void CHGruntOp4::Spawn( void )
 		if ( model && GetSequenceEventFrame( model, saw, HGRUNT_AE_BURST1 ) == 0 )
 			m_bSawRestarts = true;
 	}
+
+	m_fHasM16 = LookupSequence( "standing_m16a2" ) != -1;
+
+	if ( !pev->weapons )
+		pev->weapons = HGRUNT_9MMAR | HGRUNT_HANDGRENADE;
+
+	if ( pev->weapons & HGRUNT_9MMAR )
+	{
+		if ( m_fHasM16 )
+			SetBodygroup( OP4_GUN_GROUP, GUN_M16 );
+	}
+	else if ( pev->weapons & HGRUNT_SHOTGUN )
+	{
+		SetBodygroup( OP4_TORSO_GROUP, OP4_TORSO_SHOTGUN );
+		SetBodygroup( OP4_GUN_GROUP, OP4_GUN_SHOTGUN );
+		m_cClipSize = 8;
+	}
+	else if ( pev->weapons & HGRUNT_SAW )
+	{
+		SetBodygroup( OP4_TORSO_GROUP, OP4_TORSO_SAW );
+		SetBodygroup( OP4_GUN_GROUP, OP4_GUN_SAW );
+		m_cClipSize = 200;
+	}
+	else if ( pev->weapons & HGRUNT_UNARMED )
+	{
+		SetBodygroup( OP4_GUN_GROUP, OP4_GUN_NONE );
+	}
+
+	if ( pev->weapons & HGRUNT_GRENADELAUNCHER )
+	{
+		pev->weapons = HGRUNT_9MMAR | HGRUNT_GRENADELAUNCHER;
+		SetBodygroup( OP4_GUN_GROUP, GUN_MP5 );
+	}
+
+	// the squad forms here, so that the leader's head can be chosen below
+	if ( !pev->netname || ( pev->spawnflags & SF_SQUADMONSTER_LEADER ) )
+	{
+		int members = SquadRecruit( 1024, 4 );
+
+		if ( members )
+			ALERT( at_aiconsole, "Squad of %d %s formed\n", members, STRING( pev->classname ) );
+	}
+
+	if ( !m_bHeadSet )
+		m_iHead = 0;
+
+	m_iHead -= HUMAN_HEAD_KEYVALUE_BIAS;
+
+	// unsigned, so that a head that was never chosen falls through
+	if ( m_bHeadSet && (unsigned int) m_iHead <= OP4_HEAD_LAST )
+	{
+		SetBodygroup( HEAD_GROUP, m_iHead );
+
+		if ( m_iHead == 2 || m_iHead == 4 || m_iHead == 7 )
+			m_voicePitch = RANDOM_LONG( 0, 7 ) + 87;
+		else
+			m_voicePitch = RANDOM_LONG( 0, 1 ) ? RANDOM_LONG( 0, 7 ) + 94 : 100;
+	}
+	else if ( IsLeader() )
+	{
+		if ( RANDOM_LONG( 0, 99 ) <= 79 )
+		{
+			SetBodygroup( HEAD_GROUP, 1 );
+			m_voicePitch = RANDOM_LONG( 0, 1 ) ? RANDOM_LONG( 0, 7 ) + 94 : 100;
+		}
+		else
+		{
+			SetBodygroup( HEAD_GROUP, 7 );
+			m_voicePitch = RANDOM_LONG( 0, 9 ) + 87;
+		}
+	}
+	else if ( pev->weapons & HGRUNT_SHOTGUN )
+	{
+		SetBodygroup( HEAD_GROUP, HEAD_SHOTGUN );
+		m_voicePitch = RANDOM_LONG( 0, 9 ) + 87;
+	}
+	else if ( pev->weapons & HGRUNT_SAW )
+	{
+		if ( RANDOM_LONG( 0, 99 ) > 79 )
+		{
+			SetBodygroup( HEAD_GROUP, 4 );
+			m_voicePitch = RANDOM_LONG( 0, 9 ) + 87;
+		}
+		else
+		{
+			SetBodygroup( HEAD_GROUP, 3 );
+			m_voicePitch = RANDOM_LONG( 0, 1 ) ? RANDOM_LONG( 0, 7 ) + 94 : 100;
+		}
+	}
+
+	m_cAmmoLoaded = m_cClipSize;
+	m_flScaredTime = gpGlobals->time;
+
+	if ( !m_FormattedName )
+		m_FormattedName = MAKE_STRING( "Grunt" );
+
+	MonsterInit();
+
+	if ( IsPlayerAlly() )
+	{
+		SetUse( &CBaseMonster::FollowerPlayerUse );
+		m_fCanPlayerFollow = true;
+	}
 }
 
 void CHGruntOp4::Precache( void )
 {
 	TalkInit();
 	CSquadTalkMonster::Precache();
-	HumanPrecache( this, m_Combat, HUMAN_OP4 );
+
+	if ( !pev->model )
+	{
+		if ( IsPlayerAlly() )
+			PrecacheModel_Intercept( this, "models/hgrunt_opforf.mdl" );
+		else
+			PrecacheModel_Intercept( this, "models/hgrunt_opfor.mdl" );
+	}
+
+	PrecacheSound_Intercept( this, "weapons/saw_fire1.wav" );
+	PrecacheSound_Intercept( this, "weapons/hks1.wav" );
+	PrecacheSound_Intercept( this, "weapons/hks2.wav" );
+	PrecacheSound_Intercept( this, "weapons/hks3.wav" );
+	PrecacheSound_Intercept( this, "weapons/m16_3round.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/death1.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/death2.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/death3.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain1.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain2.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain3.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain4.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain5.wav" );
+	PrecacheSound_Intercept( this, "hgrunt/gr_mgun1.wav" );
+	PrecacheSound_Intercept( this, "hgrunt/gr_reload1.wav" );
+	PrecacheSound_Intercept( this, "weapons/saw_reload.wav" );
+	PrecacheSound_Intercept( this, "weapons/glauncher.wav" );
+	PrecacheSound_Intercept( this, "weapons/sbarrel1.wav" );
+	PrecacheSound_Intercept( this, "zombie/claw_miss2.wav" );
+
+	m_voicePitch = 100;
+	m_iSawShell = PrecacheModel_Intercept( this, "models/saw_shell.mdl" );
+	m_iBrassShell = PrecacheModel_Intercept( this, "models/shell.mdl" );
+	m_iShotgunShell = PrecacheModel_Intercept( this, "models/shotgunshell.mdl" );
+	PrecacheSound_Intercept( this, "fgrunt/medic.wav" );
 }
 
 void CHGruntOp4::SetGaitActivity( Activity activity )
 {
 	if ( activity == ACT_WALK || activity == ACT_RUN )
 	{
-		m_Combat.m_fStanding = TRUE;
+		m_fStanding = TRUE;
 
 		if ( pev->health <= 20 )
 			activity = activity == ACT_WALK ? ACT_WALK_HURT : ACT_RUN_HURT;
@@ -2787,11 +2209,11 @@ void CHGruntOp4::KeyValue( KeyValueData *pkvd )
 	if ( FStrEq( pkvd->szKeyName, "head" ) )
 	{
 		m_bHeadSet = true;
-		m_Combat.m_iHead = atoi( pkvd->szValue ) + HUMAN_HEAD_KEYVALUE_BIAS;
+		m_iHead = atoi( pkvd->szValue ) + HUMAN_HEAD_KEYVALUE_BIAS;
 		pkvd->fHandled = TRUE;
 	}
-	else
-		CSquadTalkMonster::KeyValue( pkvd );
+
+	CSquadTalkMonster::KeyValue( pkvd );
 }
 
 BOOL CHGruntOp4::CheckRangeAttack1( float flDot, float flDist )
@@ -2809,12 +2231,12 @@ BOOL CHGruntOp4::CheckRangeAttack1( float flDot, float flDist )
 	TraceResult tr;
 
 	if ( RANDOM_LONG( 0, 9 ) == 0 && m_Activity != ACT_RANGE_ATTACK1 && IsMoving() )
-		m_Combat.m_fStanding = RANDOM_LONG( 0, 1 ) != 0;
+		m_fStanding = RANDOM_LONG( 0, 1 ) != 0;
 
-	pev->view_ofs = Vector( 0, 0, m_Combat.m_fStanding ? 60 : 48 );
+	pev->view_ofs = Vector( 0, 0, m_fStanding ? 73 : 48 );
 
-	Vector first = m_Combat.m_fStanding ? standing : crouching;
-	Vector second = m_Combat.m_fStanding ? crouching : standing;
+	Vector first = m_fStanding ? standing : crouching;
+	Vector second = m_fStanding ? crouching : standing;
 
 	UTIL_TraceLine( first, enemy->BodyTarget( first ), ignore_monsters, ignore_glass, edict(), &tr );
 
@@ -2825,8 +2247,8 @@ BOOL CHGruntOp4::CheckRangeAttack1( float flDot, float flDist )
 
 	if ( tr.flFraction == 1.0f || tr.pHit == enemy->edict() )
 	{
-		m_Combat.m_fStanding = !m_Combat.m_fStanding;
-		pev->view_ofs = Vector( 0, 0, m_Combat.m_fStanding ? 60 : 48 );
+		m_fStanding = !m_fStanding;
+		pev->view_ofs = Vector( 0, 0, m_fStanding ? 73 : 48 );
 		return TRUE;
 	}
 
@@ -2835,7 +2257,7 @@ BOOL CHGruntOp4::CheckRangeAttack1( float flDot, float flDist )
 
 BOOL CHGruntOp4::CheckRangeAttack2( float flDot, float flDist )
 {
-	return HumanCheckRangeAttack2( this, m_Combat, flDot, flDist );
+	return HumanCheckRangeAttack2( this, m_flGroundSpeed != 0 );
 }
 
 void CHGruntOp4::SetActivity( Activity activity )
@@ -2847,7 +2269,7 @@ void CHGruntOp4::SetActivity( Activity activity )
 		case ACT_IDLE:
 			if ( m_MonsterState == MONSTERSTATE_COMBAT )
 			{
-				activity = m_Combat.m_fStanding ? ACT_IDLE_ANGRY : ACT_CROUCHIDLE;
+				activity = m_fStanding ? ACT_IDLE_ANGRY : ACT_CROUCHIDLE;
 				sequence = LookupActivity( activity );
 
 				if ( sequence == ACTIVITY_NOT_AVAILABLE )
@@ -2870,18 +2292,18 @@ void CHGruntOp4::SetActivity( Activity activity )
 				sequence = ACTIVITY_NOT_AVAILABLE;
 
 				if ( pev->weapons & HGRUNT_GRENADELAUNCHER )
-					sequence = LookupSequence( m_Combat.m_fStanding ? "standing_m16a2" : "crouching_m16a2" );
+					sequence = LookupSequence( m_fStanding ? "standing_m16a2" : "crouching_m16a2" );
 
 				if ( sequence == ACTIVITY_NOT_AVAILABLE )
-					sequence = LookupSequence( m_Combat.m_fStanding ? "standing_mp5" : "crouching_mp5" );
+					sequence = LookupSequence( m_fStanding ? "standing_mp5" : "crouching_mp5" );
 			}
 			else if ( pev->weapons & HGRUNT_SAW )
 			{
-				sequence = LookupSequence( m_Combat.m_fStanding ? "standing_saw" : "crouching_saw" );
+				sequence = LookupSequence( m_fStanding ? "standing_saw" : "crouching_saw" );
 			}
 			else
 			{
-				sequence = LookupSequence( m_Combat.m_fStanding ? "standing_shotgun" : "crouching_shotgun" );
+				sequence = LookupSequence( m_fStanding ? "standing_shotgun" : "crouching_shotgun" );
 			}
 			break;
 		case ACT_RANGE_ATTACK2:
@@ -2938,7 +2360,12 @@ void CHGruntOp4::StartTask( Task_t *task )
 		case TASK_OP4_CHECK_FIRE:
 			TaskComplete();
 
-			if ( !NoFriendlyFire() )
+			if ( CheckScared() )
+			{
+				ChangeSchedule( GetScheduleOfType( SCHED_TAKE_COVER_FROM_ENEMY ) );
+				m_flScaredTime = gpGlobals->time + 5;
+			}
+			else if ( !NoFriendlyFire() )
 			{
 				ChangeSchedule( GetScheduleOfType( SCHED_FIND_ATTACK_POINT ) );
 				SetConditions( bits_COND_GRUNT_NOFIRE );
@@ -2958,11 +2385,11 @@ void CHGruntOp4::RunTask( Task_t *task )
 		return;
 	}
 
-	MakeIdealYaw( pev->origin + m_Combat.m_vecTossVelocity * 64 );
+	MakeIdealYaw( pev->origin + m_vecTossVelocity * 64 );
 	ChangeYaw( pev->yaw_speed );
 
 	if ( FacingIdeal() )
-		TaskComplete();
+		m_iTaskStatus = TASKSTATUS_COMPLETE;
 }
 
 static const char *g_HumanSentences[] = {
@@ -3016,22 +2443,21 @@ void HumanKickHit( CBaseMonster *monster, CBaseEntity *target, float punch )
 
 void HumanEjectShell( CBaseMonster *monster, const Vector &source, const Vector &direction, int shell, int bounce = TE_BOUNCE_SHELL )
 {
-	Vector velocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 );
+	Vector velocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 )
+	                  + gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
 
-	velocity = velocity + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 );
-	velocity = velocity + gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
 	EjectBrass( source - direction * -24, velocity, monster->pev->angles.y, shell, bounce );
 }
 
 // Shot by a player ally: complain, and turn on a repeat offender
 template <class T>
-void HumanTalkPlayerDamage( T *monster, HumanCombatData &data, CBaseEntity *entity )
+void HumanTalkPlayerDamage( T *monster, CBaseEntity *entity )
 {
 	if ( monster->pev->deadflag != DEAD_NO )
 		return;
 
 	if ( ( monster->HasMemory( bits_MEMORY_SUSPICIOUS ) || entity->IsFacing( monster->pev, 0.96f ) )
-		 && data.m_iPlayerDamage >= RANDOM_LONG( 4, 7 ) )
+		 && monster->m_iPlayerDamage >= RANDOM_LONG( 4, 7 ) )
 	{
 		monster->PlaySentence( "FG_MAD", 4, 1, ATTN_NORM );
 		monster->Remember( bits_MEMORY_PROVOKED );
@@ -3041,7 +2467,7 @@ void HumanTalkPlayerDamage( T *monster, HumanCombatData &data, CBaseEntity *enti
 	{
 		monster->PlaySentence( "FG_SHOT", 4, 1, ATTN_NORM );
 		monster->Remember( bits_MEMORY_SUSPICIOUS );
-		data.m_iPlayerDamage++;
+		monster->m_iPlayerDamage++;
 	}
 }
 
@@ -3065,15 +2491,15 @@ void CHGruntOp4::JustSpoke( void )
 	else
 		CSquadTalkMonster::g_talkWaitTimeEvil = gpGlobals->time + RANDOM_FLOAT( 2.5f, 3 );
 
-	m_Combat.m_iSentence = -1;
+	m_iSentence = -1;
 }
 
 void CHGruntOp4::SpeakSentence( void )
 {
-	if ( m_Combat.m_iSentence == -1 || !FOkToSpeak() )
+	if ( m_iSentence == -1 || !FOkToSpeak() )
 		return;
 
-	SENTENCEG_PlayRndSz( edict(), g_HumanSentences[m_Combat.m_iSentence], 1, ATTN_NORM, 0, m_voicePitch );
+	SENTENCEG_PlayRndSz( edict(), g_HumanSentences[m_iSentence], 1, ATTN_NORM, 0, m_voicePitch );
 	JustSpoke();
 }
 
@@ -3196,7 +2622,7 @@ void CHGruntOp4::Shoot( void )
 	Vector direction = ShootAtEnemy( source );
 
 	UTIL_MakeVectors( pev->angles );
-	HumanEjectShell( this, source, direction, m_Combat.m_iBrassShell );
+	HumanEjectShell( this, source, direction, m_iBrassShell );
 
 	pev->effects |= EF_MUZZLEFLASH;
 	m_cAmmoLoaded--;
@@ -3226,7 +2652,7 @@ void CHGruntOp4::Shotgun( void )
 	Vector direction = ShootAtEnemy( source );
 
 	UTIL_MakeVectors( pev->angles );
-	HumanEjectShell( this, source, direction, m_Combat.m_iShotgunShell, TE_BOUNCE_SHOTSHELL );
+	HumanEjectShell( this, source, direction, m_iShotgunShell, TE_BOUNCE_SHOTSHELL );
 
 	pev->effects |= EF_MUZZLEFLASH;
 	m_cAmmoLoaded--;
@@ -3244,7 +2670,7 @@ void CHGruntOp4::Shotgun( void )
 	FireBullets( shots, source, direction, VECTOR_CONE_20DEGREES, 2048, BULLET_MONSTER_BUCKSHOT, 0, 0, NULL, FBDM_DRAW );
 
 	if ( pev->movetype != MOVETYPE_FLY && m_MonsterState != MONSTERSTATE_PRONE )
-		m_flNextAttack = gpGlobals->time + 0.25f;
+		m_flAutomaticAttackTime = gpGlobals->time + 0.25f;
 }
 
 void CHGruntOp4::Saw( void )
@@ -3256,7 +2682,7 @@ void CHGruntOp4::Saw( void )
 	Vector direction = ShootAtEnemy( source );
 
 	UTIL_MakeVectors( pev->angles );
-	HumanEjectShell( this, source, direction, m_Combat.m_iSawShell );
+	HumanEjectShell( this, source, direction, m_iSawShell );
 	FireBullets( 1, source, direction, VECTOR_CONE_10DEGREES, 2048, BULLET_MONSTER_SAW, 4, 0, NULL, FBDM_DRAW );
 
 	pev->effects |= EF_MUZZLEFLASH;
@@ -3276,7 +2702,7 @@ void CHGruntOp4::HandleAnimEvent( MonsterEvent_t *event )
 	{
 		case HGRUNT_AE_RELOAD:
 			EMIT_SOUND( edict(), CHAN_WEAPON, ( pev->weapons & HGRUNT_SAW ) ? "weapons/saw_reload.wav" : "hgrunt/gr_reload1.wav", 1, ATTN_NORM );
-			m_cAmmoLoaded = m_Combat.m_cClipSize;
+			m_cAmmoLoaded = m_cClipSize;
 			ClearConditions( bits_COND_NO_AMMO_LOADED );
 			break;
 		case HGRUNT_AE_KICK:
@@ -3316,7 +2742,7 @@ void CHGruntOp4::HandleAnimEvent( MonsterEvent_t *event )
 				PlaySentence( "FG_ATTACK", RANDOM_FLOAT( 2.8f, 3.2f ), 1, ATTN_NORM );
 			}
 
-			CSoundEnt::InsertSound( bits_SOUND_COMBAT, pev->origin, 1024, 0.3f );
+			CSoundEnt::InsertSound( bits_SOUND_COMBAT, pev->origin, 1024, 0.3f, this );
 			break;
 		case HGRUNT_AE_BURST2:
 		case HGRUNT_AE_BURST3:
@@ -3337,15 +2763,15 @@ void CHGruntOp4::HandleAnimEvent( MonsterEvent_t *event )
 			break;
 		case HGRUNT_AE_GREN_TOSS:
 			UTIL_MakeVectors( pev->angles );
-			CGrenade::ShootTimed( pev, GetGunPosition(), m_Combat.m_vecTossVelocity, 3.5f );
-			m_Combat.m_fThrowGrenade = FALSE;
-			m_Combat.m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 5, 10 );
+			CGrenade::ShootTimed( pev, GetGunPosition(), m_vecTossVelocity, 3.5f );
+			m_fThrowGrenade = FALSE;
+			m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 5, 10 );
 			break;
 		case HGRUNT_AE_GREN_LAUNCH:
 			EMIT_SOUND( edict(), CHAN_WEAPON, "weapons/glauncher.wav", 0.8f, 0.8f );
-			CGrenade::ShootContact( pev, GetGunPosition(), m_Combat.m_vecTossVelocity );
-			m_Combat.m_fThrowGrenade = FALSE;
-			m_Combat.m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 4, 8 );
+			CGrenade::ShootContact( pev, GetGunPosition(), m_vecTossVelocity );
+			m_fThrowGrenade = FALSE;
+			m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 4, 8 );
 			break;
 		case HGRUNT_AE_GREN_DROP:
 			UTIL_MakeVectors( pev->angles );
@@ -3432,7 +2858,7 @@ int CHGruntOp4::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float dam
 	{
 		if ( !m_hEnemy )
 		{
-			HumanTalkPlayerDamage( this, m_Combat, entity );
+			HumanTalkPlayerDamage( this, entity );
 			return result;
 		}
 
@@ -3454,9 +2880,9 @@ Schedule_t *CHGruntOp4::GetSchedule( void )
 		m_hTalkTarget = NULL;
 
 	if ( !HasMemory( bits_MEMORY_SUSPICIOUS ) )
-		m_Combat.m_iPlayerDamage = 0;
+		m_iPlayerDamage = 0;
 
-	m_Combat.m_iSentence = -1;
+	m_iSentence = -1;
 
 	// flying? If PRONE, barnacle has me. IF not, it's assumed I am rapelling.
 	if ( pev->movetype == MOVETYPE_FLY && m_MonsterState != MONSTERSTATE_PRONE )
@@ -3531,10 +2957,10 @@ Schedule_t *CHGruntOp4::GetSchedule( void )
 
 			if ( !IsLeader() )
 			{
-				if ( !m_Combat.m_fFirstEncounter )
+				if ( !m_fFirstEncounter )
 					return GetScheduleOfType( SCHED_OP4_ESTABLISH_LINE_OF_FIRE );
 
-				m_Combat.m_fFirstEncounter = false;
+				m_fFirstEncounter = false;
 				return GetScheduleOfType( SCHED_TAKE_COVER_FROM_ENEMY );
 			}
 
@@ -3563,7 +2989,7 @@ Schedule_t *CHGruntOp4::GetSchedule( void )
 				return GetScheduleOfType( SCHED_SMALL_FLINCH );
 
 			if ( FOkToSpeak() )
-				m_Combat.m_iSentence = HUMAN_SENTENCE_COVER;
+				m_iSentence = HUMAN_SENTENCE_COVER;
 
 			return GetScheduleOfType( SCHED_TAKE_COVER_FROM_ENEMY );
 		}
@@ -3620,7 +3046,7 @@ Schedule_t *CHGruntOp4::GetSchedule( void )
 				if ( OccupySlot( bits_SLOTS_HGRUNT_ENGAGE ) && RANDOM_LONG( 0, 1 ) )
 				{
 					if ( FOkToSpeak() )
-						m_Combat.m_iSentence = HUMAN_SENTENCE_CHARGE;
+						m_iSentence = HUMAN_SENTENCE_CHARGE;
 
 					return GetScheduleOfType( SCHED_OP4_ESTABLISH_LINE_OF_FIRE );
 				}
@@ -3638,7 +3064,7 @@ Schedule_t *CHGruntOp4::GetSchedule( void )
 
 	if ( HasConditions( bits_COND_SEE_ENEMY ) && !HasConditions( bits_COND_CAN_RANGE_ATTACK1 ) )
 	{
-		m_Combat.m_iSentence = HUMAN_SENTENCE_TAUNT;
+		m_iSentence = HUMAN_SENTENCE_TAUNT;
 		return GetScheduleOfType( SCHED_OP4_ESTABLISH_LINE_OF_FIRE );
 	}
 
@@ -3685,7 +3111,7 @@ Schedule_t *CHGruntOp4::GetScheduleOfType( int type )
 		case SCHED_TAKE_COVER_FROM_BEST_SOUND:
 			return slOp4TakeCoverFromBestSound;
 		case SCHED_RANGE_ATTACK1:
-			return m_Combat.m_fStanding ? slOp4RangeAttack1B : slOp4RangeAttack1A;
+			return m_fStanding ? slOp4RangeAttack1B : slOp4RangeAttack1A;
 		case SCHED_RANGE_ATTACK2:
 			return slOp4RangeAttack2;
 		case SCHED_FAIL:
@@ -3697,10 +3123,10 @@ Schedule_t *CHGruntOp4::GetScheduleOfType( int type )
 
 			return slOp4CombatFail;
 		case SCHED_OP4_SUPPRESS:
-			if ( !m_hEnemy->IsPlayer() || !m_Combat.m_fFirstEncounter )
+			if ( !m_hEnemy->IsPlayer() || !m_fFirstEncounter )
 				return slOp4Suppress;
 
-			m_Combat.m_fFirstEncounter = false;
+			m_fFirstEncounter = false;
 			return slOp4SignalSuppress;
 		case SCHED_OP4_ESTABLISH_LINE_OF_FIRE:
 			return slOp4EstablishLineOfFire;
@@ -3741,7 +3167,7 @@ Schedule_t *CHGruntOp4::GetScheduleOfType( int type )
 
 void CHGruntOp4::PainSound( void )
 {
-	if ( gpGlobals->time <= m_Combat.m_flNextPainTime )
+	if ( gpGlobals->time <= m_flNextPainTime )
 		return;
 
 	static const char *sounds[] = {
@@ -3755,19 +3181,14 @@ void CHGruntOp4::PainSound( void )
 	if ( sound < ARRAYSIZE( sounds ) )
 		EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[sound], 1, ATTN_NORM, 0, m_voicePitch );
 
-	m_Combat.m_flNextPainTime = gpGlobals->time + 1;
+	m_flNextPainTime = gpGlobals->time + 1;
 }
 
 void CHGruntOp4::DeathSound( void )
 {
 	static const char *sounds[] = { "fgrunt/death1.wav", "fgrunt/death2.wav", "fgrunt/death3.wav" };
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 1, ATTN_IDLE, 0, 100 );
-}
-
-void CHGruntOp4::Killed( entvars_t *attacker, int gib )
-{
-	CSquadTalkMonster::Killed( attacker, gib );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 1, ATTN_IDLE, 0, PITCH_NORM );
 }
 
 void CHGruntOp4::TalkInit( void )
@@ -3823,7 +3244,7 @@ public:
 	void RunAI( void );
 	void Spawn( void );
 	void Precache( void );
-	void SetupFriendly( void ) { HumanSetupFriendly( this, HUMAN_MEDIC ); }
+	void SetupFriendly( void );
 	int Classify( void ) { return GetClassification( CLASS_HUMAN_MILITARY ); }
 	void SetPlayerAlly( bool state ) { SetPlayerAllyDirect( !state ); }
 	void KeyValue( KeyValueData *pkvd );
@@ -3832,8 +3253,8 @@ public:
 	BOOL CheckRangeAttack1( float flDot, float flDist );
 	BOOL CheckRangeAttack2( float flDot, float flDist );
 	BOOL CheckMeleeAttack1( float flDot, float flDist ) { return HumanCheckMeleeAttack1( this, flDot, flDist ); }
-	void CheckAmmo( void ) { HumanCheckAmmo( this, m_Combat, HUMAN_MEDIC ); }
-	Vector GetGunPosition( void ) { return HumanGunPosition( this, m_Combat, HUMAN_MEDIC ); }
+	void CheckAmmo( void );
+	Vector GetGunPosition( void ) { return pev->origin + Vector( 0, 0, m_fStanding ? 60 : 48 ); }
 	void HandleAnimEvent( MonsterEvent_t *event );
 	void SetActivity( Activity activity );
 	void SetYawSpeed( void ) { pev->yaw_speed = m_Activity == ACT_GLIDE || m_Activity == ACT_FLY ? 200 : 360; }
@@ -3844,7 +3265,6 @@ public:
 	Schedule_t *GetCombatSchedule( void );
 	void PainSound( void );
 	void DeathSound( void );
-	void Killed( entvars_t *attacker, int gib );
 	int Save( CSave &save );
 	int Restore( CRestore &restore );
 	static TYPEDESCRIPTION m_SaveData[];
@@ -3854,22 +3274,40 @@ public:
 	void DropPatient( void );
 	void TalkInit( void );
 
-	HumanCombatData m_Combat;
+	int   m_iUnknown6D4;
+	float m_flNextGrenadeCheck;
+	float m_flNextPainTime;
+	int   m_iUnknown6E0;
+
+	Vector m_vecTossVelocity;
+
+	bool m_fThrowGrenade;
+	bool m_fStanding;
+	bool m_fFirstEncounter;
+	int  m_cClipSize;
+	int  m_iBrassShell;
+	int  m_iUnknown6FC;
+	int  m_iPlayerDamage;	// hits taken from players before turning on them
+	int  m_iSentence;		// spoken by the next speak task
+	int  m_iHead;
+
+	float m_flHealTime;
+	bool  m_fGunHolstered;
 };
 
 LINK_ENTITY_TO_CLASS( monster_human_medic_ally, CHGruntOp4Medic );
 
 TYPEDESCRIPTION CHGruntOp4Medic::m_SaveData[] =
 {
-	{ FIELD_TIME, "m_flNextGrenadeCheck", offsetof( CHGruntOp4Medic, m_Combat.m_flNextGrenadeCheck ), 1, 0 },
-	{ FIELD_TIME, "m_flNextPainTime", offsetof( CHGruntOp4Medic, m_Combat.m_flNextPainTime ), 1, 0 },
-	{ FIELD_VECTOR, "m_vecTossVelocity", offsetof( CHGruntOp4Medic, m_Combat.m_vecTossVelocity ), 1, 0 },
-	{ FIELD_CHARACTER, "m_fThrowGrenade", offsetof( CHGruntOp4Medic, m_Combat.m_fThrowGrenade ), 1, 0 },
-	{ FIELD_CHARACTER, "m_fStanding", offsetof( CHGruntOp4Medic, m_Combat.m_fStanding ), 1, 0 },
-	{ FIELD_CHARACTER, "m_fFirstEncounter", offsetof( CHGruntOp4Medic, m_Combat.m_fFirstEncounter ), 1, 0 },
-	{ FIELD_INTEGER, "m_cClipSize", offsetof( CHGruntOp4Medic, m_Combat.m_cClipSize ), 1, 0 },
+	DEFINE_FIELD( CHGruntOp4Medic, m_flNextGrenadeCheck, FIELD_TIME ),
+	DEFINE_FIELD( CHGruntOp4Medic, m_flNextPainTime, FIELD_TIME ),
+	DEFINE_FIELD( CHGruntOp4Medic, m_vecTossVelocity, FIELD_VECTOR ),
+	DEFINE_FIELD( CHGruntOp4Medic, m_fThrowGrenade, FIELD_CHARACTER ),
+	DEFINE_FIELD( CHGruntOp4Medic, m_fStanding, FIELD_CHARACTER ),
+	DEFINE_FIELD( CHGruntOp4Medic, m_fFirstEncounter, FIELD_CHARACTER ),
+	DEFINE_FIELD( CHGruntOp4Medic, m_cClipSize, FIELD_INTEGER ),
 	DEFINE_FIELD( CHGruntOp4Medic, m_voicePitch, FIELD_INTEGER ),
-	{ FIELD_INTEGER, "m_iSentence", offsetof( CHGruntOp4Medic, m_Combat.m_iSentence ), 1, 0 },
+	DEFINE_FIELD( CHGruntOp4Medic, m_iSentence, FIELD_INTEGER ),
 };
 
 IMPLEMENT_SAVERESTORE( CHGruntOp4Medic, CSquadTalkMonster );
@@ -3914,31 +3352,135 @@ bool CHGruntOp4Medic::CheckTankUsage( void )
 	return CBaseMonster::CheckTankUsage();
 }
 
+void CHGruntOp4Medic::SetupFriendly( void )
+{
+	if ( IsPlayerAlly() )
+		SetModel_Intercept( edict(), "models/hgrunt_medicf.mdl" );
+	else
+		SetModel_Intercept( edict(), "models/hgrunt_medic.mdl" );
+}
+
+void CHGruntOp4Medic::CheckAmmo( void )
+{
+	if ( m_cAmmoLoaded <= 0 )
+		SetConditions( bits_COND_NO_AMMO_LOADED );
+}
+
 void CHGruntOp4Medic::Spawn( void )
 {
 	Precache();
-	HumanSpawn( this, m_Combat, HUMAN_MEDIC );
-	m_Combat.m_iSentence = -1;
-	m_Combat.m_fFirstEncounter = true;
-	m_voicePitch = m_Combat.m_voicePitch;
+
+	if ( !SetupModel() )
+		SetupFriendly();
+
+	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
+	pev->solid = SOLID_SLIDEBOX;
+	pev->movetype = MOVETYPE_STEP;
+	m_bloodColor = BLOOD_COLOR_RED;
+	pev->effects = 0;
+
+	if ( pev->health == 0 )
+		pev->health = sk_hgrunt_health.value;
+
+	m_flFieldOfView = -0.7f;
+	m_MonsterState = MONSTERSTATE_NONE;
+	m_flNextGrenadeCheck = gpGlobals->time + 1;
+	m_flNextPainTime = gpGlobals->time;
+	m_iSentence = -1;
+	m_afCapability = bits_CAP_SQUAD | bits_CAP_TURN_HEAD | bits_CAP_DOORS_GROUP | bits_CAP_USE_TANK;
+	m_fEnemyEluded = FALSE;
+	m_fFirstEncounter = true;
+	m_fCheckCreatureDanger = true;
+	m_HackedGunPos = Vector( 0, 0, 55 );
+	m_afMoveShootCap = 0;
+
+	if ( !pev->weapons )
+		pev->weapons = RANDOM_LONG( 0, 50 ) > 35 ? RANDOM_LONG( MEDIC_DEAGLE, MEDIC_GLOCK ) : MEDIC_GLOCK;
+
+	if ( pev->weapons & MEDIC_DEAGLE )
+	{
+		SetBodygroup( OP4_GUN_GROUP, MEDIC_GUN_DEAGLE );
+		m_cClipSize = 7;
+	}
+	else if ( pev->weapons & MEDIC_GLOCK )
+	{
+		SetBodygroup( OP4_GUN_GROUP, MEDIC_GUN_GLOCK );
+		m_cClipSize = 17;
+	}
+
+	m_iHead -= HUMAN_HEAD_KEYVALUE_BIAS;
+
+	if ( m_iHead < 0 && RANDOM_LONG( 0, 99 ) > 79 )
+	{
+		SetBodygroup( MEDIC_HEAD_GROUP, 1 );
+		m_voicePitch = RANDOM_LONG( 0, 9 ) + 87;
+	}
+	else
+	{
+		SetBodygroup( MEDIC_HEAD_GROUP, m_iHead < 0 ? 0 : m_iHead );
+
+		if ( m_iHead == 1 )
+			m_voicePitch = RANDOM_LONG( 0, 7 ) + 87;
+		else
+			m_voicePitch = RANDOM_LONG( 0, 1 ) ? RANDOM_LONG( 0, 7 ) + 94 : 100;
+	}
+
+	m_iPlayerDamage = 0;
+	m_flHealTime = gpGlobals->time;
+	m_flHealGiveUpTime = gpGlobals->time;
+	m_fGunHolstered = false;
+	m_cAmmoLoaded = m_cClipSize;
+
+	if ( !m_FormattedName )
+		m_FormattedName = MAKE_STRING( "Medic Grunt" );
+
+	MonsterInit();
+
+	if ( IsPlayerAlly() && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
+	{
+		SetUse( &CBaseMonster::FollowerPlayerUse );
+		m_fCanPlayerFollow = true;
+	}
 }
 
 void CHGruntOp4Medic::Precache( void )
 {
 	TalkInit();
 	CSquadTalkMonster::Precache();
-	HumanPrecache( this, m_Combat, HUMAN_MEDIC );
+
+	if ( !pev->model )
+	{
+		if ( IsPlayerAlly() )
+			PrecacheModel_Intercept( this, "models/hgrunt_medicf.mdl" );
+		else
+			PrecacheModel_Intercept( this, "models/hgrunt_medic.mdl" );
+	}
+
+	PrecacheSound_Intercept( this, "otis/ot_attack.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/death1.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/death2.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/death3.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain1.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain2.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain3.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain4.wav" );
+	PrecacheSound_Intercept( this, "fgrunt/gr_pain5.wav" );
+	PrecacheSound_Intercept( this, "hgrunt/gr_reload1.wav" );
+	PrecacheSound_Intercept( this, "zombie/claw_miss2.wav" );
+
+	m_voicePitch = RANDOM_LONG( 0, 1 ) ? RANDOM_LONG( 0, 7 ) + 93 : 100;
+	m_iBrassShell = PrecacheModel_Intercept( this, "models/shell.mdl" );
 }
 
 void CHGruntOp4Medic::KeyValue( KeyValueData *pkvd )
 {
 	if ( FStrEq( pkvd->szKeyName, "head" ) )
 	{
-		m_Combat.m_iHead = atoi( pkvd->szValue ) + 25;
+		m_iHead = atoi( pkvd->szValue ) + HUMAN_HEAD_KEYVALUE_BIAS;
 		pkvd->fHandled = TRUE;
 	}
-	else
-		CSquadTalkMonster::KeyValue( pkvd );
+
+	CSquadTalkMonster::KeyValue( pkvd );
 }
 
 BOOL CHGruntOp4Medic::CheckRangeAttack1( float flDot, float flDist )
@@ -3956,10 +3498,10 @@ BOOL CHGruntOp4Medic::CheckRangeAttack1( float flDot, float flDist )
 	TraceResult tr;
 
 	if ( RANDOM_LONG( 0, 9 ) == 0 && m_Activity != ACT_RANGE_ATTACK1 )
-		m_Combat.m_fStanding = RANDOM_LONG( 0, 1 ) != 0;
+		m_fStanding = RANDOM_LONG( 0, 1 ) != 0;
 
-	Vector first = m_Combat.m_fStanding ? standing : crouching;
-	Vector second = m_Combat.m_fStanding ? crouching : standing;
+	Vector first = m_fStanding ? standing : crouching;
+	Vector second = m_fStanding ? crouching : standing;
 
 	UTIL_TraceLine( first, enemy->BodyTarget( first ), ignore_monsters, ignore_glass, edict(), &tr );
 
@@ -3970,7 +3512,7 @@ BOOL CHGruntOp4Medic::CheckRangeAttack1( float flDot, float flDist )
 
 	if ( tr.flFraction == 1.0f || tr.pHit == enemy->edict() )
 	{
-		m_Combat.m_fStanding = !m_Combat.m_fStanding;
+		m_fStanding = !m_fStanding;
 		return TRUE;
 	}
 
@@ -3984,7 +3526,7 @@ void CHGruntOp4Medic::SetActivity( Activity activity )
 	switch ( activity )
 	{
 		case ACT_IDLE:
-			if ( m_MonsterState == MONSTERSTATE_COMBAT && !m_Combat.m_fGunHolstered )
+			if ( m_MonsterState == MONSTERSTATE_COMBAT && !m_fGunHolstered )
 				activity = ACT_IDLE_ANGRY;
 
 			sequence = LookupActivity( activity );
@@ -3996,7 +3538,7 @@ void CHGruntOp4Medic::SetActivity( Activity activity )
 			sequence = LookupActivity( pev->health <= 20 ? ACT_RUN_HURT : activity );
 			break;
 		case ACT_RANGE_ATTACK1:
-			sequence = LookupSequence( m_Combat.m_fStanding ? "standing_mp5" : "crouching_mp5" );
+			sequence = LookupSequence( m_fStanding ? "standing_mp5" : "crouching_mp5" );
 			break;
 		case ACT_RANGE_ATTACK2:
 			sequence = LookupSequence( "throwgrenade" );
@@ -4042,7 +3584,7 @@ void CHGruntOp4Medic::Shoot( void )
 	Vector direction = ShootAtEnemy( source );
 
 	UTIL_MakeVectors( pev->angles );
-	HumanEjectShell( this, source, direction, m_Combat.m_iBrassShell );
+	HumanEjectShell( this, source, direction, m_iBrassShell );
 
 	if ( pev->weapons & MEDIC_DEAGLE )
 		FireBullets( 1, source, direction, VECTOR_CONE_4DEGREES, 2048, BULLET_MONSTER_EAGLE, 4, 0, NULL, FBDM_DRAW );
@@ -4054,7 +3596,7 @@ void CHGruntOp4Medic::Shoot( void )
 	SetBlending( 0, UTIL_VecToAngles( direction ).x );
 
 	if ( pev->movetype != MOVETYPE_FLY && m_MonsterState != MONSTERSTATE_PRONE )
-		m_flNextAttack = gpGlobals->time + RANDOM_FLOAT( 0.2f, 0.5f );
+		m_flAutomaticAttackTime = gpGlobals->time + RANDOM_FLOAT( 0.2f, 0.5f );
 }
 
 // While in reach, however the patient is, the medic keeps working
@@ -4065,7 +3607,7 @@ void CHGruntOp4Medic::Heal( void )
 	if ( !target || ( target->pev->origin - pev->origin ).Length() > MEDIC_HEAL_RANGE )
 		return;
 
-	if ( gpGlobals->time > m_Combat.m_flHealTime )
+	if ( gpGlobals->time > m_flHealTime )
 	{
 		if ( target->IsAlive() )
 		{
@@ -4073,7 +3615,7 @@ void CHGruntOp4Medic::Heal( void )
 			target->TakeHealth( target->pev->health > 25 ? 10 : 25, DMG_MEDKITHEAL );
 		}
 
-		m_Combat.m_flHealTime = gpGlobals->time + 0.5f;
+		m_flHealTime = gpGlobals->time + 0.5f;
 	}
 
 	m_flHealGiveUpTime = gpGlobals->time + MEDIC_HEAL_GIVE_UP_DELAY;
@@ -4085,7 +3627,7 @@ void CHGruntOp4Medic::HandleAnimEvent( MonsterEvent_t *event )
 	{
 		case HGRUNT_AE_RELOAD:
 			EMIT_SOUND( edict(), CHAN_WEAPON, "hgrunt/gr_reload1.wav", 1, ATTN_NORM );
-			m_cAmmoLoaded = m_Combat.m_cClipSize;
+			m_cAmmoLoaded = m_cClipSize;
 			ClearConditions( bits_COND_NO_AMMO_LOADED );
 			break;
 		case HGRUNT_AE_KICK:
@@ -4115,19 +3657,19 @@ void CHGruntOp4Medic::HandleAnimEvent( MonsterEvent_t *event )
 				PlaySentence( "FG_ATTACK", RANDOM_FLOAT( 2.8f, 3.2f ), 1, ATTN_NORM );
 			}
 
-			CSoundEnt::InsertSound( bits_SOUND_COMBAT, pev->origin, 1024, 0.3f );
+			CSoundEnt::InsertSound( bits_SOUND_COMBAT, pev->origin, 1024, 0.3f, this );
 			break;
 		case HGRUNT_AE_GREN_TOSS:
 			UTIL_MakeVectors( pev->angles );
-			CGrenade::ShootTimed( pev, GetGunPosition(), m_Combat.m_vecTossVelocity, 3.5f );
-			m_Combat.m_fThrowGrenade = FALSE;
-			m_Combat.m_flNextGrenadeCheck = gpGlobals->time + 6;
+			CGrenade::ShootTimed( pev, GetGunPosition(), m_vecTossVelocity, 3.5f );
+			m_fThrowGrenade = FALSE;
+			m_flNextGrenadeCheck = gpGlobals->time + 6;
 			break;
 		case HGRUNT_AE_GREN_LAUNCH:
 			EMIT_SOUND( edict(), CHAN_WEAPON, "weapons/glauncher.wav", 0.8f, 0.8f );
-			CGrenade::ShootContact( pev, GetGunPosition(), m_Combat.m_vecTossVelocity );
-			m_Combat.m_fThrowGrenade = FALSE;
-			m_Combat.m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 5, 10 );
+			CGrenade::ShootContact( pev, GetGunPosition(), m_vecTossVelocity );
+			m_fThrowGrenade = FALSE;
+			m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 5, 10 );
 			break;
 		case HGRUNT_AE_GREN_DROP:
 			UTIL_MakeVectors( pev->angles );
@@ -4147,11 +3689,11 @@ void CHGruntOp4Medic::HandleAnimEvent( MonsterEvent_t *event )
 			break;
 		case MEDIC_AE_HOLSTER_GUN:
 		case MEDIC_AE_HOLSTER_NEEDLE:
-			m_Combat.m_fGunHolstered = TRUE;
+			m_fGunHolstered = TRUE;
 			SetBodygroup( OP4_GUN_GROUP, OP4_GUN_NONE );
 			break;
 		case MEDIC_AE_EQUIP_NEEDLE:
-			m_Combat.m_fGunHolstered = TRUE;
+			m_fGunHolstered = TRUE;
 			SetBodygroup( OP4_GUN_GROUP, MEDIC_GUN_NEEDLE );
 			break;
 		case MEDIC_AE_EQUIP_GUN:
@@ -4160,7 +3702,7 @@ void CHGruntOp4Medic::HandleAnimEvent( MonsterEvent_t *event )
 			else if ( pev->weapons & MEDIC_GLOCK )
 				SetBodygroup( OP4_GUN_GROUP, MEDIC_GUN_GLOCK );
 
-			m_Combat.m_fGunHolstered = FALSE;
+			m_fGunHolstered = FALSE;
 			break;
 		default:
 			CSquadTalkMonster::HandleAnimEvent( event );
@@ -4181,11 +3723,11 @@ void CHGruntOp4Medic::StartTask( Task_t *task )
 		CBaseEntity *target = m_hHealTarget;
 		CBaseMonster *monster = target->MyMonsterPointer();
 
-		if ( !monster || ( target->pev->effects & EF_NODRAW ) || !target->IsRevivable()
-		     || ( monster->m_hHealer != NULL && monster->m_hHealer != this ) )
+		if ( ( monster && ( monster->pev->effects & EF_NODRAW ) ) || !target->IsRevivable()
+		     || ( target->m_hHealer != NULL && target->m_hHealer != this ) )
 			TaskFail();
 		else
-			monster->m_hHealer = this;
+			target->m_hHealer = this;
 
 		SetSequenceByName( "heal_crouch" );
 		return;
@@ -4273,7 +3815,7 @@ void CHGruntOp4Medic::RunTask( Task_t *task )
 
 	if ( task->iTask == TASK_PLAY_SEQUENCE_FACE_TARGET )
 	{
-		if ( m_IdealActivity == ACT_ARM && m_Combat.m_fGunHolstered && GetBodygroup( OP4_GUN_GROUP ) == MEDIC_GUN_NEEDLE )
+		if ( m_IdealActivity == ACT_ARM && m_fGunHolstered && GetBodygroup( OP4_GUN_GROUP ) == MEDIC_GUN_NEEDLE )
 		{
 			TaskComplete();
 			return;
@@ -4359,7 +3901,7 @@ void CHGruntOp4Medic::RunTask( Task_t *task )
 
 	if ( task->iTask == TASK_OP4_FACE_TOSS_DIR )
 	{
-		MakeIdealYaw( pev->origin + m_Combat.m_vecTossVelocity * 64 );
+		MakeIdealYaw( pev->origin + m_vecTossVelocity * 64 );
 		ChangeYaw( pev->yaw_speed );
 
 		if ( FacingIdeal() )
@@ -4458,15 +4000,15 @@ void CHGruntOp4Medic::JustSpoke( void )
 	else
 		CSquadTalkMonster::g_talkWaitTimeEvil = gpGlobals->time + RANDOM_FLOAT( 2.5f, 3 );
 
-	m_Combat.m_iSentence = -1;
+	m_iSentence = -1;
 }
 
 void CHGruntOp4Medic::SpeakSentence( void )
 {
-	if ( m_Combat.m_iSentence == -1 || !FOkToSpeak() )
+	if ( m_iSentence == -1 || !FOkToSpeak() )
 		return;
 
-	SENTENCEG_PlayRndSz( edict(), g_HumanSentences[m_Combat.m_iSentence], 1, ATTN_NORM, 0, m_voicePitch );
+	SENTENCEG_PlayRndSz( edict(), g_HumanSentences[m_iSentence], 1, ATTN_NORM, 0, m_voicePitch );
 	JustSpoke();
 }
 
@@ -4630,7 +4172,7 @@ int CHGruntOp4Medic::TakeDamage( entvars_t *inflictor, entvars_t *attacker, floa
 
 	if ( !m_hEnemy )
 	{
-		HumanTalkPlayerDamage( this, m_Combat, entity );
+		HumanTalkPlayerDamage( this, entity );
 		return result;
 	}
 
@@ -4645,7 +4187,7 @@ Schedule_t *CHGruntOp4Medic::GetSchedule( void )
 	if ( !IsAlive() )
 		DropPatient();
 
-	if ( m_Combat.m_fGunHolstered )
+	if ( m_fGunHolstered )
 		return GetScheduleOfType( SCHED_OP4_MEDIC_NEEDLE_DISARM );
 
 	Look( (int) m_flDistLook );
@@ -4665,9 +4207,9 @@ Schedule_t *CHGruntOp4Medic::GetSchedule( void )
 Schedule_t *CHGruntOp4Medic::GetCombatSchedule( void )
 {
 	if ( !HasMemory( bits_MEMORY_SUSPICIOUS ) )
-		m_Combat.m_iPlayerDamage = 0;
+		m_iPlayerDamage = 0;
 
-	m_Combat.m_iSentence = -1;
+	m_iSentence = -1;
 
 	// flying? If PRONE, barnacle has me. IF not, it's assumed I am rapelling.
 	if ( pev->movetype == MOVETYPE_FLY && m_MonsterState != MONSTERSTATE_PRONE )
@@ -4727,10 +4269,10 @@ Schedule_t *CHGruntOp4Medic::GetCombatSchedule( void )
 
 			if ( !IsLeader() )
 			{
-				if ( !m_Combat.m_fFirstEncounter )
+				if ( !m_fFirstEncounter )
 					return GetScheduleOfType( SCHED_OP4_ESTABLISH_LINE_OF_FIRE );
 
-				m_Combat.m_fFirstEncounter = false;
+				m_fFirstEncounter = false;
 				return GetScheduleOfType( SCHED_TAKE_COVER_FROM_ENEMY );
 			}
 
@@ -4759,7 +4301,7 @@ Schedule_t *CHGruntOp4Medic::GetCombatSchedule( void )
 				return GetScheduleOfType( SCHED_SMALL_FLINCH );
 
 			if ( FOkToSpeak() )
-				m_Combat.m_iSentence = HUMAN_SENTENCE_COVER;
+				m_iSentence = HUMAN_SENTENCE_COVER;
 
 			return GetScheduleOfType( SCHED_TAKE_COVER_FROM_ENEMY );
 		}
@@ -4800,7 +4342,7 @@ Schedule_t *CHGruntOp4Medic::GetCombatSchedule( void )
 			if ( OccupySlot( bits_SLOTS_HGRUNT_ENGAGE ) )
 			{
 				if ( FOkToSpeak() )
-					m_Combat.m_iSentence = HUMAN_SENTENCE_CHARGE;
+					m_iSentence = HUMAN_SENTENCE_CHARGE;
 
 				return GetScheduleOfType( SCHED_OP4_ESTABLISH_LINE_OF_FIRE );
 			}
@@ -4817,7 +4359,7 @@ Schedule_t *CHGruntOp4Medic::GetCombatSchedule( void )
 
 	if ( HasConditions( bits_COND_SEE_ENEMY ) && !HasConditions( bits_COND_CAN_RANGE_ATTACK1 ) )
 	{
-		m_Combat.m_iSentence = HUMAN_SENTENCE_TAUNT;
+		m_iSentence = HUMAN_SENTENCE_TAUNT;
 		return GetScheduleOfType( SCHED_OP4_ESTABLISH_LINE_OF_FIRE );
 	}
 
@@ -4857,10 +4399,10 @@ Schedule_t *CHGruntOp4Medic::GetScheduleOfType( int type )
 		case SCHED_TAKE_COVER_FROM_BEST_SOUND:
 			return slOp4MedicTakeCoverFromBestSound;
 		case SCHED_RANGE_ATTACK1:
-			if ( m_Combat.m_fGunHolstered )
+			if ( m_fGunHolstered )
 				return slOp4MedicNeedleDisarm;
 
-			return m_Combat.m_fStanding ? slOp4MedicRangeAttack1B : slOp4MedicRangeAttack1A;
+			return m_fStanding ? slOp4MedicRangeAttack1B : slOp4MedicRangeAttack1A;
 		case SCHED_RANGE_ATTACK2:
 			return slOp4MedicRangeAttack2;
 		case SCHED_FAIL:
@@ -4871,13 +4413,13 @@ Schedule_t *CHGruntOp4Medic::GetScheduleOfType( int type )
 			m_fReviving = false;
 			return slOp4MedicFail;
 		case SCHED_OP4_SUPPRESS:
-			if ( m_Combat.m_fGunHolstered )
+			if ( m_fGunHolstered )
 				return slOp4MedicNeedleDisarm;
 
-			if ( !m_hEnemy->IsPlayer() || !m_Combat.m_fFirstEncounter )
+			if ( !m_hEnemy->IsPlayer() || !m_fFirstEncounter )
 				return slOp4MedicSuppress;
 
-			m_Combat.m_fFirstEncounter = false;
+			m_fFirstEncounter = false;
 			return slOp4MedicSignalSuppress;
 		case SCHED_OP4_ESTABLISH_LINE_OF_FIRE:
 			return slOp4MedicEstablishLineOfFire;
@@ -4920,7 +4462,7 @@ Schedule_t *CHGruntOp4Medic::GetScheduleOfType( int type )
 
 void CHGruntOp4Medic::PainSound( void )
 {
-	if ( gpGlobals->time <= m_Combat.m_flNextPainTime )
+	if ( gpGlobals->time <= m_flNextPainTime )
 		return;
 
 	static const char *sounds[] = {
@@ -4934,19 +4476,14 @@ void CHGruntOp4Medic::PainSound( void )
 	if ( sound < ARRAYSIZE( sounds ) )
 		EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[sound], 1, ATTN_NORM, 0, m_voicePitch );
 
-	m_Combat.m_flNextPainTime = gpGlobals->time + 1;
+	m_flNextPainTime = gpGlobals->time + 1;
 }
 
 void CHGruntOp4Medic::DeathSound( void )
 {
 	static const char *sounds[] = { "fgrunt/death1.wav", "fgrunt/death2.wav", "fgrunt/death3.wav" };
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 1, ATTN_IDLE, 0, 100 );
-}
-
-void CHGruntOp4Medic::Killed( entvars_t *attacker, int gib )
-{
-	CSquadTalkMonster::Killed( attacker, gib );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 1, ATTN_IDLE, 0, PITCH_NORM );
 }
 
 void CHGruntOp4Medic::TalkInit( void )
@@ -5078,7 +4615,6 @@ bool CSquadTalkMonster::ReviveMe( CBaseEntity *pTarget )
 class CMassn : public CSquadMonster
 {
 public:
-	CMassn() { m_Combat.m_iHead = -1; }
 	CBaseEntity *Kick( void );
 	void Shoot( void );
 	void Sniper( void );
@@ -5101,14 +4637,14 @@ public:
 	void TraceAttack( entvars_t *attacker, float damage, Vector direction, TraceResult *trace, int damageType );
 	void Spawn( void );
 	void Precache( void );
-	void SetupFriendly( void ) { HumanSetupFriendly( this, HUMAN_MASSN ); }
+	void SetupFriendly( void );
 	int Classify( void ) { return GetClassification( CLASS_HUMAN_MILITARY ); }
 	void KeyValue( KeyValueData *pkvd );
 	BOOL FCanCheckAttacks( void );
 	BOOL CheckRangeAttack1( float flDot, float flDist );
 	BOOL CheckRangeAttack2( float flDot, float flDist );
 	BOOL CheckMeleeAttack1( float flDot, float flDist ) { return HumanCheckMeleeAttack1( this, flDot, flDist ); }
-	void CheckAmmo( void ) { HumanCheckAmmo( this, m_Combat, HUMAN_MASSN ); }
+	void CheckAmmo( void );
 	Vector GetGunPosition( void );
 	void HandleAnimEvent( MonsterEvent_t *event );
 	void SetActivity( Activity activity );
@@ -5119,27 +4655,42 @@ public:
 	Schedule_t *GetScheduleOfType( int type );
 	Schedule_t *GetUnarmedSchedule( void );
 	void DeathSound( void );
-	void Killed( entvars_t *attacker, int gib );
 	int Save( CSave &save );
 	int Restore( CRestore &restore );
 	static TYPEDESCRIPTION m_SaveData[];
 	CUSTOM_SCHEDULES;
 
-	HumanCombatData m_Combat;
+	float m_flNextGrenadeCheck;
+	float m_flNextPainTime;
+	int   m_iUnknown668;
+
+	Vector m_vecLastGunOrigin;	// where the gun was when the assassin died
+	Vector m_vecTossVelocity;
+
+	bool m_fThrowGrenade;
+	bool m_fStanding;
+	bool m_fFirstEncounter;
+	int  m_cClipSize;
+	int  m_voicePitch;
+	int  m_iBrassShell;
+
+	float m_flUnknown694;	// set at spawn, but read by nothing
+	int   m_iUnknown698;
+	int   m_iHead;
 };
 
 LINK_ENTITY_TO_CLASS( monster_male_assassin, CMassn );
 
 TYPEDESCRIPTION CMassn::m_SaveData[] =
 {
-	{ FIELD_TIME, "m_flNextGrenadeCheck", offsetof( CMassn, m_Combat.m_flNextGrenadeCheck ), 1, 0 },
-	{ FIELD_TIME, "m_flNextPainTime", offsetof( CMassn, m_Combat.m_flNextPainTime ), 1, 0 },
-	{ FIELD_VECTOR, "m_vecTossVelocity", offsetof( CMassn, m_Combat.m_vecTossVelocity ), 1, 0 },
-	{ FIELD_CHARACTER, "m_fThrowGrenade", offsetof( CMassn, m_Combat.m_fThrowGrenade ), 1, 0 },
-	{ FIELD_CHARACTER, "m_fStanding", offsetof( CMassn, m_Combat.m_fStanding ), 1, 0 },
-	{ FIELD_CHARACTER, "m_fFirstEncounter", offsetof( CMassn, m_Combat.m_fFirstEncounter ), 1, 0 },
-	{ FIELD_INTEGER, "m_cClipSize", offsetof( CMassn, m_Combat.m_cClipSize ), 1, 0 },
-	{ FIELD_INTEGER, "m_voicePitch", offsetof( CMassn, m_Combat.m_voicePitch ), 1, 0 },
+	DEFINE_FIELD( CMassn, m_flNextGrenadeCheck, FIELD_TIME ),
+	DEFINE_FIELD( CMassn, m_flNextPainTime, FIELD_TIME ),
+	DEFINE_FIELD( CMassn, m_vecTossVelocity, FIELD_VECTOR ),
+	DEFINE_FIELD( CMassn, m_fThrowGrenade, FIELD_CHARACTER ),
+	DEFINE_FIELD( CMassn, m_fStanding, FIELD_CHARACTER ),
+	DEFINE_FIELD( CMassn, m_fFirstEncounter, FIELD_CHARACTER ),
+	DEFINE_FIELD( CMassn, m_cClipSize, FIELD_INTEGER ),
+	DEFINE_FIELD( CMassn, m_voicePitch, FIELD_INTEGER ),
 };
 
 IMPLEMENT_SAVERESTORE( CMassn, CSquadMonster );
@@ -5175,23 +4726,145 @@ DEFINE_CUSTOM_SCHEDULES( CMassn ){
 
 IMPLEMENT_CUSTOM_SCHEDULES( CMassn, CSquadMonster );
 
+void CMassn::SetupFriendly( void )
+{
+	if ( IsPlayerAlly() )
+		SetModel_Intercept( edict(), "models/massnf.mdl" );
+	else
+		SetModel_Intercept( edict(), "models/massn.mdl" );
+}
+
+void CMassn::CheckAmmo( void )
+{
+	if ( m_cAmmoLoaded <= 0 )
+		SetConditions( bits_COND_NO_AMMO_LOADED );
+}
+
 void CMassn::Spawn( void )
 {
 	Precache();
-	HumanSpawn( this, m_Combat, HUMAN_MASSN );
+
+	if ( !SetupModel() )
+		SetupFriendly();
+
+	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
+	pev->solid = SOLID_SLIDEBOX;
+	pev->movetype = MOVETYPE_STEP;
+	m_bloodColor = BLOOD_COLOR_RED;
+	pev->effects = 0;
+
+	if ( pev->health == 0 )
+		pev->health = sk_hgrunt_health.value;
+
+	m_flFieldOfView = -0.7f;
+	m_MonsterState = MONSTERSTATE_NONE;
+	m_flNextGrenadeCheck = gpGlobals->time + 1;
+	m_flNextPainTime = gpGlobals->time;
+	m_flUnknown694 = gpGlobals->time;
+	m_afCapability = bits_CAP_SQUAD | bits_CAP_TURN_HEAD | bits_CAP_DOORS_GROUP | bits_CAP_USE_TANK;
+	m_fEnemyEluded = FALSE;
+	m_fFirstEncounter = true;
+	m_fCheckCreatureDanger = true;
+	m_vecLastGunOrigin = pev->origin;
+	SetBodygroup( HEAD_GROUP, m_iHead == -1 ? RANDOM_LONG( 0, 2 ) : m_iHead );
+
+	if ( pev->weapons == HGRUNT_NODROP )
+		pev->weapons = HGRUNT_NODROP | MASSN_SNIPERRIFLE;
+
+	m_afMoveShootCap = 0;
+
+	if ( pev->weapons & MASSN_SNIPERRIFLE )
+	{
+		SetBodygroup( GUN_GROUP, GUN_SHOTGUN );
+		m_cClipSize = 5;
+	}
+	else
+	{
+		m_cClipSize = 30;
+	}
+
+	if ( !pev->weapons )
+	{
+		pev->weapons = HGRUNT_9MMAR | HGRUNT_HANDGRENADE;
+	}
+	else if ( pev->weapons == MASSN_WEAPON_NONE || pev->weapons == MASSN_WEAPON_LOST )
+	{
+		pev->weapons = MASSN_WEAPON_NONE;
+		SetBodygroup( GUN_GROUP, GUN_NONE );
+		m_fCheckCreatureDanger = false;
+	}
+
+	bool hasM16 = LookupSequence( "standing_m16a2" ) != -1;
+
+	if ( pev->weapons & HGRUNT_GRENADELAUNCHER )
+	{
+		pev->weapons = HGRUNT_9MMAR | HGRUNT_GRENADELAUNCHER;
+
+		if ( hasM16 )
+			SetBodygroup( GUN_GROUP, MASSN_GUN_M16 );
+	}
+
+	m_cAmmoLoaded = m_cClipSize;
+
+	if ( !m_FormattedName )
+		m_FormattedName = MAKE_STRING( "Male Assassin" );
+
+	MonsterInit();
+
+	if ( pev->weapons & MASSN_SNIPERRIFLE )
+		m_flDistLook = 4096;
+
+	if ( IsPlayerAlly() && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
+	{
+		SetUse( &CBaseMonster::FollowerPlayerUse );
+		m_fCanPlayerFollow = true;
+	}
 }
 
 void CMassn::Precache( void )
 {
 	CSquadMonster::Precache();
-	HumanPrecache( this, m_Combat, HUMAN_MASSN );
+
+	if ( !pev->model )
+	{
+		if ( IsPlayerAlly() )
+			PrecacheModel_Intercept( this, "models/massnf.mdl" );
+		else
+			PrecacheModel_Intercept( this, "models/massn.mdl" );
+	}
+
+	PrecacheSound_Intercept( this, "hgrunt/gr_mgun1.wav" );
+	PrecacheSound_Intercept( this, "hgrunt/gr_die1.wav" );
+	PrecacheSound_Intercept( this, "hgrunt/gr_die2.wav" );
+	PrecacheSound_Intercept( this, "hgrunt/gr_die3.wav" );
+	PrecacheSound_Intercept( this, "hgrunt/gr_reload1.wav" );
+	PrecacheSound_Intercept( this, "weapons/hks1.wav" );
+	PrecacheSound_Intercept( this, "weapons/hks2.wav" );
+	PrecacheSound_Intercept( this, "weapons/hks3.wav" );
+	PrecacheSound_Intercept( this, "weapons/m16_3round.wav" );
+	PrecacheSound_Intercept( this, "weapons/sniper_fire.wav" );
+	PrecacheSound_Intercept( this, "weapons/sniper_reload_first_seq.wav" );
+	PrecacheSound_Intercept( this, "weapons/sniper_bolt1.wav" );
+	PrecacheSound_Intercept( this, "weapons/glauncher.wav" );
+	PrecacheSound_Intercept( this, "zombie/claw_miss2.wav" );
+
+	if ( IsPlayerAlly() )
+	{
+		PrecacheSound_Intercept( this, "barney/teamup2.wav" );
+		PrecacheSound_Intercept( this, "barney/standguard.wav" );
+		PrecacheSound_Intercept( this, "barney/heyfella.wav" );
+		PrecacheSound_Intercept( this, "barney/stop2.wav" );
+	}
+
+	m_voicePitch = RANDOM_LONG( 0, 1 ) ? RANDOM_LONG( 0, 7 ) + 109 : 100;
+	m_iBrassShell = PrecacheModel_Intercept( this, "models/shell.mdl" );
 }
 
 void CMassn::KeyValue( KeyValueData *pkvd )
 {
 	if ( FStrEq( pkvd->szKeyName, "head" ) )
 	{
-		m_Combat.m_iHead = atoi( pkvd->szValue );
+		m_iHead = atoi( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else
@@ -5213,7 +4886,7 @@ void CMassn::Shoot( void )
 	Vector source = GetGunPosition();
 	Vector direction = ShootAtEnemy( source );
 
-	HumanEjectShell( this, source, direction, m_Combat.m_iBrassShell );
+	HumanEjectShell( this, source, direction, m_iBrassShell );
 	SetBlending( 0, UTIL_VecToAngles( direction ).x );
 	pev->effects |= EF_MUZZLEFLASH;
 	m_cAmmoLoaded--;
@@ -5245,7 +4918,7 @@ void CMassn::Sniper( void )
 	Vector source = GetGunPosition();
 	Vector direction = ShootAtEnemy( source ) - m_hEnemy->pev->velocity / MASSN_SNIPER_LEAD;
 
-	HumanEjectShell( this, source, direction, m_Combat.m_iBrassShell );
+	HumanEjectShell( this, source, direction, m_iBrassShell );
 	FireBullets( 1, source, direction, g_vecZero, 8192, BULLET_MONSTER_SNIPER, 0, 0, NULL, FBDM_DRAW );
 	SetBlending( 0, UTIL_VecToAngles( direction ).x );
 	pev->effects |= EF_MUZZLEFLASH;
@@ -5258,7 +4931,7 @@ void CMassn::HandleAnimEvent( MonsterEvent_t *event )
 	{
 		case HGRUNT_AE_RELOAD:
 			EMIT_SOUND( edict(), CHAN_WEAPON, ( pev->weapons & MASSN_SNIPERRIFLE ) ? "weapons/sniper_bolt1.wav" : "hgrunt/gr_reload1.wav", 1, ATTN_NORM );
-			m_cAmmoLoaded = m_Combat.m_cClipSize;
+			m_cAmmoLoaded = m_cClipSize;
 			ClearConditions( bits_COND_NO_AMMO_LOADED );
 			break;
 		case HGRUNT_AE_KICK:
@@ -5281,7 +4954,7 @@ void CMassn::HandleAnimEvent( MonsterEvent_t *event )
 
 			static const char *sounds[] = { "weapons/cbar_hitbod1.wav", "weapons/cbar_hitbod2.wav", "weapons/cbar_hitbod3.wav" };
 
-			EMIT_SOUND( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 0.9f, 2 );
+			EMIT_SOUND( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 0.9f, ATTN_IDLE );
 			HumanKickHit( this, target, -84 );
 			break;
 		}
@@ -5299,7 +4972,7 @@ void CMassn::HandleAnimEvent( MonsterEvent_t *event )
 				EMIT_SOUND( edict(), CHAN_WEAPON, "weapons/sniper_fire.wav", 1, 0.4f );
 			}
 
-			CSoundEnt::InsertSound( bits_SOUND_COMBAT, pev->origin, 1024, 0.3f );
+			CSoundEnt::InsertSound( bits_SOUND_COMBAT, pev->origin, 1024, 0.3f, this );
 			break;
 		case HGRUNT_AE_BURST2:
 		case HGRUNT_AE_BURST3:
@@ -5307,15 +4980,15 @@ void CMassn::HandleAnimEvent( MonsterEvent_t *event )
 			break;
 		case HGRUNT_AE_GREN_TOSS:
 			UTIL_MakeVectors( pev->angles );
-			CGrenade::ShootTimed( pev, GetGunPosition(), m_Combat.m_vecTossVelocity, 3.5f );
-			m_Combat.m_fThrowGrenade = FALSE;
-			m_Combat.m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 5, 10 );
+			CGrenade::ShootTimed( pev, GetGunPosition(), m_vecTossVelocity, 3.5f );
+			m_fThrowGrenade = FALSE;
+			m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 5, 10 );
 			break;
 		case HGRUNT_AE_GREN_LAUNCH:
 			EMIT_SOUND( edict(), CHAN_WEAPON, "weapons/glauncher.wav", 0.8f, 0.8f );
-			CGrenade::ShootContact( pev, GetGunPosition(), m_Combat.m_vecTossVelocity );
-			m_Combat.m_fThrowGrenade = FALSE;
-			m_Combat.m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 4, 8 );
+			CGrenade::ShootContact( pev, GetGunPosition(), m_vecTossVelocity );
+			m_fThrowGrenade = FALSE;
+			m_flNextGrenadeCheck = gpGlobals->time + RANDOM_FLOAT( 4, 8 );
 			break;
 		case HGRUNT_AE_GREN_DROP:
 			UTIL_MakeVectors( pev->angles );
@@ -5342,7 +5015,7 @@ BOOL CMassn::FCanCheckAttacks( void )
 
 Vector CMassn::GetGunPosition( void )
 {
-	if ( m_Combat.m_fStanding || ( pev->weapons & MASSN_SNIPERRIFLE ) )
+	if ( m_fStanding || ( pev->weapons & MASSN_SNIPERRIFLE ) )
 		return pev->origin + Vector( 0, 0, 64 );
 
 	return pev->origin + Vector( 0, 0, 48 );
@@ -5377,10 +5050,10 @@ BOOL CMassn::CheckRangeAttack1( float flDot, float flDist )
 	Vector crouching = pev->origin + Vector( 0, 0, 48 );
 
 	if ( RANDOM_LONG( 0, 9 ) == 0 && m_Activity != ACT_RANGE_ATTACK1 )
-		m_Combat.m_fStanding = RANDOM_LONG( 0, 1 ) != 0;
+		m_fStanding = RANDOM_LONG( 0, 1 ) != 0;
 
-	Vector first = m_Combat.m_fStanding ? standing : crouching;
-	Vector second = m_Combat.m_fStanding ? crouching : standing;
+	Vector first = m_fStanding ? standing : crouching;
+	Vector second = m_fStanding ? crouching : standing;
 
 	UTIL_TraceLine( first, enemy->BodyTarget( first ), ignore_monsters, ignore_glass, edict(), &tr );
 
@@ -5391,7 +5064,7 @@ BOOL CMassn::CheckRangeAttack1( float flDot, float flDist )
 
 	if ( tr.flFraction == 1.0f || tr.pHit == enemy->edict() )
 	{
-		m_Combat.m_fStanding = !m_Combat.m_fStanding;
+		m_fStanding = !m_fStanding;
 		return TRUE;
 	}
 
@@ -5400,7 +5073,7 @@ BOOL CMassn::CheckRangeAttack1( float flDot, float flDist )
 
 BOOL CMassn::CheckRangeAttack2( float flDot, float flDist )
 {
-	return HumanCheckRangeAttack2( this, m_Combat, flDot, flDist );
+	return HumanCheckRangeAttack2( this, m_flGroundSpeed > 0 );
 }
 
 void CMassn::SetActivity( Activity activity )
@@ -5427,10 +5100,10 @@ void CMassn::SetActivity( Activity activity )
 				sequence = ACTIVITY_NOT_AVAILABLE;
 
 				if ( pev->weapons & HGRUNT_GRENADELAUNCHER )
-					sequence = LookupSequence( m_Combat.m_fStanding ? "standing_m16a2" : "crouching_m16a2" );
+					sequence = LookupSequence( m_fStanding ? "standing_m16a2" : "crouching_m16a2" );
 
 				if ( sequence == ACTIVITY_NOT_AVAILABLE )
-					sequence = LookupSequence( m_Combat.m_fStanding ? "standing_mp5" : "crouching_mp5" );
+					sequence = LookupSequence( m_fStanding ? "standing_mp5" : "crouching_mp5" );
 			}
 			else if ( pev->weapons & MASSN_WEAPON_NONE )
 			{
@@ -5483,19 +5156,39 @@ void CMassn::SetActivity( Activity activity )
 	m_Activity = activity;
 	m_IdealActivity = activity;
 
-	if ( sequence <= ACTIVITY_NOT_AVAILABLE )
+	if ( sequence > ACTIVITY_NOT_AVAILABLE )
+	{
+		if ( pev->sequence != sequence || !m_fSequenceLoops )
+			pev->frame = 0;
+
+		pev->sequence = sequence;
+		ResetSequenceInfo();
+		SetYawSpeed();
+	}
+	else
 	{
 		ALERT( at_console, "%s has no sequence for act:%d\n", STRING( pev->classname ), activity );
 		pev->sequence = 0;
-		return;
 	}
 
-	if ( pev->sequence != sequence || !m_fSequenceLoops )
-		pev->frame = 0;
+	// remember the gun's place, for DropWeapon to throw it from
+	switch ( m_Activity )
+	{
+		case ACT_DIESIMPLE:
+		case ACT_DIEBACKWARD:
+		case ACT_DIEFORWARD:
+		case ACT_DIEVIOLENT:
+		case ACT_DIE_HEADSHOT:
+		case ACT_DIE_CHESTSHOT:
+		case ACT_DIE_GUTSHOT:
+		case ACT_DIE_BACKSHOT:
+		{
+			Vector vecGunAngles;
 
-	pev->sequence = sequence;
-	ResetSequenceInfo();
-	SetYawSpeed();
+			GetAttachment( 1, m_vecLastGunOrigin, vecGunAngles );
+			break;
+		}
+	}
 }
 
 void CMassn::StartTask( Task_t *task )
@@ -5565,7 +5258,7 @@ void CMassn::RunTask( Task_t *task )
 	switch ( task->iTask )
 	{
 		case TASK_DIE:
-			if ( pev->sequence == LookupSequence( "repel_die" ) && pev->waterlevel < 1 && pev->movetype == MOVETYPE_FLY
+			if ( pev->sequence == LookupSequence( "repel_die" ) && pev->waterlevel < WATERLEVEL_FEET && pev->movetype == MOVETYPE_FLY
 				 && pev->deadflag == DEAD_DYING )
 			{
 				bool landed = ( pev->flags & FL_ONGROUND ) || pev->velocity.z > 0 || pev->groundentity;
@@ -5587,11 +5280,11 @@ void CMassn::RunTask( Task_t *task )
 			CSquadMonster::RunTask( task );
 			break;
 		case TASK_MASSN_FACE_TOSS_DIR:
-			MakeIdealYaw( pev->origin + m_Combat.m_vecTossVelocity * 64 );
+			MakeIdealYaw( pev->origin + m_vecTossVelocity * 64 );
 			ChangeYaw( pev->yaw_speed );
 
 			if ( FacingIdeal() )
-				TaskComplete();
+				m_iTaskStatus = TASKSTATUS_COMPLETE;
 			break;
 		case TASK_MASSN_WAIT_SNIPER:
 			MakeIdealYaw( m_vecEnemyLKP );
@@ -5668,10 +5361,10 @@ Schedule_t *CMassn::GetSchedule( void )
 				return GetScheduleOfType( SCHED_MASSN_ESTABLISH_LINE_OF_FIRE );
 			}
 
-			if ( !m_Combat.m_fFirstEncounter )
+			if ( !m_fFirstEncounter )
 				return GetScheduleOfType( SCHED_MASSN_ESTABLISH_LINE_OF_FIRE );
 
-			m_Combat.m_fFirstEncounter = false;
+			m_fFirstEncounter = false;
 			return GetScheduleOfType( SCHED_TAKE_COVER_FROM_ENEMY );
 		}
 	}
@@ -5822,9 +5515,9 @@ Schedule_t *CMassn::GetScheduleOfType( int type )
 				return RANDOM_LONG( 0, 9 ) > 0 ? slMassnRangeAttack1C : slMassnRangeAttack1D;
 
 			if ( RANDOM_LONG( 0, 9 ) == 0 )
-				m_Combat.m_fStanding = RANDOM_LONG( 0, 1 ) != 0;
+				m_fStanding = RANDOM_LONG( 0, 1 ) != 0;
 
-			return m_Combat.m_fStanding ? slMassnRangeAttack1A : slMassnRangeAttack1B;
+			return m_fStanding ? slMassnRangeAttack1A : slMassnRangeAttack1B;
 		case SCHED_RANGE_ATTACK2:
 			if ( pev->weapons == MASSN_WEAPON_NONE )
 				return GetUnarmedSchedule();
@@ -5855,10 +5548,10 @@ Schedule_t *CMassn::GetScheduleOfType( int type )
 			if ( pev->weapons & MASSN_SNIPERRIFLE )
 				return slMassnRangeAttack1C;
 
-			if ( !m_hEnemy->IsPlayer() || !m_Combat.m_fFirstEncounter )
+			if ( !m_hEnemy->IsPlayer() || !m_fFirstEncounter )
 				return slMassnSuppress;
 
-			m_Combat.m_fFirstEncounter = false;
+			m_fFirstEncounter = false;
 			return slMassnSignalSuppress;
 		case SCHED_MASSN_ESTABLISH_LINE_OF_FIRE:
 			return slMassnEstablishLineOfFire;
@@ -5921,7 +5614,7 @@ void CMassn::DeathSound( void )
 {
 	static const char *sounds[] = { "hgrunt/gr_die1.wav", "hgrunt/gr_die2.wav", "hgrunt/gr_die3.wav" };
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 0.9f, ATTN_IDLE, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sounds[RANDOM_LONG( 0, 2 )], 0.9f, ATTN_IDLE, 0, PITCH_NORM );
 }
 
 int CMassn::IRelationship( CBaseEntity *target, bool ignoreNoTarget )
@@ -6027,7 +5720,7 @@ CBaseEntity *CMassn::DropWeapon( void )
 	UTIL_TraceLine( pev->origin, vecGun, dont_ignore_monsters, edict(), &tr );
 	UTIL_SetOrigin( weapon->pev, tr.vecEndPos );
 
-	Vector vecThrow = vecGun - m_HackedGunPos;
+	Vector vecThrow = vecGun - m_vecLastGunOrigin;
 	float flSpeed = vecThrow.Length() * 10;
 
 	if ( flSpeed > 300 )
@@ -6052,8 +5745,9 @@ CBaseEntity *CMassn::DropWeapon( void )
 		flMaxSpin = 200;
 	}
 
-	weapon->pev->avelocity.x = RANDOM_FLOAT( 100, flMaxSpin ) * ( RANDOM_LONG( 0, 1 ) ? -1 : 1 );
+	// the yaw is drawn before the pitch
 	weapon->pev->avelocity.y = RANDOM_FLOAT( 100, flMaxSpin ) * ( RANDOM_LONG( 0, 1 ) ? -1 : 1 );
+	weapon->pev->avelocity.x = RANDOM_FLOAT( 100, flMaxSpin ) * ( RANDOM_LONG( 0, 1 ) ? -1 : 1 );
 	weapon->pev->avelocity.z = 0;
 
 	if ( ammo )
@@ -6100,13 +5794,8 @@ int CMassn::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float damage,
 {
 	Forget( bits_MEMORY_INCOVER );
 
-	if ( ( damageType & DMG_CLUB ) && IsFriendly( attacker ? CBaseEntity::Instance( attacker ) : NULL ) )
+	if ( ( damageType & DMG_CLUB ) && IsFriendly( CBaseEntity::Instance( attacker ) ) )
 		damage = 0;
 
 	return CBaseMonster::TakeDamage( inflictor, attacker, damage, damageType );
-}
-
-void CMassn::Killed( entvars_t *attacker, int gib )
-{
-	CSquadMonster::Killed( attacker, gib );
 }

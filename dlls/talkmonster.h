@@ -117,6 +117,7 @@ public:
 
 	// AI functions
 	Schedule_t		*GetScheduleOfType ( int Type );
+	void			SetActivity( Activity newActivity ) { CBaseMonster::SetActivity( newActivity ); }
 	void			StartTask( Task_t *pTask );
 	void			RunTask( Task_t *pTask );
 	void			HandleAnimEvent( MonsterEvent_t *pEvent );

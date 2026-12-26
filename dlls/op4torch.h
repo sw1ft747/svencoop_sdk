@@ -57,8 +57,10 @@ private:
 
 	static Schedule_t *m_scheduleList[];
 
+	int    m_iUnknown6D4;
 	float  m_flNextGrenadeCheck;
 	float  m_flNextPainTime;
+	int    m_iUnknown6E0;
 	Vector m_vecTossVelocity;
 
 	bool m_fThrowGrenade;
@@ -66,6 +68,7 @@ private:
 	bool m_fFirstEncounter;
 	int  m_cClipSize;
 	int  m_iBrassShell;
+	int  m_iUnknown6FC;
 	int  m_iPlayerDamage;
 	int  m_iSentence;
 

@@ -48,13 +48,6 @@ CHud gHUD;
 TeamFortressViewport *gViewPort = NULL;
 
 
-#include "particleman.h"
-CSysModule *g_hParticleManModule = NULL;
-IParticleMan *g_pParticleMan = NULL;
-
-void CL_LoadParticleMan( void );
-void CL_UnloadParticleMan( void );
-
 void InitInput (void);
 void EV_HookEvents( void );
 void IN_Commands( void );
@@ -159,7 +152,6 @@ int DLLEXPORT Initialize( cl_enginefunc_t *pEnginefuncs, int iVersion )
 
 	g_pDeveloper = gEngfuncs.pfnGetCvarPointer("developer");
 	g_pCrosshair = gEngfuncs.pfnGetCvarPointer("crosshair");
-	CL_LoadParticleMan();
 	Discord::GetDiscord()->DiscordInit();
 	Discord::GetDiscord()->SetGamestatus(false);
 
@@ -321,46 +313,6 @@ Called when a director event message was received
 void DLLEXPORT HUD_DirectorMessage( int iSize, void *pbuf )
 {
 //	RecClDirectorMessage(iSize, pbuf);
-}
-
-void CL_UnloadParticleMan( void )
-{
-	Sys_UnloadModule( g_hParticleManModule );
-
-	g_pParticleMan = NULL;
-	g_hParticleManModule = NULL;
-}
-
-void CL_LoadParticleMan( void )
-{
-	char szPDir[512];
-
-	if ( gEngfuncs.COM_ExpandFilename( PARTICLEMAN_DLLNAME, szPDir, sizeof( szPDir ) ) == FALSE )
-	{
-		g_pParticleMan = NULL;
-		g_hParticleManModule = NULL;
-		return;
-	}
-
-	g_hParticleManModule = Sys_LoadModule( szPDir );
-	CreateInterfaceFn particleManFactory = Sys_GetFactory( g_hParticleManModule );
-
-	if ( particleManFactory == NULL )
-	{
-		g_pParticleMan = NULL;
-		g_hParticleManModule = NULL;
-		return;
-	}
-
-	g_pParticleMan = (IParticleMan *)particleManFactory( PARTICLEMAN_INTERFACE, NULL);
-
-	if ( g_pParticleMan )
-	{
-		 g_pParticleMan->SetUp( &gEngfuncs );
-
-		 // Add custom particle classes here BEFORE calling anything else or you will die.
-		 g_pParticleMan->AddCustomParticleClassSize ( sizeof ( CBaseParticle ) );
-	}
 }
 
 cldll_func_dst_t *g_pcldstAddrs;

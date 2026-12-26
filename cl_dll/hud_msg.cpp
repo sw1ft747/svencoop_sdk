@@ -25,12 +25,12 @@
 #include "client_sound.h"
 #include "client_electro.h"
 
-#include "particleman.h"
-extern IParticleMan *g_pParticleMan;
-
 float g_iFogColor[3];
 float g_iStartDist;
 float g_iEndDist;
+
+extern cvar_t *cl_lw;
+extern float nextspinanimation;
 
 #define MAX_CLIENTS 32
 
@@ -47,6 +47,8 @@ void ClearEventList( void );
 
 int CHud :: MsgFunc_ResetHUD(const char *pszName, int iSize, void *pbuf )
 {
+	cl_lw->value = 1;
+
 	// clear all hud data
 	HUDLIST *pList = m_pHudList;
 
@@ -68,17 +70,22 @@ int CHud :: MsgFunc_ResetHUD(const char *pszName, int iSize, void *pbuf )
 	return 1;
 }
 
-void CAM_ToFirstPerson(void);
-
 void CHud :: MsgFunc_ViewMode( const char *pszName, int iSize, void *pbuf )
 {
-	CAM_ToFirstPerson();
+	BEGIN_READ( pbuf, iSize );
+
+	if ( READ_BYTE() )
+		gEngfuncs.pfnClientCmd( "thirdperson" );
+	else
+		gEngfuncs.pfnClientCmd( "firstperson" );
 }
 
 void CHud :: MsgFunc_InitHUD( const char *pszName, int iSize, void *pbuf )
 {
 	g_pObjectHandler.CleanList();
 	DisableElectricEffect( gEngfuncs.GetViewModel() );
+
+	cl_lw->value = 1;
 
 	// prepare all hud data
 	HUDLIST *pList = m_pHudList;
@@ -89,6 +96,8 @@ void CHud :: MsgFunc_InitHUD( const char *pszName, int iSize, void *pbuf )
 			pList->p->InitHUDData();
 		pList = pList->pNext;
 	}
+
+	nextspinanimation = gEngfuncs.GetClientTime();
 
 #if defined( _TFC )
 	ClearEventList();
@@ -102,9 +111,6 @@ void CHud :: MsgFunc_InitHUD( const char *pszName, int iSize, void *pbuf )
 
 	g_iFogColor[0] = g_iFogColor[1] = g_iFogColor[2] = 0;
 	g_iStartDist = g_iEndDist = 0;
-
-	if ( g_pParticleMan )
-		 g_pParticleMan->ResetParticles();
 
 	char szColor[64];
 

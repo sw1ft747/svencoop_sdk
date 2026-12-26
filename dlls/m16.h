@@ -60,9 +60,7 @@ public:
 	void SetWeaponData( weapon_data_s *data );
 	bool UseDecrement( void ) { return true; }
 
-#ifdef CLIENT_DLL
-	int m_iGrenadeReloadAnim;
-#endif
+	int m_iUnused; // never read or written
 	int m_iShell;
 #ifdef CLIENT_DLL
 	int m_iSecondaryAmmoCarried;

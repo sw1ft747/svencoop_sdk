@@ -68,6 +68,7 @@ public:
 	void SetWeaponData( weapon_data_s *data );
 	bool UseDecrement( void ) { return true; }
 
+	int						m_iUnused;	// never read or written
 	bool					m_fSpotActive;
 #ifndef CLIENT_DLL
 	CEntityHandle<CDESpot>	m_hSpot;

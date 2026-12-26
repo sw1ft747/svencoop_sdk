@@ -69,7 +69,6 @@ entities sent from the server may not include everything in the pvs, especially
 when crossing a water boudnary.
 */
 
-extern cvar_t	*cl_forwardspeed;
 extern cvar_t	*chase_active;
 extern cvar_t	*scr_ofsx, *scr_ofsy, *scr_ofsz;
 extern cvar_t	*cl_vsmoothing;
@@ -99,7 +98,6 @@ cvar_t	*cl_bobcycle;
 cvar_t	*cl_bob;
 cvar_t	*cl_bobup;
 cvar_t	*cl_waterdist;
-cvar_t	*cl_chasedist;
 
 // These cvars are not registered (so users can't cheat), so set the ->value field directly
 // Register these cvars in V_Init() if needed for easy tweaking
@@ -491,7 +489,6 @@ void V_CalcIntermissionRefdef ( ref_params_t *pparams )
 
 	v_idlescale = old;
 
-	v_cl_angles = pparams->cl_viewangles;
 	v_origin = pparams->vieworg;
 	v_angles = pparams->viewangles;
 }
@@ -631,7 +628,7 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 	// -- this prevents drawing errors in GL due to waves
 
 	waterOffset = 0;
-	if ( pparams->waterlevel >= 2 )
+	if ( pparams->waterlevel >= WATERLEVEL_WAIST )
 	{
 		int		i, contents, waterDist, waterEntity;
 		vec3_t	point;
@@ -657,7 +654,7 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 		VectorCopy( pparams->vieworg, point );
 
 		// Eyes are above water, make sure we're above the waves
-		if ( pparams->waterlevel == 2 )	
+		if ( pparams->waterlevel == WATERLEVEL_WAIST )	
 		{
 			point[2] -= waterDist;
 			for ( i = 0; i < waterDist; i++ )
@@ -721,9 +718,9 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 			camAngles[PITCH] -= 360.0f;
 
 		if (camAngles[PITCH] >= 90.0f)
-			camAngles[PITCH] = 89.0f;
+			camAngles[PITCH] = 90.0f;
 		else if (camAngles[PITCH] <= -90.0f)
-			camAngles[PITCH] = -89.0f;
+			camAngles[PITCH] = -90.0f;
 		camAngles[ ROLL ]	= 0;
 
 		AngleVectors( camAngles, camForward, camRight, camUp );
@@ -1010,7 +1007,7 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 	v_height = pparams->viewheight;
 	g_vVecViewangles = pparams->viewangles;
 
-	if (pparams->waterlevel <= 2 && g_iStartDist >= 0 && g_iEndDist > 0)
+	if (pparams->waterlevel <= WATERLEVEL_WAIST && g_iStartDist >= 0 && g_iEndDist > 0)
 	{
 		GLfloat color[4] = {g_iFogColor[0] / 255.0f, g_iFogColor[1] / 255.0f, g_iFogColor[2] / 255.0f, 1.0f};
 
@@ -1089,7 +1086,6 @@ void V_Init (void)
 	cl_bob				= gEngfuncs.pfnRegisterVariable( "cl_bob","0.01", 0 );// best default for my experimental gun wag (sjb)
 	cl_bobup			= gEngfuncs.pfnRegisterVariable( "cl_bobup","0.5", 0 );
 	cl_waterdist		= gEngfuncs.pfnRegisterVariable( "cl_waterdist","4", 0 );
-	cl_chasedist		= gEngfuncs.pfnRegisterVariable( "cl_chasedist","112", 0 );
 }
 
 

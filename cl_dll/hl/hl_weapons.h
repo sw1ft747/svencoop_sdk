@@ -60,7 +60,7 @@ struct weapon_data_s;
 #define WEAPON_M249				24
 #define WEAPON_M16				25
 #define WEAPON_SPORELAUNCHER	26
-#define WEAPON_EAGLE			27
+#define WEAPON_DESERT_EAGLE			27
 #define WEAPON_SHOCKRIFLE		28
 #define WEAPON_DISPLACER		29
 #define WEAPON_FLAMETHROWER		30
@@ -468,7 +468,11 @@ public:
 	float			m_flCustomDmg;				// Per-entity weapon damage
 	bool			m_fIsAkimbo;				// Weapon is in 'akimbo' mode
 	bool			m_fInZoom;					// Weapon is zoomed in
-	int				m_iSpecialState;
+	union
+	{
+		int			m_iSpecialState;
+		int			m_iGrenadeReloadAnim;
+	};
 	float			m_flNextBurstRound;			// When the next burst round is to be fired
 	unsigned short	m_usBurstFire;
 
@@ -580,7 +584,7 @@ public:
 
 	bool	UseDecrement( void ) { return true; }
 
-	int				m_iReloadEndAnim;	// second reload stage, played by WeaponIdle
+	int				m_iUnknown564;		// never used by the weapon code
 	int				m_iShell;
 	bool			m_fLegacyModel;
 	unsigned short	m_usFireM249Legacy;
@@ -617,7 +621,7 @@ public:
 
 	bool	UseDecrement( void ) { return true; }
 
-	int				m_iReloadEndAnim;	// second reload stage, played by WeaponIdle
+	int				m_iUnknown564;		// never used by the weapon code
 	int				m_iShell;
 	unsigned short	m_usSniper;
 };
@@ -681,8 +685,10 @@ public:
 
 	float			m_flRechargeTime;
 	float			m_flAmmoDecayTime;
+	bool			m_fPrimed;
 	unsigned short	m_usShockRifle;
 	unsigned short	m_usShockRifleBeam;
+	EHANDLE			m_hBeamSprites[4];
 	int				m_iBeam;
 	int				m_fInAttack;		// beam attack state
 	float			m_flStartAttack;
@@ -735,7 +741,7 @@ public:
 #define GLOCK_BODY_PLAIN		0
 #define GLOCK_BODY_SILENCER		1
 
-// CGlock::m_iSilencerState
+// CGlock::m_iSpecialState, silencer animation WeaponIdle still has to play
 #define GLOCK_SILENCER_NONE		0
 #define GLOCK_SILENCER_ADD		1
 #define GLOCK_SILENCER_REMOVE	2
@@ -762,7 +768,6 @@ public:
 
 	bool	UseDecrement( void ) { return true; }
 
-	int				m_iSilencerState;	// silencer animation WeaponIdle still has to play
 	int				m_iShell;
 	unsigned short	m_usFireGlock1;
 	unsigned short	m_usFireGlock2;
@@ -789,6 +794,8 @@ public:
 
 	bool	UseDecrement( void ) { return true; }
 
+	int				m_iUnused;		// never read or written
+	unsigned short	m_usUnused;		// never read or written
 	unsigned short	m_usFirePython;
 };
 
@@ -819,6 +826,7 @@ public:
 
 	bool	UseDecrement( void ) { return true; }
 
+	float			m_flNextAnimTime;
 	int				m_iShell;
 	int				m_iSecondaryAmmoCarried;
 	unsigned short	m_usMP5;

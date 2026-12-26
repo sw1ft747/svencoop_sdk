@@ -10,10 +10,10 @@
 
 dtPolyRef dtNavMesh::getPolyRefBase(const dtMeshTile* tile) const
 {
-	if (tile)
-		return (dtPolyRef)((tile - m_tiles) / sizeof(dtMeshTile)) << m_params.polyBits |
-			(dtPolyRef)tile->salt << (m_params.polyBits + m_params.tileBits);
-	return 0;
+	if (!tile)
+		return 0;
+	const unsigned int it = (unsigned int)(tile - m_tiles);
+	return ((dtPolyRef)tile->salt << (m_polyBits + m_tileBits)) | ((dtPolyRef)it << m_polyBits);
 }
 
 dtPolyRef dtNavMesh::getTileRef(const dtMeshTile* tile) const
@@ -23,8 +23,8 @@ dtPolyRef dtNavMesh::getTileRef(const dtMeshTile* tile) const
 
 void dtNavMesh::calcTileLoc(const float* pos, int* tx, int* ty) const
 {
-	*tx = (int)floorf((pos[0] - m_params.origin[0]) / m_params.tileSize);
-	*ty = (int)floorf((pos[2] - m_params.origin[2]) / m_params.tileSize);
+	*tx = (int)floorf((pos[0] - m_orig[0]) / m_tileWidth);
+	*ty = (int)floorf((pos[2] - m_orig[2]) / m_tileHeight);
 }
 
 dtStatus dtNavMesh::getTileAndPolyByRef(dtPolyRef ref, const dtMeshTile** tile, const dtPoly** poly) const
@@ -32,15 +32,11 @@ dtStatus dtNavMesh::getTileAndPolyByRef(dtPolyRef ref, const dtMeshTile** tile, 
 	if (!ref)
 		return DT_FAILURE;
 
-	const unsigned int tileBits = m_params.tileBits;
-	const unsigned int polyBits = m_params.polyBits;
-	const unsigned int saltBits = m_params.saltBits;
+	const unsigned int salt = (ref >> (m_polyBits + m_tileBits)) & ((1 << m_saltBits) - 1);
+	const unsigned int tileIdx = (ref >> m_polyBits) & ((1 << m_tileBits) - 1);
+	const unsigned int polyIdx = ref & ((1 << m_polyBits) - 1);
 
-	const unsigned int tileIdx = (ref >> (polyBits + saltBits)) & ((1 << tileBits) - 1);
-	const unsigned int polyIdx = ref & ((1 << polyBits) - 1);
-	const unsigned int salt = (ref >> polyBits) & ((1 << saltBits) - 1);
-
-	if (tileIdx >= (unsigned int)m_params.maxTiles)
+	if (tileIdx >= (unsigned int)m_maxTiles)
 		return DT_INVALID_STATE;
 
 	const dtMeshTile* targetTile = &m_tiles[tileIdx];
@@ -63,7 +59,7 @@ int dtNavMesh::getTilesAt(int x, int y, const dtMeshTile** tiles, int maxTiles) 
 {
 	int n = 0;
 	const unsigned int hash = (unsigned int)x * 0x8da6b343 + (unsigned int)y * 0xd8163841;
-	const dtMeshTile* t = m_gridBuckets[hash & m_gridHashSize];
+	const dtMeshTile* t = m_posLookup[hash & m_tileLutMask];
 	while (t)
 	{
 		if (t->header && x == t->header->tileX && y == t->header->tileY && n < maxTiles)
@@ -79,7 +75,7 @@ int dtNavMesh::getTileStateSize(const dtMeshTile* tile) const
 {
 	if (!tile)
 		return 0;
-	return 4 * tile->header->polyCount + sizeof(dtTileState);
+	return sizeof(dtTileState) + sizeof(dtPolyState) * tile->header->polyCount;
 }
 
 void dtNavMesh::connectIntLinks(dtMeshTile* tile)
@@ -95,11 +91,11 @@ void dtNavMesh::connectIntLinks(dtMeshTile* tile)
 		{
 			dtPoly* poly = polys + i;
 			poly->firstLink = DT_NULL_LINK;
-			if (poly->polyType == DT_POLYTYPE_GROUND)
+			if (poly->getType() != DT_POLYTYPE_OFFMESH)
 			{
 				for (int j = poly->neighbCnt - 1; j >= 0; --j)
 				{
-					if (poly->refs[j] != DT_NULL_LINK)
+					if (poly->refs[j] != 0 && !(poly->refs[j] & DT_EXT_LINK))
 					{
 						if (tile->firstLink != DT_NULL_LINK)
 						{
@@ -121,13 +117,13 @@ void dtNavMesh::connectIntLinks(dtMeshTile* tile)
 	}
 }
 
-dtStatus dtNavMesh::unconnectExtLinks(dtMeshTile* tile, dtMeshTile* prev)
+void dtNavMesh::unconnectExtLinks(dtMeshTile* tile, dtMeshTile* prev)
 {
 	if (tile && prev)
 	{
 		const dtPolyRef base = getTileRef(prev);
-		const unsigned int tileIdx = base >> m_params.polyBits;
-		const unsigned int tileId = tileIdx & ((1 << m_params.tileBits) - 1);
+		const unsigned int tileIdx = base >> m_polyBits;
+		const unsigned int tileId = tileIdx & ((1 << m_tileBits) - 1);
 		const dtMeshHeader* header = tile->header;
 		dtPoly* polys = tile->polys;
 		dtLink* links = tile->links;
@@ -139,7 +135,7 @@ dtStatus dtNavMesh::unconnectExtLinks(dtMeshTile* tile, dtMeshTile* prev)
 			dtLink* prevLink = 0;
 			while (link)
 			{
-				if (link->internal != 0xff && ((link->ref >> m_params.polyBits) & ((1 << m_params.tileBits) - 1)) == (dtPolyRef)tileId)
+				if (link->internal != 0xff && ((link->ref >> m_polyBits) & ((1 << m_tileBits) - 1)) == (dtPolyRef)tileId)
 				{
 					const dtLink* next = link->next == DT_NULL_LINK ? 0 : links + link->next;
 					if (prevLink)
@@ -158,11 +154,10 @@ dtStatus dtNavMesh::unconnectExtLinks(dtMeshTile* tile, dtMeshTile* prev)
 			}
 		}
 	}
-	return DT_SUCCESS;
 }
 
 void dtNodePool::clear()
 {
-	memset(m_next, 0xff, m_hashSize * sizeof(unsigned short));
+	memset(m_first, 0xff, m_hashSize * sizeof(unsigned short));
 	m_nodeCount = 0;
 }

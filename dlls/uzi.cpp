@@ -246,7 +246,7 @@ void CUzi::Fire( int iMode, float &flNextAttack )
 {
 	m_iNextReloadAnim = -1;
 
-	if ( m_hPlayer->pev->waterlevel == 3 || iMode == UZI_FIRE_NONE
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD || iMode == UZI_FIRE_NONE
 		|| ( m_fIsAkimbo ? ( !m_iClip2 && !m_iClip ) : !m_iClip ) )
 	{
 		PlayEmptySound();

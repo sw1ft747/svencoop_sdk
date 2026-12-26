@@ -17,22 +17,6 @@
 #include "parsemsg.h"
 #include "vgui_TeamFortressViewport.h"
 
-int __MsgFunc_DeathMsg( const char *pszName, int iSize, void *pbuf )
-{
-	BEGIN_READ( pbuf, iSize );
-
-	int killer = READ_BYTE();
-	int victim = READ_BYTE();
-
-	// The weapon name is not needed by the scoreboard highlight
-	READ_STRING();
-
-	if ( gViewPort )
-		gViewPort->DeathMsg( killer, victim );
-
-	return 1;
-}
-
 float g_ColorDefault[3] = {180.0f / 255.0f, 220.0f / 255.0f, 1.0f};
 float g_ColorPlayer[3] = {0.6f, 0.75f, 1.0f};
 float g_ColorServer[3] = {1.0f, 0.67f, 0.25f};

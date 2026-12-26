@@ -24,6 +24,7 @@ public:
 	bool Swing( bool first );
 	void BigSwing( void );
 
+	int		m_iUnused;	// never read or written
 	int		m_iSwingMode;
 	int		m_iSwing;
 	float	m_flNextChargeTime;

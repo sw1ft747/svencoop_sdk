@@ -481,7 +481,7 @@ public:
 
 private:
 	// the memory for these arrays are allocated in the first call to CHud::VidInit(), when the hud.txt and associated sprites are loaded.
-	// freed in ~CHud()
+	// freed in Shutdown()
 	HSPRITE *m_rghSprites;	/*[HUD_SPRITE_COUNT]*/			// the sprites loaded from hud.txt
 	wrect_t *m_rgrcRects;	/*[HUD_SPRITE_COUNT]*/
 	char *m_rgszSpriteNames; /*[HUD_SPRITE_COUNT][MAX_SPRITE_NAME_LENGTH]*/
@@ -528,7 +528,7 @@ public:
 	{
 		m_pCryptKeys[0] = m_pCryptKeys[1] = NULL;
 	}
-	~CHud();			// destructor, frees allocated memory
+	~CHud();
 
 	unsigned char *GetCryptKey(unsigned int index, bool force = false);
 	void ReleaseCryptKey(unsigned int index);

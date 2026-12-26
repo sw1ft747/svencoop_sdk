@@ -11,11 +11,21 @@ void HumanGruntRepelPrecache( CBaseMonster *owner, const char *className,
 {
 	UTIL_PrecacheMonster( className, invertAlly ? !owner->IsPlayerAlly() : owner->IsPlayerAlly() );
 	owner->CBaseEntity::Precache();
-	UTIL_PrecacheModel( owner, FStringNull( owner->pev->model ) ? model : STRING( owner->pev->model ) );
-	sprite = UTIL_PrecacheModel( owner, "sprites/rope.spr" );
+
+	if ( owner->pev->model )
+		PrecacheModel_Intercept( owner, STRING( owner->pev->model ) );
+	else
+		PrecacheModel_Intercept( owner, model );
+
+	sprite = PrecacheModel_Intercept( owner, "sprites/rope.spr" );
 }
 
-void HumanGruntRepelUse( CBaseMonster *owner, const char *className, int head )
+// What the repel hands to the monster besides its weapons, name and spawnflags
+#define REPEL_COPY_MODEL		( 1 << 0 )	// model, health and formatted name
+#define REPEL_COPY_CLASS		( 1 << 1 )	// class selection and override
+#define REPEL_COPY_BODY			( 1 << 2 )	// head bodygroup from pev->body
+
+static void RepelMonster( CBaseMonster *owner, const char *className, int head, int copy )
 {
 	TraceResult tr;
 
@@ -24,29 +34,42 @@ void HumanGruntRepelUse( CBaseMonster *owner, const char *className, int head )
 	CBaseEntity *entity = CBaseEntity::Create( className, owner->pev->origin, owner->pev->angles, true );
 
 	if ( !entity )
+	{
+		UTIL_Remove( owner );
 		return;
+	}
 
 	CBaseMonster *monster = entity->MyMonsterPointer();
 
 	if ( !monster )
 	{
 		UTIL_Remove( entity );
+		UTIL_Remove( owner );
 		return;
 	}
 
-	monster->pev->model = owner->pev->model;
 	monster->pev->weapons = owner->pev->weapons;
 	monster->pev->netname = owner->pev->netname;
 	monster->pev->spawnflags = owner->pev->spawnflags;
-	monster->pev->health = owner->pev->health;
-	monster->m_iClassSelection = owner->m_iClassSelection;
-	monster->m_fOverrideClass = owner->m_fOverrideClass;
+
+	if ( copy & REPEL_COPY_CLASS )
+	{
+		monster->m_iClassSelection = owner->m_iClassSelection;
+		monster->m_fOverrideClass = owner->m_fOverrideClass;
+	}
+
 	monster->SetPlayerAllyDirect( owner->IsPlayerAlly() );
 
-	if ( owner->m_FormattedName )
-		monster->m_FormattedName = owner->m_FormattedName;
+	if ( copy & REPEL_COPY_MODEL )
+	{
+		monster->pev->model = owner->pev->model;
+		monster->pev->health = owner->pev->health;
 
-	monster->m_fCustomModel = true;
+		if ( owner->m_FormattedName )
+			monster->m_FormattedName = owner->m_FormattedName;
+
+		monster->m_fCustomModel = true;
+	}
 
 	if ( head )
 	{
@@ -75,6 +98,9 @@ void HumanGruntRepelUse( CBaseMonster *owner, const char *className, int head )
 	monster->m_fFreeRoamMode2 = owner->m_fFreeRoamMode2;
 	monster->m_fFreeRoamMode1 = owner->m_fFreeRoamMode1;
 
+	if ( copy & REPEL_COPY_BODY )
+		monster->SetBodygroup( 1, owner->pev->body );
+
 	CBeam *beam = CBeam::BeamCreate( "sprites/rope.spr", 10 );
 
 	if ( beam )
@@ -87,6 +113,11 @@ void HumanGruntRepelUse( CBaseMonster *owner, const char *className, int head )
 	}
 
 	UTIL_Remove( owner );
+}
+
+void HumanGruntRepelUse( CBaseMonster *owner, const char *className, int head )
+{
+	RepelMonster( owner, className, head, REPEL_COPY_MODEL | REPEL_COPY_CLASS );
 }
 
 extern cvar_t sk_hgrunt_health;
@@ -131,7 +162,8 @@ void CHGruntOp4Repel::Precache( void )
 
 void CHGruntOp4Repel::RepelUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value )
 {
-	HumanGruntRepelUse( this, "monster_human_grunt_ally", m_iHead );
+	// the grunt only keeps a head set by its own keyvalue, so ours never reaches it
+	RepelMonster( this, "monster_human_grunt_ally", 0, REPEL_COPY_MODEL | REPEL_COPY_CLASS | REPEL_COPY_BODY );
 }
 
 void CHGruntOp4Repel::KeyValue( KeyValueData *pkvd )
@@ -179,7 +211,7 @@ void CHGruntOp4MedicRepel::Precache( void )
 
 void CHGruntOp4MedicRepel::RepelUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value )
 {
-	HumanGruntRepelUse( this, "monster_human_medic_ally", m_iHead );
+	RepelMonster( this, "monster_human_medic_ally", m_iHead, REPEL_COPY_MODEL | REPEL_COPY_CLASS | REPEL_COPY_BODY );
 }
 
 void CHGruntOp4MedicRepel::KeyValue( KeyValueData *pkvd )
@@ -189,8 +221,8 @@ void CHGruntOp4MedicRepel::KeyValue( KeyValueData *pkvd )
 		m_iHead = atoi( pkvd->szValue ) + 25;
 		pkvd->fHandled = TRUE;
 	}
-	else
-		CBaseMonster::KeyValue( pkvd );
+
+	CBaseMonster::KeyValue( pkvd );
 }
 
 class CHGruntOp4TorchRepel : public CBaseMonster
@@ -231,7 +263,9 @@ void CHGruntOp4TorchRepel::Precache( void )
 
 void CHGruntOp4TorchRepel::RepelUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value )
 {
-	HumanGruntRepelUse( this, "monster_human_torch_ally" );
+	// the torch grunt always carries its Desert Eagle
+	pev->weapons = 1;
+	RepelMonster( this, "monster_human_torch_ally", 0, REPEL_COPY_MODEL | REPEL_COPY_CLASS | REPEL_COPY_BODY );
 }
 
 class CHWGruntRepel : public CBaseMonster
@@ -265,7 +299,7 @@ void CHWGruntRepel::Precache( void )
 
 void CHWGruntRepel::RepelUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value )
 {
-	HumanGruntRepelUse( this, "monster_hwgrunt" );
+	RepelMonster( this, "monster_hwgrunt", 0, REPEL_COPY_MODEL );
 }
 
 class CRobotGruntRepel : public CBaseMonster
@@ -293,13 +327,13 @@ void CRobotGruntRepel::Spawn( void )
 
 void CRobotGruntRepel::Precache( void )
 {
-	HumanGruntRepelPrecache( this, "monster_robogrunt",
-	                         IsPlayerAlly() ? "models/rgruntf.mdl" : "models/rgrunt.mdl", false, m_iSpriteTexture );
+	UTIL_PrecacheMonster( "monster_robogrunt", IsPlayerAlly() );
+	m_iSpriteTexture = PrecacheModel_Intercept( this, "sprites/rope.spr" );
 }
 
 void CRobotGruntRepel::RepelUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value )
 {
-	HumanGruntRepelUse( this, "monster_robogrunt" );
+	RepelMonster( this, "monster_robogrunt", 0, 0 );
 }
 
 class CMassnRepel : public CBaseMonster

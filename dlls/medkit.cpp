@@ -211,7 +211,7 @@ void CMedkit::PrimaryAttack( void )
 		target->MyMonsterPointer()->m_hEnemy = NULL;
 	}
 
-	EMIT_SOUND_DYN( m_hPlayer->edict(), CHAN_WEAPON, "items/medshot5.wav", 1.0f, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( m_hPlayer->edict(), CHAN_WEAPON, "items/medshot5.wav", 1.0f, ATTN_NORM, 0, PITCH_NORM );
 	SendWeaponAnim( MEDKIT_SHORTUSE, 0, 0 );
 	m_hPlayer->SetAnimation( PLAYER_ATTACK1, 0 );
 	m_hPlayer->m_iWeaponVolume = MEDKIT_USE_VOLUME;
@@ -292,7 +292,7 @@ void CMedkit::ReviveEntity( void )
 
 	target->EndRevive( 0.5f );
 	UseAmmo( 50 );
-	EMIT_SOUND_DYN( m_hPlayer->edict(), CHAN_WEAPON, "items/medshot5.wav", 1.0f, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( m_hPlayer->edict(), CHAN_WEAPON, "items/medshot5.wav", 1.0f, ATTN_NORM, 0, PITCH_NORM );
 	EMIT_SOUND_DYN( m_hPlayer->edict(), CHAN_ITEM, "weapons/electro4.wav", 1.0f, ATTN_NORM, 0, 110 );
 	SendWeaponAnim( MEDKIT_SHORTUSE, 0, 0 );
 

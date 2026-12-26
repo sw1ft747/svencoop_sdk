@@ -15,6 +15,10 @@ enum
 	SCHED_OTIS_RELOAD = LAST_TALKMONSTER_SCHEDULE + 1,
 };
 
+#define OTIS_AE_DRAW	( 2 )
+#define OTIS_AE_SHOOT	( 3 )
+#define OTIS_AE_HOLSTER	( 4 )
+
 LINK_ENTITY_TO_CLASS( monster_otis, COtis );
 
 TYPEDESCRIPTION COtis::m_SaveData[] =
@@ -239,7 +243,14 @@ int COtis::Classify( void )
 
 int COtis::ISoundMask( void )
 {
-	return 0xFF;
+	return bits_SOUND_WORLD |
+			bits_SOUND_COMBAT |
+			bits_SOUND_CARCASS |
+			bits_SOUND_MEAT |
+			bits_SOUND_GARBAGE |
+			bits_SOUND_DANGER |
+			bits_SOUND_PLAYER |
+			bits_SOUND_BULLETHIT;
 }
 
 int COtis::ObjectCaps( void )
@@ -432,19 +443,19 @@ void COtis::HandleAnimEvent( MonsterEvent_t *event )
 {
 	switch ( event->event )
 	{
-		case 2:
+		case OTIS_AE_DRAW:
 			m_fGunDrawn = true;
 			SetBodygroup( 1, 1 );
 			break;
 
-		case 3:
+		case OTIS_AE_SHOOT:
 			if ( FOkToSpeak() )
 				PlaySentence( "OT_ATTACK", RANDOM_FLOAT( 2.8f, 3.2f ), VOL_NORM, ATTN_NORM );
 
 			OtisFirePistol();
 			break;
 
-		case 4:
+		case OTIS_AE_HOLSTER:
 			m_fGunDrawn = false;
 			SetBodygroup( 1, 0 );
 			break;

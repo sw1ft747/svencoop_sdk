@@ -16,6 +16,9 @@ enum dtPolyType
 	DT_POLYTYPE_OFFMESH = 1,
 };
 
+// Set in a neighbour index when the edge borders another tile
+static const unsigned short DT_EXT_LINK = 0x8000;
+
 // The maximum number of connected neighbours per polygon
 static const int DT_POLYMAX = 6;
 
@@ -28,22 +31,20 @@ typedef unsigned int dtPolyRef;
 struct dtNavMeshParams
 {
 	float origin[3];		// World origin of the mesh
-	float tileSize;		// Width and depth of each tile in world units
-	float tileHeight;		// Height of each tile in world units
+	float tileWidth;		// Width of each tile in world units (x axis)
+	float tileHeight;		// Height of each tile in world units (z axis)
 	int maxTiles;			// The maximum number of tiles the navmesh can contain
-	int maxPolys;			// The maximum number of polygons the navmesh can contain
-	int tileBits;			// The number of bits required to represent the tile index
-	int polyBits;			// The number of bits required to represent the poly index
-	int saltBits;			// The number of bits required to represent the tile salt
+	int maxPolys;			// The maximum number of polygons each tile can contain
 };
 
 struct dtMeshHeader
 {
-	unsigned int salt;		// 0
-	unsigned int version;		// 4
+	int magic;			// 0
+	int version;			// 4
 	int tileX;			// 8
 	int tileY;			// 12
-	float reserved[2];		// 16..23, not decoded by the live paths
+	int layer;			// 16
+	unsigned int userId;		// 20
 	int polyCount;			// 24
 	float verts[1];			// 28, vertex data follows (not used by the live paths)
 };
@@ -73,7 +74,9 @@ struct dtPoly
 	unsigned short refs[DT_POLYMAX];	// 16, neighbour indices
 	unsigned char reserved2[2];		// 28..29, not decoded by the live paths
 	unsigned char neighbCnt;			// 30
-	unsigned char polyType;			// 31
+	unsigned char areaAndType;			// 31, area in the low 6 bits and type in the high 2 bits
+
+	unsigned char getType() const { return areaAndType >> 6; }
 };
 
 struct dtLink
@@ -97,18 +100,26 @@ struct dtOffMeshConnection
 
 struct dtTileState
 {
-	unsigned int salt;
-	int tileX;
-	int tileY;
+	int magic;
+	int version;
+	dtPolyRef ref;
+};
+
+struct dtPolyState
+{
+	unsigned short flags;
+	unsigned char area;
 };
 
 struct dtNode
 {
-	unsigned int next;
-	unsigned int parent;
-	unsigned short hash;
-	unsigned char flag;
-	unsigned char pad;
+	float pos[3];			// 0
+	float cost;			// 12
+	float total;			// 16
+	unsigned int pidx : 24;		// 20, index of the parent node
+	unsigned int state : 2;		// 23
+	unsigned int flags : 3;
+	dtPolyRef id;			// 24
 };
 
 class dtNodePool
@@ -118,17 +129,17 @@ public:
 	~dtNodePool();
 
 	void clear();
-	dtNode* getNode(unsigned int i);
-	dtNode* findNode(unsigned int i);
-	int findNodes(unsigned int i, dtNode** nodes, int maxNodes);
+	dtNode* getNode(dtPolyRef id, unsigned char state = 0);
+	dtNode* findNode(dtPolyRef id, unsigned char state);
+	unsigned int findNodes(dtPolyRef id, dtNode** nodes, const int maxNodes);
 
 private:
-	unsigned short* m_next;
-	dtNode* m_nodes;
-	int m_nodeCount;
-	int m_nodeCapacity;
-	int m_hashSize;
-	unsigned short* m_hash;
+	dtNode* m_nodes;		// 0
+	unsigned short* m_first;	// 4
+	unsigned short* m_next;		// 8
+	const int m_maxNodes;		// 12
+	const int m_hashSize;		// 16
+	int m_nodeCount;		// 20
 };
 
 class dtNavMesh
@@ -155,7 +166,7 @@ public:
 	bool isValidPolyRef(dtPolyRef ref) const;
 	dtPolyRef getPolyRefBase(const dtMeshTile* tile) const;
 	dtPolyRef getTileRef(const dtMeshTile* tile) const;
-	dtStatus unconnectExtLinks(dtMeshTile* tile, dtMeshTile* prev);
+	void unconnectExtLinks(dtMeshTile* tile, dtMeshTile* prev);
 	dtStatus removeTile(dtPolyRef ref, unsigned char** data, int* dataSize);
 	dtStatus getTileRefAt(int x, int y, int layer) const;
 	void connectIntLinks(dtMeshTile* tile);
@@ -177,18 +188,19 @@ public:
 	void getPolyArea(dtPolyRef ref, unsigned char* result) const;
 
 private:
-	dtNavMeshParams m_params;
-	dtMeshTile* m_tiles;
-	int m_gridHashSize;			// Bucket count minus one
-	dtMeshTile** m_gridBuckets;
-	unsigned int m_nextFreeTile;
-	unsigned int m_tileFreeList;
-	unsigned int m_tileCopy;
-	unsigned int m_offMeshBase;
-	unsigned int m_offMeshCon;
-	int m_tileCount;
-	int m_offMeshConCount;
-	int m_offMeshBaseCount;
+	dtNavMeshParams m_params;	// 0
+	float m_orig[3];		// 28, origin of the tile (0,0)
+	float m_tileWidth;		// 40
+	float m_tileHeight;		// 44
+	int m_maxTiles;			// 48
+	int m_tileLutSize;		// 52, size of the tile hash table, a power of two
+	int m_tileLutMask;		// 56
+	dtMeshTile** m_posLookup;	// 60, tile hash table
+	dtMeshTile* m_nextFree;		// 64, free list of tiles
+	dtMeshTile* m_tiles;		// 68
+	unsigned int m_saltBits;	// 72
+	unsigned int m_tileBits;	// 76
+	unsigned int m_polyBits;	// 80
 };
 
 struct dtNavMeshCreateParams

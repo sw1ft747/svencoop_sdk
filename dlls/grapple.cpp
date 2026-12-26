@@ -30,7 +30,7 @@ LINK_ENTITY_TO_CLASS( grappletongue, CBarnacleGrappleTongue );
 void CBarnacleGrapple::OnCreate( void )
 {
 	CBasePlayerWeapon::OnCreate();
-	m_iBounceMaterial = 2;
+	m_iBounceMaterial = BOUNCE_MATERIAL_FLESH;
 }
 
 void CBarnacleGrapple::Spawn( void )
@@ -202,7 +202,7 @@ void CBarnacleGrapple::WeaponIdle( void )
 	if ( m_hPlayer->m_fGrappleActive || m_fFire )
 	{
 		SendWeaponAnim( BGRAPPLE_FIRERELEASE, 0, 0 );
-		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "common/null.wav", 0, 0, SND_STOP, 100 );
+		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "common/null.wav", 0, 0, SND_STOP, PITCH_NORM );
 		m_hPlayer->m_fGrappleFired = false;
 		m_hPlayer->m_fGrappleActive = false;
 		m_flTimeWeaponIdle = gpGlobals->time + 0.95f;

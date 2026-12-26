@@ -306,7 +306,7 @@ bool CMediaPlayer::PlaySong(void)
 
 	char text[512];
 
-	_snprintf(text, sizeof(text), "* Unknown file: %s:\n", m_Songs[0]);
+	_snprintf(text, sizeof(text), "* Unknown file: %s:\n", m_Songs[m_iSongIndex]);
 	text[sizeof(text) - 1] = 0;
 	gHUD.m_SayText.Print(text, sizeof(text));
 	PauseSong();
@@ -431,7 +431,7 @@ void CMediaPlayer::DrawHUDIcon(void)
 	FillRGBA(x - 1, y, 1, 5, 255, 160, 0, 200);
 	FillRGBA(x + 25, y, 1, 5, 255, 160, 0, 200);
 
-	float progress = fminf(1.0f, (float)(position / 1000) / (float)(length / 1000));
+	float progress = V_min(1.0f, (float)(position / 1000) / (float)(length / 1000));
 
 	FillRGBA(x, y, (int)(progress * 25.0f), 5, 0, 160, 0, 255);
 	gViewPort->m_pMediaSelect->SetFill(progress);

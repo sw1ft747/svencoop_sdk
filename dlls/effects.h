@@ -193,6 +193,9 @@ public:
 		pev->dmgtime = gpGlobals->time - 1;
 		BeamDamage(ptr); 
 	}
+
+	CEntityHandle<CBaseEntity> m_hActivator;
+	CEntityHandle<CBaseEntity> m_hCaller;
 };
 
 
@@ -223,9 +226,6 @@ public:
 	int                    m_iszSpriteName;
 	int                    m_iFrameStart;
 	Vector                 m_firePosition;
-
-	CEntityHandle<CBaseEntity> m_hActivator;
-	CEntityHandle<CBaseEntity> m_hCaller;
 };
 
 #endif		//EFFECTS_H

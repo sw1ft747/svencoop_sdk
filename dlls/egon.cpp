@@ -198,7 +198,7 @@ void CEgon::TertiaryAttack( void )
 void CEgon::Attack( void )
 {
 	// don't fire underwater
-	if ( m_hPlayer->pev->waterlevel == 3 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD )
 	{
 
 		if ( m_Beams.empty() )

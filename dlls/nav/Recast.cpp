@@ -7,15 +7,14 @@
 
 #include <stdlib.h>
 
-static void* (*sRecastAllocFunc)(int size, rcAllocHint::Type hint) = rcAllocDefault;
-
-void* rcAllocDefault(int size, rcAllocHint::Type hint)
+static void *rcAllocDefault(int size, rcAllocHint)
 {
-	(void)hint;
 	return malloc(size);
 }
 
-void* rcAlloc(int size, rcAllocHint::Type hint)
+static rcAllocFunc* sRecastAllocFunc = rcAllocDefault;
+
+void* rcAlloc(int size, rcAllocHint hint)
 {
 	return sRecastAllocFunc(size, hint);
 }

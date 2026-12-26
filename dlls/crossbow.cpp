@@ -105,7 +105,7 @@ void CCrossbowBolt::BubbleThink( void )
 {
 	pev->nextthink = gpGlobals->time + 0.1;
 
-	if (pev->waterlevel != 0 )
+	if (pev->waterlevel != WATERLEVEL_DRY )
 		UTIL_BubbleTrail( pev->origin - pev->velocity * 0.1, pev->origin, 1 );
 }
 
@@ -378,7 +378,7 @@ void CCrossbow::FireSniperBolt( void )
 
 	float speed;
 
-	if ( m_hPlayer->pev->waterlevel == 3 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD )
 		speed = BOLT_WATER_VELOCITY;
 	else
 		speed = BOLT_AIR_VELOCITY;
@@ -452,7 +452,7 @@ void CCrossbow::FireBolt( void )
 
 	float speed;
 
-	if ( m_hPlayer->pev->waterlevel == 3 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD )
 		speed = BOLT_WATER_VELOCITY;
 	else
 		speed = BOLT_AIR_VELOCITY;

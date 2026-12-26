@@ -50,12 +50,16 @@ public:
 
 private:
 	float	m_painTime;
+	int		m_iUnknown690;
 	int		m_iShell;
 	int		m_iShotgunShell;
 	int		m_cClipSize;
+	int		m_iUnknown6A0;
+	int		m_iUnknown6A4;
 
 	bool	m_fMinigunStarted;
 	float	m_flNextSpinSound;
+	int		m_iUnknown6B0;
 	float	m_flNextMinigunAttack;
 	float	m_flSpinupEnd;
 };

@@ -6,13 +6,6 @@
 #include "eventscripts.h"
 #include "ev_hldm.h"
 
-#ifndef M_PI
-#define M_PI		3.14159265358979323846	// matches value in gcc v2 math.h
-#endif
-
-// 2.5 degrees in radians, folded in float precision
-#define HWFIRE_SPREAD	( 2.5f * (float)M_PI / 180.0f )
-
 CClientHWFire::CClientHWFire() :
 	m_vecOffset(0, 0, 0)
 {
@@ -47,7 +40,7 @@ void CClientHWFire::EffectThink(void)
 	Vector vecSrc = pEntity->attachment[0] + Vector(0, 0, 42) + vecForward * 15;
 	Vector vecDir = ((pTarget->origin - vecSrc) + m_vecOffset).Normalize();
 
-	TE_FireBullet(vecSrc, vecDir, 2, Vector(HWFIRE_SPREAD, HWFIRE_SPREAD, HWFIRE_SPREAD), 2, m_iEntity);
+	TE_FireBullet(vecSrc, vecDir, 2, VECTOR_CONE_5DEGREES, 2, m_iEntity);
 }
 
 void CClientHWFire::TurnOff(void)

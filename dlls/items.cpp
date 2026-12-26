@@ -32,9 +32,6 @@
 #include "server_support.h"
 #include "CClassicMode.h"
 
-#define SF_ITEM_TOUCH_ONLY		128
-#define SF_ITEM_USE_WITHOUT_LOS	512
-#define SF_ITEM_START_IN_SOLID	( 1 << 24 )
 
 extern int gmsgItemPickup;
 extern cvar_t sk_battery;
@@ -130,10 +127,10 @@ int CItem::ObjectCaps( void )
 
 void CItem::Spawn( void )
 {
-	if ( pev->solid != -1 && pev->solid != SOLID_TRIGGER && pev->solid != SOLID_BBOX )
+	if ( pev->solid != SOLID_NOT_EXPLICIT && pev->solid != SOLID_TRIGGER && pev->solid != SOLID_BBOX )
 		pev->solid = SOLID_TRIGGER;
 
-	if ( pev->solid == -1 )
+	if ( pev->solid == SOLID_NOT_EXPLICIT )
 		pev->solid = SOLID_NOT;
 
 	if ( pev->solid == SOLID_BBOX )
@@ -157,10 +154,10 @@ void CItem::Spawn( void )
 
 	UTIL_SetOrigin( pev, pev->origin );
 
-	if ( pev->movetype != -1 && pev->movetype != MOVETYPE_FLY && pev->movetype != MOVETYPE_NOCLIP )
+	if ( pev->movetype != MOVETYPE_NONE_EXPLICIT && pev->movetype != MOVETYPE_FLY && pev->movetype != MOVETYPE_NOCLIP )
 		pev->movetype = ( pev->spawnflags & SF_CREATEDWEAPON ) ? MOVETYPE_BOUNCE : MOVETYPE_TOSS;
 
-	if ( pev->movetype == -1 )
+	if ( pev->movetype == MOVETYPE_NONE_EXPLICIT )
 		pev->movetype = MOVETYPE_NONE;
 
 	SetSequenceFromLookup(pev, m_iszSequence, pev->sequence );
@@ -181,7 +178,7 @@ void CItem::Spawn( void )
 		UTIL_TraceModel( origin, origin, head_hull, world, &trace );
 
 		if ( trace.fStartSolid )
-			pev->spawnflags |= SF_ITEM_START_IN_SOLID;
+			pev->spawnflags |= SF_FORCE_POINT_HULL_FOR_BRUSH_MODEL_COLLISIONS;
 	}
 
 	if ( DROP_TO_FLOOR( edict()) == 0)
@@ -279,7 +276,7 @@ void CItem::Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, 
 		if ( CanCollect( activator, collectType ) )
 			Collect( activator, collectType );
 	}
-	else if ( useType == (USE_TYPE) 4 )
+	else if ( useType == USE_KILL )
 		UTIL_Remove( this );
 }
 

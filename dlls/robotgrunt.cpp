@@ -84,12 +84,22 @@ const char *g_RobotGruntSentences[] = {
 	"RB_THROW", "RB_CHARGE", "RB_TAUNT"
 };
 
+enum
+{
+	RGRUNT_SENT_NONE = -1,
+	RGRUNT_SENT_GREN = 0,
+	RGRUNT_SENT_ALERT,
+	RGRUNT_SENT_MONSTER,
+	RGRUNT_SENT_COVER,
+	RGRUNT_SENT_THROW,
+	RGRUNT_SENT_CHARGE,
+	RGRUNT_SENT_TAUNT
+};
+
 Vector RobotShellVelocity( void )
 {
-	Vector velocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 );
-
-	velocity = velocity + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 );
-	return velocity + gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
+	return gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 )
+	       + gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
 }
 
 bool CanRepairRobo( CBaseEntity *entity )
@@ -720,7 +730,7 @@ Schedule_t *CRobotGrunt::m_scheduleList[] = {
 
 void CRobotGrunt::SetupFriendly( void )
 {
-	UTIL_SetModel( this, IsPlayerAlly() ? "models/rgruntf.mdl" : "models/rgrunt.mdl" );
+	SetModel_Intercept( edict(), IsPlayerAlly() ? "models/rgruntf.mdl" : "models/rgrunt.mdl" );
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 	pev->solid = SOLID_SLIDEBOX;
 	pev->movetype = MOVETYPE_STEP;
@@ -769,7 +779,7 @@ void CRobotGrunt::Precache( void )
 
 	if ( !pev->model )
 	{
-		UTIL_PrecacheModel( this, IsPlayerAlly() ? "models/rgruntf.mdl" : "models/rgrunt.mdl" );
+		PrecacheModel_Intercept( this, IsPlayerAlly() ? "models/rgruntf.mdl" : "models/rgrunt.mdl" );
 		m_voicePitch = IsPlayerAlly() ? 130 : 115;
 	}
 
@@ -785,10 +795,10 @@ void CRobotGrunt::Precache( void )
 	for ( int i = 0; i < ARRAYSIZE( sounds ); i++ )
 		PrecacheSound_Intercept( this, sounds[i] );
 
-	m_iBrassShell = UTIL_PrecacheModel( this, "models/shell.mdl" );
-	m_iShotgunShell = UTIL_PrecacheModel( this, "models/shotgunshell.mdl" );
-	m_iChromeGibs = UTIL_PrecacheModel( this, "models/chromegibs.mdl" );
-	m_iComputerGibs = UTIL_PrecacheModel( this, "models/computergibs.mdl" );
+	m_iBrassShell = PrecacheModel_Intercept( this, "models/shell.mdl" );
+	m_iShotgunShell = PrecacheModel_Intercept( this, "models/shotgunshell.mdl" );
+	m_iChromeGibs = PrecacheModel_Intercept( this, "models/chromegibs.mdl" );
+	m_iComputerGibs = PrecacheModel_Intercept( this, "models/computergibs.mdl" );
 }
 
 void CRobotGrunt::Spawn( void )
@@ -812,7 +822,7 @@ void CRobotGrunt::Spawn( void )
 	m_MonsterState = MONSTERSTATE_NONE;
 	m_flNextGrenadeCheck = gpGlobals->time + 1;
 	m_flNextPainTime = gpGlobals->time;
-	m_iSentence = -1;
+	m_iSentence = RGRUNT_SENT_NONE;
 	m_flSparkTime = gpGlobals->time + 1;
 	m_afCapability = bits_CAP_SQUAD | bits_CAP_TURN_HEAD | bits_CAP_DOORS_GROUP;
 	m_fEnemyEluded = false;
@@ -868,7 +878,7 @@ void CRobotGrunt::Spawn( void )
 
 	if ( IsPlayerAlly() && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -928,12 +938,12 @@ void CRobotGrunt::PainSound( void )
 
 void CRobotGrunt::UseSound( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "buttons/button3.wav", 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "buttons/button3.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 }
 
 void CRobotGrunt::UnUseSound( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "buttons/button2.wav", 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "buttons/button2.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 }
 
 BOOL CRobotGrunt::CheckRangeAttack1Rocket( float distance, CBaseEntity *enemy )
@@ -1014,7 +1024,7 @@ BOOL CRobotGrunt::CheckRangeAttack2( float dot, float distance )
 
 	CBaseEntity *enemy = m_hEnemy;
 
-	if ( !( enemy->pev->flags & FL_ONGROUND ) && enemy->pev->waterlevel == 0 && m_vecEnemyLKP.z > pev->absmax.z )
+	if ( !( enemy->pev->flags & FL_ONGROUND ) && enemy->pev->waterlevel == WATERLEVEL_DRY && m_vecEnemyLKP.z > pev->absmax.z )
 	{
 		m_fThrowGrenade = false;
 		return FALSE;
@@ -1174,7 +1184,7 @@ void CRobotGrunt::SetActivity( Activity activity )
 			else
 				sequence = LookupActivity( activity );
 			break;
-		case ACT_SMALL_FLINCH:
+		case ACT_CROUCH:
 			if ( pev->weapons & RGRUNT_RPG )
 				sequence = LookupSequence( m_MonsterState == MONSTERSTATE_COMBAT ? "rpg_aim" : "rpg_idle" );
 			else
@@ -1190,7 +1200,7 @@ void CRobotGrunt::SetActivity( Activity activity )
 
 	if ( sequence <= ACTIVITY_NOT_AVAILABLE )
 	{
-		ALERT( at_aiconsole, "%s has no sequence for act:%d\n", STRING( pev->classname ), activity );
+		ALERT( at_console, "%s has no sequence for act:%d\n", STRING( pev->classname ), activity );
 		pev->sequence = 0;
 		return;
 	}
@@ -1214,12 +1224,12 @@ BOOL CRobotGrunt::FOkToSpeak( void )
 void CRobotGrunt::JustSpoke( void )
 {
 	CTalkMonster::g_talkWaitTime = gpGlobals->time + RANDOM_FLOAT( 1.5f, 2 );
-	m_iSentence = -1;
+	m_iSentence = RGRUNT_SENT_NONE;
 }
 
 void CRobotGrunt::SpeakSentence( void )
 {
-	if ( m_iSentence == -1 || !FOkToSpeak() )
+	if ( m_iSentence == RGRUNT_SENT_NONE || !FOkToSpeak() )
 		return;
 
 	SENTENCEG_PlayRndSz( edict(), g_RobotGruntSentences[m_iSentence], 1, ATTN_NORM, 0, m_voicePitch );
@@ -1560,7 +1570,7 @@ void CRobotGrunt::StartTask( Task_t *task )
 			break;
 		}
 		case TASK_RGRUNT_FACE_ROCKET:
-			m_IdealActivity = ACT_SMALL_FLINCH;
+			m_IdealActivity = ACT_CROUCH;
 			UpdateSpot( false );
 			break;
 		case TASK_RGRUNT_WAIT_FACE_ENEMY:
@@ -1614,7 +1624,7 @@ void CRobotGrunt::RunTask( Task_t *task )
 			ChangeYaw( (int) pev->yaw_speed );
 
 			if ( FacingIdeal() )
-				TaskComplete();
+				m_iTaskStatus = TASKSTATUS_COMPLETE;
 			break;
 		case TASK_RGRUNT_FACE_ROCKET:
 			if ( !m_hRPGEntity || !m_hEnemy || ( m_hRPGEntity->pev->effects & EF_NODRAW ) )
@@ -1731,7 +1741,7 @@ Schedule_t *CRobotGrunt::GetScheduleOfType( int type )
 
 Schedule_t *CRobotGrunt::GetSchedule( void )
 {
-	m_iSentence = -1;
+	m_iSentence = RGRUNT_SENT_NONE;
 	KillLaserSpot();
 
 	if ( pev->movetype == MOVETYPE_FLY && m_MonsterState != MONSTERSTATE_PRONE )
@@ -1814,7 +1824,7 @@ Schedule_t *CRobotGrunt::GetSchedule( void )
 				return GetScheduleOfType( SCHED_SMALL_FLINCH );
 
 			if ( FOkToSpeak() )
-				m_iSentence = 3;
+				m_iSentence = RGRUNT_SENT_COVER;
 
 			return GetScheduleOfType( SCHED_TAKE_COVER_FROM_ENEMY );
 		}
@@ -1860,7 +1870,7 @@ Schedule_t *CRobotGrunt::GetSchedule( void )
 			if ( OccupySlot( bits_SLOTS_HGRUNT_ENGAGE ) )
 			{
 				if ( FOkToSpeak() )
-					m_iSentence = 5;
+					m_iSentence = RGRUNT_SENT_CHARGE;
 
 				return GetScheduleOfType( SCHED_RGRUNT_ESTABLISH_LINE_OF_FIRE );
 			}
@@ -1873,7 +1883,7 @@ Schedule_t *CRobotGrunt::GetSchedule( void )
 
 	if ( HasConditions( bits_COND_SEE_ENEMY ) && !HasConditions( bits_COND_CAN_RANGE_ATTACK1 ) )
 	{
-		m_iSentence = 6;
+		m_iSentence = RGRUNT_SENT_TAUNT;
 		return GetScheduleOfType( SCHED_RGRUNT_ESTABLISH_LINE_OF_FIRE );
 	}
 
@@ -1887,7 +1897,7 @@ void CRobotGrunt::GlowEffect( int active )
 		pev->rendermode = kRenderNormal;
 		pev->renderfx = kRenderFxGlowShell;
 		pev->renderamt = 4;
-		pev->rendercolor = Vector( 100, 100, 225 );
+		pev->rendercolor = Vector( 100, 100, 220 );
 		m_flNextGlow = gpGlobals->time + 0.15;
 	}
 	else if ( active == 0 )
@@ -2094,7 +2104,7 @@ int CRobotGrunt::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float da
 	TraceResult trace = UTIL_GetGlobalTrace();
 
 	// This OR applies the armor path to every hit group
-	if ( trace.iHitgroup != 1 || trace.iHitgroup != 10 )
+	if ( trace.iHitgroup != HITGROUP_HEAD || trace.iHitgroup != 10 )
 	{
 		if ( damageType & ( DMG_BULLET | DMG_CLUB | DMG_SNIPER ) )
 		{
@@ -2139,25 +2149,8 @@ int CRobotGrunt::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float da
 	return CSquadMonster::TakeDamage( inflictor, attacker, damage, damageType );
 }
 
-void CRobotGrunt::KeyValue( KeyValueData *pkvd )
-{
-	if ( FStrEq( pkvd->szKeyName, "m_iszTargetOnDeath" ) )
-	{
-		m_iszTargetOnDeath = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-
-	CBaseMonster::KeyValue( pkvd );
-}
-
 void CRobotGrunt::Killed( entvars_t *attacker, int gib )
 {
-	if ( m_iszTargetOnDeath )
-	{
-		FireTargets( STRING( m_iszTargetOnDeath ), this, this, USE_TOGGLE, 0 );
-		m_iszTargetOnDeath = 0;
-	}
-
 	if ( m_iszTriggerTarget )
 	{
 		FireTargets( STRING( m_iszTriggerTarget ), this, this, USE_TOGGLE, 0 );
@@ -2176,7 +2169,7 @@ void CRobotGrunt::DeathSound( void )
 
 	const char *sound = RANDOM_LONG( 0, 1 ) ? "turret/tu_die2.wav" : "turret/tu_die.wav";
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sound, 1, 0.5f, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sound, 1, 0.5f, 0, PITCH_NORM );
 	UTIL_SetSize( pev, Vector( -4, -4, 0 ), Vector( 4, 4, 1 ) );
 	BecomeDead( 0 );
 	SetThink( &CRobotGrunt::RobotDeathThink );
@@ -2194,7 +2187,7 @@ void CRobotGrunt::BreakRobot( const Vector &position, const Vector &sparkPositio
 	WRITE_COORD( position.z );
 	WRITE_COORD( 200 );
 	WRITE_COORD( 200 );
-	WRITE_COORD( 65 );
+	WRITE_COORD( 64 );
 	WRITE_COORD( 10 );
 	WRITE_COORD( 20 );
 	WRITE_COORD( 80 );
@@ -2223,7 +2216,7 @@ void CRobotGrunt::BreakRobot( const Vector &position, const Vector &sparkPositio
 	WRITE_BYTE( BREAK_METAL );
 	MESSAGE_END();
 
-	EMIT_SOUND_DYN( edict(), CHAN_BODY, "debris/beamstart14.wav", 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_BODY, "debris/beamstart14.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 	SetThink( &CBaseEntity::SUB_Remove );
 	pev->nextthink = gpGlobals->time;
 

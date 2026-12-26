@@ -470,7 +470,7 @@ int CZombieSoldier::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float
 void CZombieSoldier::TraceAttack( entvars_t *attacker, float damage, Vector direction, TraceResult *trace, int damageType )
 {
 	if ( ( trace->iHitgroup == HITGROUP_CHEST || trace->iHitgroup == HITGROUP_STOMACH )
-	     && ( damageType & ( DMG_BULLET | DMG_SLASH | DMG_BLAST | ( 1 << 24 ) ) ) )
+	     && ( damageType & ( DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_SNIPER ) ) )
 	{
 		if ( damage >= 2.0f )
 			damage -= 2.0f;

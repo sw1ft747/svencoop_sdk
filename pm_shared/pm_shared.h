@@ -40,6 +40,7 @@ extern float vecNewViewOrigin[3];
 #define SPEC_SMOOTH_ORIGIN		(1<<2)
 
 // Spectator movement modes, stored in pev->iuser1
+#define OBS_ENTERING            -1	// entering observer mode
 #define OBS_NONE                0
 #define OBS_CHASE_FREE          1
 #define OBS_ROAMING             2

@@ -37,8 +37,6 @@ extern extra_player_info_t  g_PlayerExtraInfo[MAX_PLAYERS+1];   // additional pl
 team_info_t			 g_TeamInfo[MAX_TEAMS+1];
 bool				 g_IsSpectator[MAX_PLAYERS+1];
 
-extern void COM_FileBase(const char *in, char *out);
-
 int HUD_IsGame( const char *game );
 int EV_TFC_IsAllyTeam( int iTeam1, int iTeam2 );
 
@@ -285,19 +283,43 @@ void ScorePanel::Update()
 	int i;
 
 	// Set the title
-	if (gViewPort->m_szServerName)
+	char sz[128];
+	UTIL_FormatString(sz, "%s", gViewPort->m_szServerName);
+	m_TitleLabel.setText(sz);
+
+	if (!gViewPort->m_sMapName[0])
 	{
-		char sz[MAX_SERVERNAME_LENGTH + 16];
-		sprintf(sz, "%s", gViewPort->m_szServerName );
-		m_TitleLabel.setText(sz);
+		char mapName[64];
+
+		StripMapFromPFN(gEngfuncs.pfnGetLevelName(), mapName);
+		UTIL_CopyString(gViewPort->m_sMapName, mapName, sizeof(gViewPort->m_sMapName));
 	}
 
-	char mapName[64];
-	char mapLabel[80];
+	char currentMap[78];
+	UTIL_FormatString(currentMap, "Current map: %s", gViewPort->m_sMapName);
+	m_pCurrentMapLabel->setText(currentMap);
 
-	COM_FileBase(gEngfuncs.pfnGetLevelName(), mapName);
-	snprintf(mapLabel, sizeof(mapLabel), "Current map: %s", mapName);
-	m_pCurrentMapLabel->setText(mapLabel);
+	char nextMap[75];
+	if (gViewPort->m_sNextMapName[0])
+		UTIL_FormatString(nextMap, "Next map: %s", gViewPort->m_sNextMapName);
+	else
+		UTIL_CopyString(nextMap, "Next map is unknown", sizeof(nextMap));
+	m_pNextMapLabel->setText(nextMap);
+
+	float timeleft = gHUD.m_flTimeEnd - gHUD.m_flTime;
+	int minutes = (int)(timeleft / 60.0f);
+	int seconds = (int)timeleft % 60;
+
+	if (seconds < 0)
+		seconds = 0;
+	if (minutes < 0)
+		minutes = 0;
+
+	if (minutes || seconds)
+		UTIL_FormatString(sz, "Time left: %.1d:%.2d", minutes, seconds);
+	else
+		UTIL_CopyString(sz, "Time left: Infinite", sizeof(sz));
+	m_pTimeleftLabel->setText(sz);
 
 	m_iRows = 0;
 	gViewPort->GetAllPlayersInfo();
@@ -694,7 +716,10 @@ void ScorePanel::FillGrid()
 				else if ( m_iSortedRows[row] == m_iLastKilledBy && m_fLastKillTime && m_fLastKillTime > gHUD.m_flTime )
 				{
 					// Killer's name
-					pLabel->setBgColor( 255,0,0, 255 - ((float)15 * (float)(m_fLastKillTime - gHUD.m_flTime)) );
+					pLabel->setBgColor(	iTeamColors[ g_PlayerExtraInfo[ m_iSortedRows[row] ].teamnumber % iNumberOfTeamColors ][0],
+										iTeamColors[ g_PlayerExtraInfo[ m_iSortedRows[row] ].teamnumber % iNumberOfTeamColors ][1],
+										iTeamColors[ g_PlayerExtraInfo[ m_iSortedRows[row] ].teamnumber % iNumberOfTeamColors ][2],
+										255 - ((float)15 * (float)(m_fLastKillTime - gHUD.m_flTime)) );
 				}
 			}				
 
@@ -723,25 +748,25 @@ void ScorePanel::FillGrid()
 				case COLUMN_NAME:
 					if ( m_iIsATeam[row] == TEAM_SPECTATORS )
 					{
-						sprintf( sz2, "%s", CHudTextMessage::BufferedLocaliseTextString( "#Spectators" ) );
+						UTIL_CopyString( sz2, CHudTextMessage::BufferedLocaliseTextString( "#Spectators" ), sizeof(sz2) );
 					}
 					else
 					{
-						sprintf( sz2, "%s", gViewPort->GetTeamName(team_info->teamnumber) );
+						UTIL_CopyString( sz2, gViewPort->GetTeamName(team_info->teamnumber), sizeof(sz2) );
 					}
 
-					strcpy(sz, sz2);
+					UTIL_CopyString(sz, sz2, sizeof(sz));
 
 					// Append the number of players
 					if ( m_iIsATeam[row] == TEAM_YES )
 					{
 						if (team_info->players == 1)
 						{
-							sprintf(sz2, "(%d %s)", team_info->players, CHudTextMessage::BufferedLocaliseTextString( "#Player" ) );
+							UTIL_FormatString(sz2, "(%d %s)", team_info->players, CHudTextMessage::BufferedLocaliseTextString( "#Player" ) );
 						}
 						else
 						{
-							sprintf(sz2, "(%d %s)", team_info->players, CHudTextMessage::BufferedLocaliseTextString( "#Player_plural" ) );
+							UTIL_FormatString(sz2, "(%d %s)", team_info->players, CHudTextMessage::BufferedLocaliseTextString( "#Player_plural" ) );
 						}
 
 						pLabel->setText2(sz2);
@@ -784,7 +809,7 @@ void ScorePanel::FillGrid()
 						}
 					}
 					*/
-					sprintf(sz, "%s", pl_info->name);
+					UTIL_FormatString(sz, "%s", pl_info->name);
 					break;
 				case COLUMN_VOICE:
 					sz[0] = 0;
@@ -797,7 +822,10 @@ void ScorePanel::FillGrid()
 						int extras = g_PlayerExtraInfo[m_iSortedRows[row]].extraslevel;
 
 						if (extras >= 1 && extras <= 6 && m_pExtrasIcons[extras - 1])
+						{
 							pLabel->setImage(m_pExtrasIcons[extras - 1]);
+							continue;
+						}
 					}
 					break;
 
@@ -851,11 +879,15 @@ void ScorePanel::FillGrid()
 					if ( g_PlayerExtraInfo[ m_iSortedRows[row] ].adminlevel == 1)
 					{
 						if (m_pAdminIcon)
+						{
 							pLabel->setImage(m_pAdminIcon);
+							continue;
+						}
 					}
 					else if (g_PlayerExtraInfo[ m_iSortedRows[row] ].adminlevel >= 2 && m_pOwnerIcon)
 					{
 						pLabel->setImage(m_pOwnerIcon);
+						continue;
 					}
 					break;
 
@@ -946,6 +978,7 @@ void ScorePanel::Open( void )
 	RebuildTeams();
 	setVisible(true);
 	m_HitTestPanel.setVisible(true);
+	gViewPort->UpdateCursorState();
 }
 
 
@@ -963,40 +996,30 @@ void ScorePanel::mousePressed(MouseCode code, Panel* panel)
 	{
 		// mouse has been pressed, toggle mute state
 		int iPlayer = m_iSortedRows[m_iHighlightRow];
-		if (iPlayer > 0)
+		if (iPlayer > 0 && iPlayer <= MAX_PLAYERS)
 		{
 			// print text message
 			hud_player_info_t *pl_info = &g_PlayerInfoList[iPlayer];
 
-			if (pl_info && pl_info->name && pl_info->name[0])
+			if (pl_info->name && pl_info->name[0] && !pl_info->thisplayer)
 			{
-				char string[256];
+				char string[129];
 				if (GetClientVoiceMgr()->IsPlayerBlocked(iPlayer))
 				{
-					char string1[1024];
-
 					// remove mute
 					GetClientVoiceMgr()->SetPlayerBlockedState(iPlayer, false);
 
-					sprintf( string1, CHudTextMessage::BufferedLocaliseTextString( "#Unmuted" ), pl_info->name );
-					sprintf( string, "%c** %s\n", HUD_PRINTTALK, string1 );
-
-					gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(string)+1, string );
+					UTIL_FormatString( string, "%c** %s %s\n", HUD_PRINTTALK, CHudTextMessage::BufferedLocaliseTextString( "#Unmuted" ), pl_info->name );
 				}
 				else
 				{
-					char string1[1024];
-					char string2[1024];
-
 					// mute the player
 					GetClientVoiceMgr()->SetPlayerBlockedState(iPlayer, true);
 
-					sprintf( string1, CHudTextMessage::BufferedLocaliseTextString( "#Muted" ), pl_info->name );
-					sprintf( string2, "%s", CHudTextMessage::BufferedLocaliseTextString( "#No_longer_hear_that_player" ) );
-					sprintf( string, "%c** %s %s\n", HUD_PRINTTALK, string1, string2 );
-
-					gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(string)+1, string );
+					UTIL_FormatString( string, "%c** %s %s\n", HUD_PRINTTALK, CHudTextMessage::BufferedLocaliseTextString( "#Muted" ), pl_info->name );
 				}
+
+				gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(string)+1, string );
 			}
 		}
 	}
@@ -1041,12 +1064,9 @@ void ScorePanel::MouseOverCell(int row, int col)
 	if (m_iIsATeam[row] != TEAM_NO)
 		return;
 
-	// don't act on disconnected players or ourselves
+	// don't act on disconnected players
 	hud_player_info_t *pl_info = &g_PlayerInfoList[ m_iSortedRows[row] ];
 	if (!pl_info->name || !pl_info->name[0])
-		return;
-
-	if (pl_info->thisplayer && !gEngfuncs.IsSpectateOnly() )
 		return;
 
 	// setup the new highlight
@@ -1064,7 +1084,7 @@ void CLabelHeader::paintBackground()
 
 	if (gViewPort->GetScoreBoard()->m_iHighlightRow == _row)
 	{
-		setBgColor(134, 91, 19, 0);
+		setBgColor(96, 128, 192, 0);
 	}
 
 	Panel::paintBackground();
@@ -1081,7 +1101,8 @@ void CLabelHeader::paint()
 	Color oldFg;
 	getFgColor(oldFg);
 
-	if (gViewPort->GetScoreBoard()->m_iHighlightRow == _row)
+	if (gViewPort->GetScoreBoard()->m_iHighlightRow == _row &&
+		_column != COLUMN_PRIVILEGE && _column != COLUMN_VOICE && _column != COLUMN_SERVEROP)
 	{
 		setFgColor(255, 255, 255, 0);
 	}

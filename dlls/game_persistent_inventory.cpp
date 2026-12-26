@@ -210,7 +210,7 @@ bool CGamePersistentInventory::Load( CBasePlayer *player )
 	for ( int id = 0; id < MAX_WEAPONS; id++ )
 	{
 		if ( snapshot->m_fItems[id] )
-			player->GiveNamedItem( CBasePlayerItem::ItemInfoArray[id].pszName, 0xD400, 0 );
+			player->GiveNamedItem( CBasePlayerItem::ItemInfoArray[id].pszName, SF_NODEFAULTAMMO | SF_GIVENITEM | SF_CREATEDWEAPON | SF_NORESPAWN, 0 );
 	}
 
 	for ( int slot = 0; slot < MAX_ITEM_TYPES; slot++ )

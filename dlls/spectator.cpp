@@ -99,7 +99,7 @@ void CBaseSpectator::SpectatorImpulseCommand(void)
 		
 		pGoal = pCurrentGoal;
 		Teleport( pGoal->v.origin, pGoal->v.angles );
-		pev->fixangle = FALSE;
+		pev->fixangle = FAM_NOTHING;
 		break;
 	default:
 		ALERT(at_console, "Unknown spectator impulse\n");

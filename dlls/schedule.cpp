@@ -101,6 +101,7 @@ void CBaseMonster :: ClearSchedule( void )
 {
 	m_iTaskStatus = TASKSTATUS_NEW;
 	m_pSchedule = NULL;
+	m_pScheduleSaved = NULL;
 	m_iScheduleIndex = 0;
 }
 
@@ -129,7 +130,7 @@ void CBaseMonster :: ChangeSchedule ( Schedule_t *pNewSchedule )
 {
 	ASSERT( pNewSchedule != NULL );
 
-	if ( m_pSchedule != GetScheduleOfType( SCHED_SMALL_FLINCH_SPECIAL ) )
+	if ( m_pSchedule && m_pSchedule != GetScheduleOfType( SCHED_SMALL_FLINCH_SPECIAL ) )
 		m_pScheduleSaved = m_pSchedule;
 
 	m_pSchedule			= pNewSchedule;
@@ -137,15 +138,22 @@ void CBaseMonster :: ChangeSchedule ( Schedule_t *pNewSchedule )
 	m_iTaskStatus		= TASKSTATUS_NEW;
 	m_afConditions		= 0;// clear all of the conditions
 	m_failSchedule		= SCHED_NONE;
+	m_GaitActivity		= ACT_RESET;
+
+	CFuncTank *tank = static_cast<CFuncTank *>( TankTaskEntity( m_hSelectedTank ) );
+
+	if ( tank && TankTaskEntity( tank->m_hMonsterController ) == this )
+	{
+		tank->MonsterStopControl();
+		m_hSelectedTank = NULL;
+	}
 
 	if ( m_pSchedule->iInterruptMask & bits_COND_HEAR_SOUND && !(m_pSchedule->iSoundMask) )
 	{
 		ALERT ( at_aiconsole, "COND_HEAR_SOUND with no sound mask!\n" );
 	}
-	else if ( m_pSchedule->iSoundMask && !(m_pSchedule->iInterruptMask & bits_COND_HEAR_SOUND) )
-	{
-		ALERT ( at_aiconsole, "Sound mask without COND_HEAR_SOUND!\n" );
-	}
+
+	ALERT ( at_aiconsole, "Picked schedule %s\n", pNewSchedule->pName );
 
 #if _DEBUG
 	if ( !ScheduleFromName( pNewSchedule->pName ) )
@@ -261,6 +269,14 @@ BOOL CBaseMonster :: FScheduleValid ( void )
 	return TRUE;
 }
 
+// after a reset, a looping sequence that already plays the ideal activity needn't restart
+static bool IdealActivityLooping( CBaseMonster *pMonster )
+{
+	return pMonster->m_Activity == ACT_RESET
+		&& pMonster->LookupActivity( pMonster->m_IdealActivity ) == pMonster->pev->sequence
+		&& pMonster->m_fSequenceLoops;
+}
+
 //=========================================================
 // MaintainSchedule - does all the per-think schedule maintenance.
 // ensures that the monster leaves this function with a valid
@@ -286,6 +302,16 @@ void CBaseMonster :: MaintainSchedule ( void )
 			// if the previous schedule was interrupted by a condition, GetIdealState will be 
 			// called. Else, a schedule finished normally.
 
+			// a danger is only ignored for as long as the failed schedule runs
+			if ( m_pSchedule )
+			{
+				if ( m_failSchedule != SCHED_NONE && m_pSchedule != GetScheduleOfType( m_failSchedule ) )
+					m_fIgnoreCreatureDanger = false;
+
+				if ( m_pSchedule != GetScheduleOfType( SCHED_FAIL ) )
+					m_fIgnoreCreatureDanger = false;
+			}
+
 			// Notify the monster that his schedule is changing
 			ScheduleChange();
 
@@ -307,6 +333,8 @@ void CBaseMonster :: MaintainSchedule ( void )
 			}
 			if ( HasConditions( bits_COND_TASK_FAILED ) && m_MonsterState == m_IdealMonsterState )
 			{
+				m_fIgnoreCreatureDanger = m_pSchedule && m_pSchedule == GetScheduleOfType( SCHED_LOSE_ENEMY );
+
 				if ( m_failSchedule != SCHED_NONE )
 					pNewSchedule = GetScheduleOfType( m_failSchedule );
 				else
@@ -340,7 +368,7 @@ void CBaseMonster :: MaintainSchedule ( void )
 		}
 
 		// UNDONE: Twice?!!!
-		if ( m_Activity != m_IdealActivity )
+		if ( m_Activity != m_IdealActivity && !IdealActivityLooping( this ) )
 		{
 			SetActivity ( m_IdealActivity );
 		}
@@ -349,19 +377,19 @@ void CBaseMonster :: MaintainSchedule ( void )
 			break;
 	}
 
-	if ( TaskIsRunning() )
+	if ( TaskIsRunning() && m_iTaskStatus != TASKSTATUS_NEW && !HasConditions( bits_COND_TASK_FAILED ) )
 	{
 		Task_t *pTask = GetTask();
 		ASSERT( pTask != NULL );
 		RunTask( pTask );
-	}
 
-	// UNDONE: We have to do this so that we have an animation set to blend to if RunTask changes the animation
-	// RunTask() will always change animations at the end of a script!
-	// Don't do this twice
-	if ( m_Activity != m_IdealActivity )
-	{
-		SetActivity ( m_IdealActivity );
+		// UNDONE: We have to do this so that we have an animation set to blend to if RunTask changes the animation
+		// RunTask() will always change animations at the end of a script!
+		// Don't do this twice
+		if ( m_Activity != m_IdealActivity && !IdealActivityLooping( this ) )
+		{
+			SetActivity ( m_IdealActivity );
+		}
 	}
 }
 

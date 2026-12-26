@@ -161,7 +161,7 @@ void CHudCustom::DrawChannelGroup(int group, float time)
 CHudBaseElement *CHudCustom::ElementFactory(HUD_ELEMENT type)
 {
 	if (gHUD.m_pCvarDebug && gHUD.m_pCvarDebug->value > 0 && CVAR_GET_FLOAT("developer") >= 1)
-		gEngfuncs.Con_Printf("HUD: Creating new element (type %d)\n", type);
+		gEngfuncs.Con_DPrintf("HUD: Creating new element (type %d)\n", type);
 
 	switch (type)
 	{
@@ -181,7 +181,7 @@ CHudBaseElement *CHudCustom::GetChannel(byte channel)
 	if (channel >= MAX_HUD_CHANNELS)
 	{
 		if (CVAR_GET_FLOAT("developer") >= 1)
-			gEngfuncs.Con_Printf("HUD: Invalid channel number #%d\n", channel);
+			gEngfuncs.Con_DPrintf("HUD: Invalid channel number #%d\n", channel);
 
 		return NULL;
 	}
@@ -210,7 +210,7 @@ CHudBaseElement *CHudCustom::AssignChannel(byte channel, HUD_ELEMENT type)
 	}
 
 	if (gHUD.m_pCvarDebug && gHUD.m_pCvarDebug->value > 0 && CVAR_GET_FLOAT("developer") >= 1)
-		gEngfuncs.Con_Printf("HUD: Channel #%d assigned (element type %d)\n", channel, type);
+		gEngfuncs.Con_DPrintf("HUD: Channel #%d assigned (element type %d)\n", channel, type);
 
 	return element;
 }
@@ -221,7 +221,7 @@ void CHudCustom::ClearChannel(byte channel)
 		return;
 
 	if (gHUD.m_pCvarDebug && gHUD.m_pCvarDebug->value > 0 && CVAR_GET_FLOAT("developer") >= 1)
-		gEngfuncs.Con_Printf("HUD: Channel #%d cleared\n", channel);
+		gEngfuncs.Con_DPrintf("HUD: Channel #%d cleared\n", channel);
 
 	// Elements have no virtual destructor or owned allocations
 	operator delete(m_pChannels[channel]);

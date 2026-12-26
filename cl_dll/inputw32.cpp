@@ -35,8 +35,6 @@
 int	g_iVisibleMouse = 0;
 
 extern cl_enginefunc_t gEngfuncs;
-extern cvar_t *cl_particles_max;
-extern cvar_t *cl_texture_lod;
 extern int iMouseInUse;
 extern int cam_mousemove;
 
@@ -55,8 +53,6 @@ extern cvar_t *lookspring;
 extern cvar_t *cl_pitchdown;
 extern cvar_t *cl_pitchup;
 extern cvar_t *cl_yawspeed;
-extern cvar_t *cl_sidespeed;
-extern cvar_t *cl_forwardspeed;
 extern cvar_t *cl_pitchspeed;
 extern cvar_t *cl_movespeedkey;
 
@@ -108,6 +104,13 @@ static int	mouseshowtoggle = 1;
 #define JOY_AXIS_U			4
 #define JOY_AXIS_V			5
 
+// SDL 2.0.14 and newer report the paddles, the touchpad and the misc button too
+#define JOY_MAX_BUTTONS		21
+
+// Keys generated when an axis is pushed past joybindthreshold
+static const int s_iJoyAxisPositiveKey[ JOY_MAX_AXES ] = { 191, 193, 195, 197, 199, 201 };
+static const int s_iJoyAxisNegativeKey[ JOY_MAX_AXES ] = { 192, 194, 196, 198, 200, 202 };
+
 enum _ControlList
 {
 	AxisNada = 0,
@@ -143,6 +146,7 @@ cvar_t	*joy_advaxisz;
 cvar_t	*joy_advaxisr;
 cvar_t	*joy_advaxisu;
 cvar_t	*joy_advaxisv;
+cvar_t	*joy_bindthreshold;
 cvar_t	*joy_forwardthreshold;
 cvar_t	*joy_sidethreshold;
 cvar_t	*joy_pitchthreshold;
@@ -151,6 +155,7 @@ cvar_t	*joy_forwardsensitivity;
 cvar_t	*joy_sidesensitivity;
 cvar_t	*joy_pitchsensitivity;
 cvar_t	*joy_yawsensitivity;
+cvar_t	*joy_axisoffset;
 cvar_t	*joy_wwhack1;
 cvar_t	*joy_wwhack2;
 
@@ -474,6 +479,18 @@ void IN_ScaleMouse( float *x, float *y )
 	}
 }
 
+// Wraps an angle to 0..360 without the precision loss of anglemod
+static float IN_WrapAngle( float angle )
+{
+	if ( angle < 0 )
+		return angle + 360 * ( (int)( angle / 360.0f ) + 1 );
+
+	if ( angle >= 360.0f )
+		return angle - 360 * (int)( angle / 360.0f );
+
+	return angle;
+}
+
 /*
 ===========
 IN_MouseMove
@@ -585,10 +602,7 @@ void IN_MouseMove ( float frametime, usercmd_t *cmd)
 		else
 			viewangles[YAW] -= m_yaw->value * mouse_x;
 
-		if (viewangles[YAW] < 0)
-			viewangles[YAW] += 360.0f * (1 - (int)(viewangles[YAW] / -360.0f));
-		else if (viewangles[YAW] >= 360.0f)
-			viewangles[YAW] -= 360.0f * (int)(viewangles[YAW] / 360.0f);
+		viewangles[YAW] = IN_WrapAngle( viewangles[YAW] );
 
 		if ( (in_mlook.state & 1) && !(in_strafe.state & 1))
 		{
@@ -639,8 +653,6 @@ IN_CameraAccumulate
 Mouse movement collected for the third person look while the view angles are left alone
 ===========
 */
-float anglemod( float a );
-
 static int cam_mx_accum, cam_my_accum;
 static int cam_old_mx, cam_old_my;
 
@@ -739,7 +751,7 @@ void IN_CameraMouseLook( float *angles )
 
 	if ( cam_followaim->value > 0 )
 	{
-		angles[YAW] = anglemod( angles[YAW] );
+		angles[YAW] = IN_WrapAngle( angles[YAW] );
 
 		if ( angles[YAW] > 180.0f )
 			angles[YAW] -= 360.0f;
@@ -750,8 +762,8 @@ void IN_CameraMouseLook( float *angles )
 			angles[YAW] = -CAM_FOLLOWAIM_MAX_YAW;
 	}
 
-	angles[YAW] = anglemod( angles[YAW] );
-	angles[PITCH] = anglemod( angles[PITCH] + m_pitch->value * lookY );
+	angles[YAW] = IN_WrapAngle( angles[YAW] );
+	angles[PITCH] = IN_WrapAngle( angles[PITCH] + m_pitch->value * lookY );
 
 	if ( angles[PITCH] > 180.0f )
 		angles[PITCH] -= 360.0f;
@@ -853,7 +865,7 @@ void IN_StartupJoystick (void)
 				if ( s_pJoystick )
 				{
 					//save the joystick's number of buttons and POV status
-					joy_numbuttons = SDL_CONTROLLER_BUTTON_MAX;
+					joy_numbuttons = JOY_MAX_BUTTONS;
 					joy_haspov = 0;
 					
 					// old button and POV states default to no buttons pressed
@@ -891,7 +903,10 @@ int RawValuePointer (int axis)
 			return SDL_GameControllerGetAxis( s_pJoystick, SDL_CONTROLLER_AXIS_RIGHTX );
 		case JOY_AXIS_R:
 			return SDL_GameControllerGetAxis( s_pJoystick, SDL_CONTROLLER_AXIS_RIGHTY );
-		
+		case JOY_AXIS_U:
+			return SDL_GameControllerGetAxis( s_pJoystick, SDL_CONTROLLER_AXIS_TRIGGERLEFT );
+		case JOY_AXIS_V:
+			return SDL_GameControllerGetAxis( s_pJoystick, SDL_CONTROLLER_AXIS_TRIGGERRIGHT );
 	}
 }
 
@@ -976,7 +991,7 @@ void IN_Commands (void)
 	// loop through the joystick buttons
 	// key a joystick event or auxillary event for higher number buttons for each state change
 	buttonstate = 0;
-	for ( i = 0; i < SDL_CONTROLLER_BUTTON_MAX; i++ )
+	for ( i = 0; i < JOY_MAX_BUTTONS; i++ )
 	{
 		if ( SDL_GameControllerGetButton( s_pJoystick, (SDL_GameControllerButton)i ) )
 		{
@@ -1087,7 +1102,7 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 	for (i = 0; i < JOY_MAX_AXES; i++)
 	{
 		// get the floating point zero-centered, potentially-inverted data for the current axis
-		fAxisValue = (float)pdwRawValue[i];
+		fAxisValue = (float)pdwRawValue[i] + joy_axisoffset->value;
 
 		if (joy_wwhack2->value != 0.0)
 		{
@@ -1107,6 +1122,21 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 
 		// convert range from -32768..32767 to -1..1 
 		fAxisValue /= 32768.0;
+
+		// let the axis directions be bound like buttons
+		if (s_iJoyAxisPositiveKey[i] && s_iJoyAxisNegativeKey[i])
+		{
+			if (fabs(fAxisValue) > joy_bindthreshold->value)
+			{
+				gEngfuncs.Key_Event (s_iJoyAxisPositiveKey[i], fAxisValue >= 0.0);
+				gEngfuncs.Key_Event (s_iJoyAxisNegativeKey[i], fAxisValue < 0.0);
+			}
+			else
+			{
+				gEngfuncs.Key_Event (s_iJoyAxisPositiveKey[i], 0);
+				gEngfuncs.Key_Event (s_iJoyAxisNegativeKey[i], 0);
+			}
+		}
 
 		switch (dwAxisMap[i])
 		{
@@ -1145,7 +1175,7 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 				// user wants forward control to be forward control
 				if (fabs(fAxisValue) > joy_forwardthreshold->value)
 				{
-					cmd->forwardmove += (fAxisValue * joy_forwardsensitivity->value) * speed * cl_forwardspeed->value;
+					cmd->forwardmove += (fAxisValue * joy_forwardsensitivity->value) * speed * 255.0;
 				}
 			}
 			break;
@@ -1153,7 +1183,7 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 		case AxisSide:
 			if (fabs(fAxisValue) > joy_sidethreshold->value)
 			{
-				cmd->sidemove += (fAxisValue * joy_sidesensitivity->value) * speed * cl_sidespeed->value;
+				cmd->sidemove += (fAxisValue * joy_sidesensitivity->value) * speed * 255.0;
 			}
 			break;
 
@@ -1163,7 +1193,7 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 				// user wants turn control to become side control
 				if (fabs(fAxisValue) > joy_sidethreshold->value)
 				{
-					cmd->sidemove -= (fAxisValue * joy_sidesensitivity->value) * speed * cl_sidespeed->value;
+					cmd->sidemove -= (fAxisValue * joy_sidesensitivity->value) * speed * 255.0;
 				}
 			}
 			else
@@ -1250,10 +1280,6 @@ IN_Init
 */
 void IN_Init (void)
 {
-	P_PortalInitCVars();
-	cl_particles_max = gEngfuncs.pfnRegisterVariable("cl_particles_max", "800", FCVAR_ARCHIVE);
-	cl_texture_lod = gEngfuncs.pfnRegisterVariable("cl_texture_lod", "-0.6", FCVAR_ARCHIVE);
-
 	m_filter				= gEngfuncs.pfnRegisterVariable ( "m_filter","0", FCVAR_ARCHIVE );
 	sensitivity				= gEngfuncs.pfnRegisterVariable ( "sensitivity","3", FCVAR_ARCHIVE ); // user mouse sensitivity setting.
 
@@ -1266,6 +1292,7 @@ void IN_Init (void)
 	joy_advaxisr			= gEngfuncs.pfnRegisterVariable ( "joyadvaxisr", "0", 0 );
 	joy_advaxisu			= gEngfuncs.pfnRegisterVariable ( "joyadvaxisu", "0", 0 );
 	joy_advaxisv			= gEngfuncs.pfnRegisterVariable ( "joyadvaxisv", "0", 0 );
+	joy_bindthreshold		= gEngfuncs.pfnRegisterVariable ( "joybindthreshold", "0.15", 0 );
 	joy_forwardthreshold	= gEngfuncs.pfnRegisterVariable ( "joyforwardthreshold", "0.15", 0 );
 	joy_sidethreshold		= gEngfuncs.pfnRegisterVariable ( "joysidethreshold", "0.15", 0 );
 	joy_pitchthreshold		= gEngfuncs.pfnRegisterVariable ( "joypitchthreshold", "0.15", 0 );
@@ -1274,6 +1301,7 @@ void IN_Init (void)
 	joy_sidesensitivity		= gEngfuncs.pfnRegisterVariable ( "joysidesensitivity", "-1.0", 0 );
 	joy_pitchsensitivity	= gEngfuncs.pfnRegisterVariable ( "joypitchsensitivity", "1.0", 0 );
 	joy_yawsensitivity		= gEngfuncs.pfnRegisterVariable ( "joyyawsensitivity", "-1.0", 0 );
+	joy_axisoffset			= gEngfuncs.pfnRegisterVariable ( "joyaxisoffset", "0.0", 0 );
 	joy_wwhack1				= gEngfuncs.pfnRegisterVariable ( "joywwhack1", "0.0", 0 );
 	joy_wwhack2				= gEngfuncs.pfnRegisterVariable ( "joywwhack2", "0.0", 0 );
 

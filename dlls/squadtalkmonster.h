@@ -15,7 +15,7 @@ enum
 class CSquadTalkMonster : public CSquadMonster
 {
 public:
-	virtual void TalkInit( void );
+	void TalkInit( void );
 	void Precache( void );
 	void KeyValue( KeyValueData *pkvd );
 	int IRelationship( CBaseEntity *pTarget, bool ignoreNoTarget = false );

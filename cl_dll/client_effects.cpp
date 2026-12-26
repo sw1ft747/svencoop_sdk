@@ -227,7 +227,7 @@ int __MsgFunc_SRDetonate(const char *pszName, int iSize, void *pbuf)
 
 		gEngfuncs.pEfxAPI->R_BeamPoints(vecOrigin, vecEnd,
 			gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/lgtning.spr"), 0.25f, flWidth,
-			flRadius / 200 + 0.5f, 1.0f, 0, 0, 0, 0.37647059f, 0.7078355f, 1.0f);
+			flRadius / 200 + 0.5f, 1.0f, 0, 0, 0, 0.37647059f, 0.70588237f, 1.0f);
 	}
 
 	gEngfuncs.pEfxAPI->R_TempSprite(vecOrigin, vec3_origin, flRadius / 40,

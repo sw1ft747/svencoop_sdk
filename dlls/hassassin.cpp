@@ -199,20 +199,19 @@ int	CHAssassin :: Classify ( void )
 
 void CHAssassin::SetupFriendly( void )
 {
-	const char *model;
-
 	if ( CClassicMode::GetInstance()->IsEnabled() )
-		model = "models/hlclassic/hassassin.mdl";
+		SetModel_Intercept( edict(), "models/hlclassic/hassassin.mdl" );
+	else if ( IsPlayerAlly() )
+		SetModel_Intercept( edict(), "models/hassassinf.mdl" );
 	else
-		model = IsPlayerAlly() ? "models/hassassinf.mdl" : "models/hassassin.mdl";
+		SetModel_Intercept( edict(), "models/hassassin.mdl" );
 
-	UTIL_SetModel( this, model );
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 }
 
 void CHAssassin::SetActivity( Activity NewActivity )
 {
-	if ( NewActivity == ACT_LAND )
+	if ( NewActivity == ACT_SMALL_FLINCH )
 		SetSequenceByName( "landfromjump" );
 	else
 		CBaseMonster::SetActivity( NewActivity );
@@ -264,10 +263,7 @@ void CHAssassin :: Shoot ( void )
 
 	UTIL_MakeVectors ( pev->angles );
 
-	Vector	vecShellVelocity = gpGlobals->v_right * RANDOM_FLOAT(40,90);
-
-	vecShellVelocity = vecShellVelocity + gpGlobals->v_up * RANDOM_FLOAT(75,200);
-	vecShellVelocity = vecShellVelocity + gpGlobals->v_forward * RANDOM_FLOAT(-40, 40);
+	Vector	vecShellVelocity = gpGlobals->v_right * RANDOM_FLOAT(40,90) + gpGlobals->v_up * RANDOM_FLOAT(75,200) + gpGlobals->v_forward * RANDOM_FLOAT(-40, 40);
 	EjectBrass ( pev->origin + gpGlobals->v_up * 32 + gpGlobals->v_forward * 12, vecShellVelocity, pev->angles.y, m_iShell, TE_BOUNCE_SHELL);
 	FireBullets(1, vecShootOrigin, vecShootDir, Vector( m_flDiviation, m_flDiviation, m_flDiviation ), 2048, BULLET_MONSTER_9MM ); // shoot +-8 degrees
 
@@ -359,7 +355,7 @@ void CHAssassin :: Spawn( void )
 
 	if ( IsPlayerAlly() && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -373,19 +369,17 @@ void CHAssassin :: Precache( void )
 
 	if ( !pev->model )
 	{
-		const char *model;
-
 		if ( CClassicMode::GetInstance()->IsEnabled() )
-			model = "models/hlclassic/hassassin.mdl";
+			PrecacheModel_Intercept( this, "models/hlclassic/hassassin.mdl" );
+		else if ( IsPlayerAlly() )
+			PrecacheModel_Intercept( this, "models/hassassinf.mdl" );
 		else
-			model = IsPlayerAlly() ? "models/hassassinf.mdl" : "models/hassassin.mdl";
-
-		UTIL_PrecacheModel( this, model );
+			PrecacheModel_Intercept( this, "models/hassassin.mdl" );
 	}
 
 	bool classic = CClassicMode::GetInstance()->IsEnabled();
 
-	m_iShell = UTIL_PrecacheModel( this, classic ? "models/hlclassic/shell.mdl" : "models/shell.mdl");
+	m_iShell = PrecacheModel_Intercept( this, classic ? "models/hlclassic/shell.mdl" : "models/shell.mdl");
 	PrecacheSound_Intercept( this, "weapons/pl_gun1.wav" );
 	PrecacheSound_Intercept( this, "weapons/pl_gun2.wav" );
 	PrecacheSound_Intercept( this, "debris/beamstart1.wav" );
@@ -708,14 +702,21 @@ BOOL CHAssassin :: CheckMeleeAttack1 ( float flDot, float flDist )
 			return FALSE;
 		}
 
-		float flGravity = g_psv_gravity->value;
+		float flGravity = CVAR_GET_FLOAT( "sv_gravity" );
 
 		float time = sqrt( 160 / (0.5 * flGravity));
 		float speed = flGravity * time / 160;
 		m_vecJumpVelocity = (vecDest - pev->origin) * speed;
 
+		// don't break off the jump to run from a dangerous creature
+		m_fCheckCreatureDanger = false;
+
 		return TRUE;
 	}
+
+	if ( FBitSet( pev->flags, FL_ONGROUND ) )
+		m_fCheckCreatureDanger = true;
+
 	return FALSE;
 }
 
@@ -911,7 +912,7 @@ Schedule_t *CHAssassin :: GetSchedule ( void )
 	case MONSTERSTATE_IDLE:
 	case MONSTERSTATE_ALERT:
 		{
-			if ( HasConditions ( bits_COND_HEAR_SOUND ))
+			if ( HasConditions ( bits_COND_HEAR_SOUND ) && !FBitSet( pev->spawnflags, SF_MONSTER_PRISONER ) )
 			{
 				CSound *pSound;
 				pSound = PBestSound();
@@ -1080,6 +1081,11 @@ Schedule_t* CHAssassin :: GetScheduleOfType ( int Type )
 		return slAssassinJumpAttack;
 	case SCHED_ASSASSIN_JUMP_LAND:
 		return slAssassinJumpLand;
+	case SCHED_LOSE_ENEMY:
+		// jump off instead of losing an enemy that is close enough
+		if ( HasConditions( bits_COND_CAN_MELEE_ATTACK1 ) )
+			return GetScheduleOfType( SCHED_MELEE_ATTACK1 );
+		break;
 	}
 
 	return CBaseMonster :: GetScheduleOfType( Type );

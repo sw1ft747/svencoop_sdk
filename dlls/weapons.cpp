@@ -38,7 +38,6 @@
 
 extern bool PM_HACK_GetBarnacleParalyze( void );
 
-#define SF_ITEM_TOUCH_ONLY		128
 #define WEAPON_STATE_AKIMBO	4
 
 extern CGraph	WorldGraph;
@@ -228,7 +227,7 @@ void EjectBrass ( const Vector &vecOrigin, const Vector &vecVelocity, float rota
 		WRITE_ANGLE( rotation );
 		WRITE_SHORT( model );
 		WRITE_BYTE ( soundtype);
-		WRITE_BYTE ( 25 );// 2.5 seconds
+		WRITE_BYTE ( 50 );// 5 seconds
 	MESSAGE_END();
 }
 
@@ -761,7 +760,7 @@ void CBasePlayerItem::OnCreate( void )
 
 	m_vecMinHullSize = Vector( -0.9f, -0.9f, 0 );
 	m_vecMaxHullSize = Vector( 0.9f, 0.9f, 1.9f );
-	m_iBounceMaterial = 5;
+	m_iBounceMaterial = BOUNCE_MATERIAL_WEAPON;
 }
 
 void CBasePlayerWeapon::OnCreate( void )
@@ -842,17 +841,17 @@ void CBasePlayerItem::PostSpawn( void )
 
 void CBasePlayerItem::KeyValue( KeyValueData *data )
 {
-	if ( FStrEq( data->szKeyName, "IsNotAmmoItem" ) )
+	if ( !stricmp( data->szKeyName, "IsNotAmmoItem" ) )
 	{
 		m_bIsNotAmmoItem = strtol( data->szValue, NULL, 10 ) != 0;
 		data->fHandled = TRUE;
 	}
-	else if ( FStrEq( data->szKeyName, "CustomSpriteDir" ) )
+	else if ( !stricmp( data->szKeyName, "CustomSpriteDir" ) )
 	{
 		m_iszCustomSpriteDir = AllocStringLocal( data->szValue );
 		data->fHandled = TRUE;
 	}
-	else if ( FStrEq( data->szKeyName, "exclusivehold" ) )
+	else if ( !stricmp( data->szKeyName, "exclusivehold" ) )
 	{
 		m_bExclusiveHold = strtol( data->szValue, NULL, 10 ) != 0;
 		data->fHandled = TRUE;
@@ -884,7 +883,7 @@ bool CBasePlayerItem::CanCollect( CBaseEntity *other, COLLECT_TYPE collectType )
 
 	CBasePlayer *owner = GetPickupOwner( pev->owner );
 
-	if ( owner && m_dropType == 2 && m_flCreationTime + 30 > gpGlobals->time && owner != player )
+	if ( owner && m_dropType == DROP_PLAYER_DEATH && m_flCreationTime + 30 > gpGlobals->time && owner != player )
 	{
 		if ( !owner->IsGibbed() )
 			return false;
@@ -917,7 +916,7 @@ void CBasePlayerItem::Collect( CBaseEntity *other, COLLECT_TYPE collectType )
 
 	if ( result == APIR_Added )
 	{
-		SetTouch( NULL );
+		SetThink( NULL );
 		AttachToPlayer( player );
 	}
 
@@ -1158,7 +1157,7 @@ bool CBasePlayerWeapon::AddDuplicate( CBasePlayerItem *pOriginal ) {
 	if ( !pOriginal )
 		return FALSE;
 
-	if ( ( pev->spawnflags & SF_CREATEDWEAPON ) && m_dropType != 0 && m_dropType != 3 )
+	if ( ( pev->spawnflags & SF_CREATEDWEAPON ) && m_dropType != DROP_DEFAULT && m_dropType != DROP_NPC_DEATH )
 	{
 		if ( !( iFlags() & ITEM_FLAG_EXHAUSTIBLE ) || !pOriginal->CanHaveDuplicates() )
 			return FALSE;
@@ -1311,7 +1310,7 @@ int CBasePlayerWeapon :: AddPrimaryAmmo( int iCount, char *szName, int iMaxClip,
 
 	if ( iMaxClip < 1 )
 		m_iClip = WEAPON_NOCLIP;
-	else if ( m_iClip == 0 && m_dropType != 1 && m_dropType != 2 )
+	else if ( m_iClip == 0 && m_dropType != DROP_PLAYER_CMD && m_dropType != DROP_PLAYER_DEATH )
 	{
 		clipGiven = V_min( iCount, iMaxClip );
 		m_iClip = clipGiven;
@@ -1572,7 +1571,7 @@ int CBasePlayerWeapon::PrimaryAmmoIndex( void ) { return m_iPrimaryAmmoType;
 
 //=========================================================
 //=========================================================
-int CBasePlayerWeapon::SecondaryAmmoIndex( void ) {	return -1; }
+int CBasePlayerWeapon::SecondaryAmmoIndex( void ) { return m_iSecondaryAmmoType; }
 
 void CBasePlayerWeapon::Holster( int skiplocal /* = 0 */ )
 { 
@@ -1592,7 +1591,7 @@ void CBasePlayerAmmo::OnCreate( void )
 
 	m_vecMinHullSize = Vector( -15.9f, -15.9f, 0 );
 	m_vecMaxHullSize = Vector( 15.9f, 15.9f, 15.9f );
-	m_iBounceMaterial = 5;
+	m_iBounceMaterial = BOUNCE_MATERIAL_WEAPON;
 	m_RespawnDelay.OnCreate( "mp_ammo_respawndelay" );
 }
 
@@ -1740,7 +1739,7 @@ void CWeaponBox::OnCreate( void )
 
 	m_vecMinHullSize = Vector( -16, -16, 0 );
 	m_vecMaxHullSize = Vector( 16, 16, 16 );
-	m_iBounceMaterial = 5;
+	m_iBounceMaterial = BOUNCE_MATERIAL_WEAPON;
 }
 
 void CWeaponBox::Spawn( void )
@@ -1826,7 +1825,7 @@ bool CWeaponBox::CanCollect( CBaseEntity *other, COLLECT_TYPE collectType )
 
 	CBasePlayer *owner = GetPickupOwner( pev->owner );
 
-	if ( owner && m_dropType == 2 && m_flCreationTime + 30 > gpGlobals->time
+	if ( owner && m_dropType == DROP_PLAYER_DEATH && m_flCreationTime + 30 > gpGlobals->time
 	     && owner != player && !owner->IsGibbed() )
 		return false;
 
@@ -2131,17 +2130,6 @@ void PackAmmo( CBasePlayer *player, CWeaponBox *box )
 
 void CBasePlayerWeapon::PrintState( void )
 {
-	ALERT( at_console, "primary:  %f\n", m_flNextPrimaryAttack );
-	ALERT( at_console, "idle   :  %f\n", m_flTimeWeaponIdle );
-
-//	ALERT( at_console, "nextrl :  %f\n", m_flNextReload );
-//	ALERT( at_console, "nextpum:  %f\n", m_flPumpTime );
-
-//	ALERT( at_console, "m_frt  :  %f\n", m_fReloadTime );
-	ALERT( at_console, "m_finre:  %i\n", m_fInReload );
-//	ALERT( at_console, "m_finsr:  %i\n", m_fInSpecialReload );
-
-	ALERT( at_console, "m_iclip:  %i\n", m_iClip );
 }
 
 

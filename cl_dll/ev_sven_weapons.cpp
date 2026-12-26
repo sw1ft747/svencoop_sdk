@@ -240,9 +240,11 @@ void EV_Minigun(event_args_t *args)
 	light->die = gEngfuncs.GetClientTime() + 0.2;
 }
 
+// Next time the minigun spin loop may be restarted
+float nextspinanimation = 0;
+
 void EV_MinigunSpin(event_args_t *args)
 {
-	static float nextSpinTime = 0;
 	int index = args->entindex;
 	Vector origin(args->origin);
 
@@ -253,7 +255,7 @@ void EV_MinigunSpin(event_args_t *args)
 	switch (args->iparam1)
 	{
 	case 0:
-		if (!(gEngfuncs.GetClientTime() >= nextSpinTime))
+		if (!(gEngfuncs.GetClientTime() >= nextspinanimation))
 			return;
 
 		sample = "hassault/hw_spin.wav";
@@ -278,7 +280,7 @@ void EV_MinigunSpin(event_args_t *args)
 
 	if (!args->iparam1)
 	{
-		nextSpinTime = gEngfuncs.GetClientTime() + 0.4;
+		nextspinanimation = gEngfuncs.GetClientTime() + 0.4;
 	}
 	else if (EV_IsLocal(index))
 	{

@@ -144,9 +144,7 @@ void Discord::DiscordUpdateInfo(void)
 
 		if (mode >= DISCORD_PRESENCE_JOIN)
 		{
-			netadr_t serverAddress;
-
-			g_pEngineClient->GetServerAddress(&serverAddress);
+			netadr_t serverAddress = g_pEngineClient->GetServerAddress();
 
 			if (serverAddress.type != NA_UNUSED)
 			{

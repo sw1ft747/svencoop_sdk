@@ -182,7 +182,6 @@ class CBigMomma : public CBaseMonster
 public:
 	void Spawn( void );
 	void Precache( void );
-	void KeyValue( KeyValueData *pkvd );
 	void Activate( void );
 	int ObjectCaps( void );
 	void RunAI( void );
@@ -210,7 +209,7 @@ public:
 	int GetNodeSequence( void )
 	{
 		CBaseEntity *pTarget = m_hTargetEnt;
-		if ( pTarget )
+		if ( pTarget && FClassnameIs( pTarget->pev, "info_bigmomma" ) )
 		{
 			return pTarget->pev->netname;	// netname holds node sequence
 		}
@@ -221,7 +220,7 @@ public:
 	int GetNodePresequence( void )
 	{
 		CInfoBM *pTarget = (CInfoBM *)(CBaseEntity *)m_hTargetEnt;
-		if ( pTarget )
+		if ( pTarget && FClassnameIs( pTarget->pev, "info_bigmomma" ) )
 		{
 			return pTarget->m_preSequence;
 		}
@@ -550,19 +549,6 @@ void CBigMomma::GibMonster( void )
 	CBaseMonster::GibMonster();
 }
 
-void CBigMomma :: KeyValue( KeyValueData *pkvd )
-{
-#if 0
-	if (FStrEq(pkvd->szKeyName, "volume"))
-	{
-		m_volume = atof(pkvd->szValue);
-		pkvd->fHandled = TRUE;
-	}
-	else
-#endif
-		CBaseMonster::KeyValue( pkvd );
-}
-
 //=========================================================
 // Classify - indicates this monster's place in the 
 // relationship table.
@@ -798,7 +784,17 @@ int CBigMomma :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, fl
 
 void CBigMomma :: LayHeadcrab( void )
 {
-	CBaseEntity *pChild = CBaseEntity::Create( BIG_CHILDCLASS, pev->origin, pev->angles, false, edict() );
+	CBaseEntity *pChild = CBaseEntity::Create( BIG_CHILDCLASS, pev->origin, pev->angles, true, edict() );
+	CBaseMonster *pMonster = pChild->MyMonsterPointer();
+
+	if ( pMonster )
+	{
+		pMonster->m_fPlayerAlly = m_fPlayerAlly;
+		pMonster->m_fOverrideClass = m_fOverrideClass;
+		pMonster->m_iClassSelection = m_iClassSelection;
+	}
+
+	DispatchSpawn( pChild->edict() );
 
 	pChild->pev->spawnflags |= SF_MONSTER_FALL_TO_GROUND;
 
@@ -845,8 +841,12 @@ void CBigMomma::LaunchMortar( void )
 
 	EMIT_SOUND_DYN( edict(), CHAN_WEAPON, RANDOM_SOUND_ARRAY(pSackSounds), 1.0, ATTN_NORM, 0, 100 + RANDOM_LONG(-5,5) );
 	CBMortar *pBomb = CBMortar::Shoot( edict(), startPos, pev->movedir );
-	pBomb->pev->gravity = 1.0;
-	MortarSpray( startPos, Vector(0,0,1), gSpitSprite, 24 );
+
+	if ( pBomb )
+	{
+		pBomb->pev->gravity = 1.0;
+		MortarSpray( startPos, Vector(0,0,1), gSpitSprite, 24 );
+	}
 }
 
 //=========================================================
@@ -857,8 +857,8 @@ void CBigMomma :: Spawn()
 	Precache( );
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/big_mom.mdl");
-	UTIL_SetSize( pev, Vector( -32, -32, 0 ), Vector( 32, 32, 64 ) );
+		SET_MODEL( ENT(pev), "models/big_mom.mdl" );
+	UTIL_SetSize( pev, Vector( -32, -32, 0 ), Vector( 32, 32, 170 ) );
 
 	pev->solid			= SOLID_SLIDEBOX;
 	pev->movetype		= MOVETYPE_STEP;
@@ -868,6 +868,7 @@ void CBigMomma :: Spawn()
 	pev->view_ofs		= Vector ( 0, 0, 128 );// position of the eyes relative to monster's origin.
 	m_flFieldOfView		= 0.3;// indicates the width of this monster's forward view cone ( as a dotproduct result )
 	m_MonsterState		= MONSTERSTATE_NONE;
+	m_afMoveShootCap	= 0;
 
 	if ( !m_FormattedName )
 		m_FormattedName = MAKE_STRING( "Big Momma" );
@@ -876,7 +877,7 @@ void CBigMomma :: Spawn()
 
 	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -889,9 +890,9 @@ void CBigMomma :: Precache()
 	CBaseEntity::Precache();
 
 	if ( pev->model == 0 )
-		UTIL_PrecacheModel( this, "models/big_mom.mdl");
+		PrecacheModel_Intercept( this, "models/big_mom.mdl");
 
-	UTIL_PrecacheModel( this, "models/big_momgibs.mdl" );
+	PrecacheModel_Intercept( this, "models/big_momgibs.mdl" );
 
 	for ( size_t i = 0; i < ARRAYSIZE( pChildDieSounds ); ++i )
 		PrecacheSound_Intercept( this, pChildDieSounds[i] );
@@ -923,9 +924,9 @@ void CBigMomma :: Precache()
 	UTIL_PrecacheOther( BIG_CHILDCLASS );
 
 	// TEMP: Squid
-	UTIL_PrecacheModel( this, "sprites/mommaspit.spr");// spit projectile.
-	gSpitSprite = UTIL_PrecacheModel( this, "sprites/mommaspout.spr");// client side spittle.
-	gSpitDebrisSprite = UTIL_PrecacheModel( this, "sprites/mommablob.spr" );
+	PrecacheModel_Intercept( this, "sprites/mommaspit.spr");// spit projectile.
+	gSpitSprite = PrecacheModel_Intercept( this, "sprites/mommaspout.spr");// client side spittle.
+	gSpitDebrisSprite = PrecacheModel_Intercept( this, "sprites/mommablob.spr" );
 
 	PrecacheSound_Intercept( this, "bullchicken/bc_acid1.wav" );
 	PrecacheSound_Intercept( this, "bullchicken/bc_spithit1.wav" );
@@ -1005,6 +1006,9 @@ BOOL CBigMomma::CheckMeleeAttack1( float flDot, float flDist )
 // Lay a crab
 BOOL CBigMomma::CheckMeleeAttack2( float flDot, float flDist )
 {
+	if ( pev->spawnflags & SF_BIGMOMMA_NOBABIES )
+		return FALSE;
+
 	return CanLayCrab();
 }
 
@@ -1392,7 +1396,7 @@ Vector VecCheckSplatToss( entvars_t *pev, const Vector &vecSpot1, Vector vecSpot
 	Vector			vecScale;
 	Vector			vecGrenadeVel;
 	Vector			vecTemp;
-	float			flGravity = g_psv_gravity->value;
+	float			flGravity = V_max( CVAR_GET_FLOAT( "sv_gravity" ), 0.1f );
 
 	// calculate the midpoint and apex of the 'triangle'
 	vecMidPoint = vecSpot1 + (vecSpot2 - vecSpot1) * 0.5;
@@ -1411,10 +1415,10 @@ Vector VecCheckSplatToss( entvars_t *pev, const Vector &vecSpot1, Vector vecSpot
 	// How high should the grenade travel (subtract 15 so the grenade doesn't hit the ceiling)?
 	float height = (vecApex.z - vecSpot1.z) - 15;
 	// How fast does the grenade need to travel to reach that height given gravity?
-	float speed = sqrt( 2 * flGravity * height );
+	float speed = height > 0 ? sqrt( 2 * flGravity * height ) : 0;
 	
 	// How much time does it take to get there?
-	float time = speed / flGravity;
+	float time = V_max( speed / flGravity, 0.1f );
 	vecGrenadeVel = (vecSpot2 - vecSpot1);
 	vecGrenadeVel.z = 0;
 	float distance = vecGrenadeVel.Length();
@@ -1456,6 +1460,9 @@ void MortarSpray( const Vector &position, const Vector &direction, int spriteMod
 // UNDONE: right now this is pretty much a copy of the squid spit with minor changes to the way it does damage
 void CBMortar:: Spawn( void )
 {
+	SET_MODEL(ENT(pev), "sprites/mommaspit.spr");
+	UTIL_SetSize( pev, Vector( 0, 0, 0), Vector(0, 0, 0) );
+
 	pev->movetype = MOVETYPE_TOSS;
 	pev->classname = MAKE_STRING( "bmortar" );
 	
@@ -1463,11 +1470,8 @@ void CBMortar:: Spawn( void )
 	pev->rendermode = kRenderTransAlpha;
 	pev->renderamt = 255;
 
-	SET_MODEL(ENT(pev), "sprites/mommaspit.spr");
 	pev->frame = 0;
 	pev->scale = 0.5;
-
-	UTIL_SetSize( pev, Vector( 0, 0, 0), Vector(0, 0, 0) );
 
 	m_maxFrame = (float) MODEL_FRAMES( pev->modelindex ) - 1;
 	pev->dmgtime = gpGlobals->time + 0.4;

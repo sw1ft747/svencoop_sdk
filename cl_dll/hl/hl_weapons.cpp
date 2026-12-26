@@ -604,7 +604,7 @@ void CPlayerAmmo::Precache( void )
 
 bool CPlayerAmmo::AddAmmo( CBaseEntity *pOther )
 {
-	if ( pOther->GiveAmmo( m_iAmmoGive, (char *)m_pszAmmoName, m_iMaxCarry ) == -1 )
+	if ( pOther->GiveAmmo( m_iAmmoGive, (char *)m_pszAmmoName, m_iMaxCarry, false ) == -1 )
 		return false;
 
 	EMIT_SOUND_DYN( ENT( pev ), CHAN_ITEM, GetPickupSound(), 1.0, ATTN_NORM, 0, PITCH_NORM );
@@ -952,7 +952,7 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 			pWeapon = &g_SporeLauncher;
 			break;
 
-		case WEAPON_EAGLE:
+		case WEAPON_DESERT_EAGLE:
 			pWeapon = &g_DesertEagle;
 			break;
 
@@ -1063,8 +1063,7 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 	to->client.m_iId					= from->client.m_iId;
 
 	// Now see if we issued a changeweapon command ( and we're not dead )
-	if ( cmd->weaponselect && player.pev->viewmodel
-	     && ( player.pev->deadflag != ( DEAD_DISCARDBODY + 1 ) ) )
+	if ( cmd->weaponselect && ( player.pev->deadflag != ( DEAD_DISCARDBODY + 1 ) ) )
 	{
 		// Switched to a different weapon?
 		if ( from->weapondata[ cmd->weaponselect ].m_iId == cmd->weaponselect )
@@ -1073,17 +1072,13 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 			if ( pNew && ( pNew->m_iId != pWeapon->m_iId ) )
 			{
 				// Put away old weapon
-				if (player.m_pActiveItem)
-					player.m_pActiveItem->Holster( );
+				player.HolsterWeapon();
 
 				player.m_pLastItem = player.m_pActiveItem;
 				player.m_pActiveItem = pNew;
 
 				// Deploy new weapon
-				if (player.m_pActiveItem)
-				{
-					player.m_pActiveItem->Deploy( );
-				}
+				player.DeployWeapon();
 
 				// Update weapon id so we can predict things correctly.
 				to->client.m_iId = cmd->weaponselect;
@@ -1208,7 +1203,7 @@ void DLLEXPORT HUD_PostRunCmd( local_state_t *from, local_state_t *forward, user
 	g_runfuncs = runfuncs != 0;
 
 #if defined( CLIENT_WEAPONS )
-	if ( from->client.iuser1 == OBS_NONE && cl_lw && cl_lw->value )
+	if ( cl_lw && cl_lw->value )
 	{
 		switch ( from->client.m_iId )
 		{
@@ -1228,7 +1223,7 @@ void DLLEXPORT HUD_PostRunCmd( local_state_t *from, local_state_t *forward, user
 		case WEAPON_M249:
 		case WEAPON_M16:
 		case WEAPON_SPORELAUNCHER:
-		case WEAPON_EAGLE:
+		case WEAPON_DESERT_EAGLE:
 		case WEAPON_SHOCKRIFLE:
 		case WEAPON_DISPLACER:
 			HUD_WeaponsPostThink( from, forward, cmd, time, random_seed );
@@ -1236,10 +1231,6 @@ void DLLEXPORT HUD_PostRunCmd( local_state_t *from, local_state_t *forward, user
 		}
 	}
 #endif
-
-	// Observer weapon state comes from the server, including the in-eye viewmodel
-	if ( from->client.iuser1 != OBS_NONE && from->client.iuser1 != OBS_IN_EYE )
-		forward->client.viewmodel = 0;
 
 	forward->client.fov = g_lastFOV;
 

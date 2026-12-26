@@ -165,7 +165,7 @@ void CSporeGrenade::TumbleThink( void )
 	if ( gpGlobals->time >= pev->dmgtime )
 		SetThink( &CSporeGrenade::Detonate );
 
-	if ( pev->waterlevel != 0 )
+	if ( pev->waterlevel != WATERLEVEL_DRY )
 	{
 		pev->velocity = pev->velocity * 0.5f;
 		pev->framerate = 0.2f;
@@ -184,7 +184,7 @@ void CSporeGrenade::DangerSoundThink( void )
 	CSoundEnt::InsertSound( bits_SOUND_DANGER, pev->origin + pev->velocity * 0.5f, (int) pev->velocity.Length(), 0.2f, this );
 	pev->nextthink = gpGlobals->time + 0.2f;
 
-	if ( pev->waterlevel != 0 )
+	if ( pev->waterlevel != WATERLEVEL_DRY )
 		pev->velocity = pev->velocity * 0.5f;
 }
 

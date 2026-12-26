@@ -261,7 +261,9 @@ void CTriggerRelay::KeyValue( KeyValueData *pkvd )
 	}
 	else if ( !stricmp( pkvd->szKeyName, "m_flDelayBeforeReset" ) )
 	{
-		m_flDelayBeforeReset = V_max( 0.0f, (float) atof( pkvd->szValue ) );
+		// The fraction is dropped
+		double flDelay = atof( pkvd->szValue );
+		m_flDelayBeforeReset = flDelay <= 0 ? 0 : (int) flDelay;
 		pkvd->fHandled = TRUE;
 	}
 	else
@@ -1114,7 +1116,7 @@ void CTriggerHurt :: RadiationThink( void )
 	{
 		CBasePlayer *pPlayer = GetClassPtr( (CBasePlayer *)VARS(pentPlayer));
 
-		if ( !pPlayer->IsObserver() )
+		if ( pPlayer && !pPlayer->IsObserver() )
 		{
 			Vector triggerCenter = (pev->absmin + pev->absmax) * 0.5;
 			Vector playerCenter = ( pentPlayer->v.absmin + pentPlayer->v.absmax) * 0.5;
@@ -1741,20 +1743,25 @@ void CChangeLevel :: KeyValue( KeyValueData *pkvd )
 	if (FStrEq(pkvd->szKeyName, "map"))
 	{
 		if (strlen(pkvd->szValue) >= cchMapNameMost)
+		{
 			ALERT( at_error, "Map name '%s' too long (32 chars)\n", pkvd->szValue );
-		strcpy(m_szMapName, pkvd->szValue);
+			m_szMapName[0] = 0;
+		}
+		else
+			strcpy(m_szMapName, pkvd->szValue);
 		pkvd->fHandled = TRUE;
 	}
 	else if (FStrEq(pkvd->szKeyName, "landmark"))
 	{
 		if (strlen(pkvd->szValue) >= cchMapNameMost)
 			ALERT( at_error, "Landmark name '%s' too long (32 chars)\n", pkvd->szValue );
-		strcpy(m_szLandmarkName, pkvd->szValue);
+		strncpy(m_szLandmarkName, pkvd->szValue, cchMapNameMost - 1);
+		m_szLandmarkName[cchMapNameMost - 1] = 0;
 		pkvd->fHandled = TRUE;
 	}
 	else if (FStrEq(pkvd->szKeyName, "changetarget"))
 	{
-		m_changeTarget = ALLOC_STRING( pkvd->szValue );
+		m_changeTarget = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if (FStrEq(pkvd->szKeyName, "changedelay"))
@@ -1832,20 +1839,9 @@ void CChangeLevel :: ExecuteChangeLevel( void )
 FILE_GLOBAL char st_szNextMap[cchMapNameMost];
 FILE_GLOBAL char st_szNextSpot[cchMapNameMost];
 
+// Levels are never joined at a landmark
 edict_t *CChangeLevel :: FindLandmark( const char *pLandmarkName )
 {
-	edict_t	*pentLandmark;
-
-	pentLandmark = FIND_ENTITY_BY_STRING( NULL, "targetname", pLandmarkName );
-	while ( !FNullEnt( pentLandmark ) )
-	{
-		// Found the landmark
-		if ( FClassnameIs( pentLandmark, "info_landmark" ) )
-			return pentLandmark;
-		else
-			pentLandmark = FIND_ENTITY_BY_STRING( pentLandmark, "targetname", pLandmarkName );
-	}
-	ALERT( at_error, "Can't find landmark %s\n", pLandmarkName );
 	return NULL;
 }
 
@@ -1857,6 +1853,9 @@ edict_t *CChangeLevel :: FindLandmark( const char *pLandmarkName )
 //=========================================================
 void CChangeLevel :: UseChangeLevel ( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
+	if ( !m_pInventoryRules->CanUseTrigger( pActivator ) )
+		return;
+
 	ChangeLevelNow( pActivator );
 }
 
@@ -1875,11 +1874,10 @@ void CChangeLevel :: ChangeLevelNow( CBaseEntity *pActivator )
 
 	const char *pszNextMap = CVAR_GET_STRING( "mp_nextmap" );
 
-	if ( !( pev->spawnflags & SF_CHANGELEVEL_IGNORE_NEXTMAP ) && IS_MAP_VALID( (char *) pszNextMap )
-		&& *pszNextMap && strlen( pszNextMap ) <= cchMapNameMost )
-		strncpy( st_szNextMap, pszNextMap, sizeof( st_szNextMap ) - 1 );
-	else
+	if ( ( pev->spawnflags & SF_CHANGELEVEL_IGNORE_NEXTMAP ) || !IS_MAP_VALID( (char *) pszNextMap ) || !*pszNextMap )
 		strncpy( st_szNextMap, m_szMapName, sizeof( st_szNextMap ) - 1 );
+	else if ( strlen( pszNextMap ) <= cchMapNameMost )
+		strncpy( st_szNextMap, pszNextMap, sizeof( st_szNextMap ) - 1 );
 
 	if ( !IS_MAP_VALID( st_szNextMap ) )
 	{
@@ -2000,8 +1998,10 @@ int CChangeLevel::AddTransitionToList( LEVELLIST *pLevelList, int listCount, con
 		if ( pLevelList[i].pentLandmark == pentLandmark && strcmp( pLevelList[i].mapName, pMapName ) == 0 )
 			return 0;
 	}
-	strcpy( pLevelList[listCount].mapName, pMapName );
-	strcpy( pLevelList[listCount].landmarkName, pLandmarkName );
+	strncpy( pLevelList[listCount].mapName, pMapName, cchMapNameMost - 1 );
+	pLevelList[listCount].mapName[cchMapNameMost - 1] = 0;
+	strncpy( pLevelList[listCount].landmarkName, pLandmarkName, cchMapNameMost - 1 );
+	pLevelList[listCount].landmarkName[cchMapNameMost - 1] = 0;
 	pLevelList[listCount].pentLandmark = pentLandmark;
 	pLevelList[listCount].vecLandmarkOrigin = VARS(pentLandmark)->origin;
 
@@ -2109,10 +2109,11 @@ void NextLevel( void )
 
 // ============================== LADDER =======================================
 
+#define SF_LADDER_START_OFF		0x0001
+
 class CLadder : public CBaseTrigger
 {
 public:
-	void KeyValue( KeyValueData *pkvd );
 	void Spawn( void );
 	void Precache( void );
 	void EXPORT ToggleUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
@@ -2122,12 +2123,6 @@ public:
 LINK_ENTITY_TO_CLASS( func_ladder, CLadder );
 
 
-void CLadder :: KeyValue( KeyValueData *pkvd )
-{
-	CBaseTrigger::KeyValue( pkvd );
-}
-
-
 //=========================================================
 // func_ladder - makes an area vertically negotiable
 //=========================================================
@@ -2135,7 +2130,18 @@ void CLadder :: Precache( void )
 {
 	// Do all of this in here because we need to 'convert' old saved games
 	pev->solid = SOLID_NOT;
-	pev->skin = CONTENTS_LADDER;
+
+	if ( pev->spawnflags & SF_LADDER_START_OFF )
+	{
+		pev->skin = CONTENTS_EMPTY;
+		m_fActive = false;
+	}
+	else
+	{
+		pev->skin = CONTENTS_LADDER;
+		m_fActive = true;
+	}
+
 	if ( CVAR_GET_FLOAT("showtriggers") == 0 )
 	{
 		pev->rendermode = kRenderTransTexture;
@@ -2270,8 +2276,8 @@ void CTriggerPush :: Touch( CBaseEntity *pOther )
 
 	if ( vecPush.z > 0 && ( pevToucher->flags & FL_ONGROUND ) )
 	{
-		pevToucher->origin.z += 0.1;
-		SET_ORIGIN( ENT( pevToucher ), pevToucher->origin );
+		pevToucher->origin.z += 0.1f;
+		UTIL_SetOrigin( pevToucher, pevToucher->origin );
 		pevToucher->flags &= ~FL_ONGROUND;
 	}
 
@@ -2363,7 +2369,7 @@ void CBaseTrigger :: TeleportTouch( CBaseEntity *pOther )
 		pevToucher->v_angle = pentTarget->v.angles;
 	}
 
-	pevToucher->fixangle = TRUE;
+	pevToucher->fixangle = FAM_FORCEVIEWANGLES;
 	pevToucher->velocity = pevToucher->basevelocity = g_vecZero;
 }
 
@@ -2571,7 +2577,7 @@ LINK_ENTITY_TO_CLASS( trigger_endsection, CTriggerEndSection );
 void CTriggerEndSection::EndSectionUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
 	// Only save on clients
-	if ( pActivator && !pActivator->IsNetClient() )
+	if ( !pActivator || !pActivator->IsNetClient() )
 		return;
     
 	SetUse( NULL );
@@ -2585,12 +2591,6 @@ void CTriggerEndSection::EndSectionUse( CBaseEntity *pActivator, CBaseEntity *pC
 
 void CTriggerEndSection::Spawn( void )
 {
-	if ( g_pGameRules->IsDeathmatch() )
-	{
-		REMOVE_ENTITY( ENT(pev) );
-		return;
-	}
-
 	InitTrigger();
 
 	SetUse ( &CTriggerEndSection::EndSectionUse );
@@ -2620,7 +2620,7 @@ void CTriggerEndSection :: KeyValue( KeyValueData *pkvd )
 	{
 //		m_iszSectionName = ALLOC_STRING( pkvd->szValue );
 		// Store this in message so we don't have to write save/restore for this ent
-		pev->message = ALLOC_STRING( pkvd->szValue );
+		pev->message = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else
@@ -2694,7 +2694,7 @@ void CTriggerChangeTarget::KeyValue( KeyValueData *pkvd )
 {
 	if (FStrEq(pkvd->szKeyName, "m_iszNewTarget"))
 	{
-		m_iszNewTarget = ALLOC_STRING( pkvd->szValue );
+		m_iszNewTarget = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else
@@ -2722,6 +2722,11 @@ void CTriggerChangeTarget::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, U
 		}
 
 		if ( FClassnameIs( pTarget->pev, "path_track" ) )
-			( (CPathTrack *) pTarget )->Link();
+		{
+			CPathTrack *pTrack = dynamic_cast<CPathTrack *>( pTarget );
+
+			if ( pTrack )
+				pTrack->Link();
+		}
 	}
 }

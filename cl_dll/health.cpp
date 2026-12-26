@@ -151,7 +151,7 @@ void CHudHealth::GetPainColor( int &r, int &g, int &b )
 
 bool CHudHealth::ShouldDrawSeparator(void)
 {
-	return !(gHUD.m_iHideHUDDisplay & HIDEHUD_ARMOR) && gHUD.GetWidth() < 800;
+	return !(gHUD.m_iHideHUDDisplay & HIDEHUD_SUITPOWER) && gHUD.GetWidth() < 800;
 }
 
 int CHudHealth::GetWidth(void)
@@ -289,7 +289,7 @@ int CHudHealth::DrawPain(float flTime)
 		x = ScreenWidth/2 - SPR_Width(m_hSprite, 0)/2;
 		y = ScreenHeight/2 - SPR_Height(m_hSprite,0) * 3;
 		gHUD.DrawSprite(x, y, m_hSprite, NULL, r, g, b, 0, SPR_ADDITIVE);
-		m_fAttackFront = V_max( 0, m_fAttackFront - fFade );
+		m_fAttackFront = V_max( 0, (int)(m_fAttackFront - fFade) );
 	} else
 		m_fAttackFront = 0;
 
@@ -302,7 +302,7 @@ int CHudHealth::DrawPain(float flTime)
 		x = ScreenWidth/2 + SPR_Width(m_hSprite, 1) * 2;
 		y = ScreenHeight/2 - SPR_Height(m_hSprite,1)/2;
 		gHUD.DrawSprite(x, y, m_hSprite, NULL, r, g, b, 1, SPR_ADDITIVE);
-		m_fAttackRight = V_max( 0, m_fAttackRight - fFade );
+		m_fAttackRight = V_max( 0, (int)(m_fAttackRight - fFade) );
 	} else
 		m_fAttackRight = 0;
 
@@ -315,7 +315,7 @@ int CHudHealth::DrawPain(float flTime)
 		x = ScreenWidth/2 - SPR_Width(m_hSprite, 2)/2;
 		y = ScreenHeight/2 + SPR_Height(m_hSprite,2) * 2;
 		gHUD.DrawSprite(x, y, m_hSprite, NULL, r, g, b, 2, SPR_ADDITIVE);
-		m_fAttackRear = V_max( 0, m_fAttackRear - fFade );
+		m_fAttackRear = V_max( 0, (int)(m_fAttackRear - fFade) );
 	} else
 		m_fAttackRear = 0;
 
@@ -329,7 +329,7 @@ int CHudHealth::DrawPain(float flTime)
 		y = ScreenHeight/2 - SPR_Height(m_hSprite,3)/2;
 		gHUD.DrawSprite(x, y, m_hSprite, NULL, r, g, b, 3, SPR_ADDITIVE);
 
-		m_fAttackLeft = V_max( 0, m_fAttackLeft - fFade );
+		m_fAttackLeft = V_max( 0, (int)(m_fAttackLeft - fFade) );
 	} else
 		m_fAttackLeft = 0;
 

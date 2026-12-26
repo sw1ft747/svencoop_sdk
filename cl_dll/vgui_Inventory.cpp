@@ -5,6 +5,7 @@
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "vgui_Inventory.h"
+#include "client_sound.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -224,25 +225,6 @@ void FreeInventoryItem(clientinventory_s *item)
 	delete[] item->target;
 	delete[] item->icon;
 	delete item;
-}
-
-CInventoryPanel::~CInventoryPanel()
-{
-	while (m_pItems)
-	{
-		clientinventory_s *item = m_pItems;
-
-		m_pItems = item->next;
-		FreeInventoryItem(item);
-	}
-
-	for (int i = 0; i < m_iItems; i++)
-	{
-		m_pButtons[i]->setParent(NULL);
-		delete m_pButtons[i];
-	}
-
-	free(m_pButtons);
 }
 
 bool CInventoryPanel::HasItem(const clientinventory_s *item) const
@@ -494,7 +476,7 @@ void CInventoryPanel::FireAction(const char *action)
 	if (*command)
 	{
 		gEngfuncs.pfnClientCmd(command);
-		gEngfuncs.pfnPlaySoundByName("misc/talk.wav", 1);
+		CClient_SoundEngine::GetSoundEngine()->Play2DSound("misc/talk.wav", 1);
 	}
 
 	gViewPort->HideTopMenu();

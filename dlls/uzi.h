@@ -69,6 +69,7 @@ public:
 	unsigned short	m_usUzi;
 	unsigned short	m_usUziAkimbo;
 	bool			m_fAkimboAvailable;		// the player carries a second uzi
+	int				m_iUnused;	// never read or written
 	int				m_iShell;
 	int				m_iAkimboReloadAnim;	// requested akimbo reload animation
 	bool			m_fSwitchingAkimbo;

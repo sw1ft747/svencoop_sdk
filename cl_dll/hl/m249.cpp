@@ -138,7 +138,7 @@ bool CM249::SpecialReload( int iClipSize, int iAnim, float fDelay, int body )
 	SendWeaponAnim( iAnim, 1, GetBodyFromClip() );
 
 	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + ( m_fLegacyModel ? 1.5 : 2.5 );
-	m_iReloadEndAnim = M249_RELOAD_END;
+	m_iSpecialState = M249_RELOAD_END;
 	m_fInReload = true;
 
 	return true;
@@ -146,7 +146,7 @@ bool CM249::SpecialReload( int iClipSize, int iAnim, float fDelay, int body )
 
 void CM249::ItemPostFrame( void )
 {
-	if ( m_fInReload && m_iReloadEndAnim )
+	if ( m_fInReload && m_iSpecialState )
 		WeaponIdle();
 
 	CBasePlayerWeapon::ItemPostFrame();
@@ -157,7 +157,7 @@ void CM249::PrimaryAttack( void )
 	m_iId = WEAPON_M249;
 
 	// don't fire underwater
-	if ( m_hPlayer->pev->waterlevel == 3 || m_iClip <= 0 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD || m_iClip <= 0 )
 	{
 		PlayEmptySound();
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.15;
@@ -220,7 +220,7 @@ bool CM249::Deploy( void )
 void CM249::Holster( int skiplocal /* = 0 */ )
 {
 	m_fInReload = false;// cancel any reload in progress.
-	m_iReloadEndAnim = 0;
+	m_iSpecialState = 0;
 
 	m_hPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.5;
 	m_hPlayer->pev->viewmodel = 0;
@@ -231,7 +231,7 @@ void CM249::Reload( void )
 	if ( m_flNextPrimaryAttack > UTIL_WeaponTimeBase() )
 		return;
 
-	if ( m_fInReload && m_iReloadEndAnim )
+	if ( m_fInReload && m_iSpecialState )
 		return;
 
 	SpecialReload( M249_MAX_CLIP, M249_RELOAD_START, m_fLegacyModel ? 1.5 : 3.5, 1 );
@@ -246,14 +246,14 @@ void CM249::WeaponIdle( void )
 	if ( m_flTimeWeaponIdle > UTIL_WeaponTimeBase() )
 		return;
 
-	if ( m_iReloadEndAnim )
+	if ( m_iSpecialState )
 	{
 		// second half of the reload
-		SendWeaponAnim( m_iReloadEndAnim );
+		SendWeaponAnim( m_iSpecialState );
 
 		float flDelay = m_fLegacyModel ? 2.5 : 3.0;
 
-		m_iReloadEndAnim = 0;
+		m_iSpecialState = 0;
 		m_fInReload = true;
 
 		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + flDelay;
@@ -282,7 +282,7 @@ void CM249::GetWeaponData( weapon_data_t *data )
 	data->iuser1 = m_iPrimaryAmmoType;
 	data->iuser2 = m_hPlayer->m_rgAmmo[ m_iPrimaryAmmoType ];
 	data->iuser3 = m_fLegacyModel;
-	data->fuser1 = m_iReloadEndAnim;
+	data->fuser1 = m_iSpecialState;
 }
 
 void CM249::SetWeaponData( weapon_data_t *data )
@@ -290,5 +290,5 @@ void CM249::SetWeaponData( weapon_data_t *data )
 	m_iPrimaryAmmoType = data->iuser1;
 	m_hPlayer->m_rgAmmo[ m_iPrimaryAmmoType ] = data->iuser2;
 	m_fLegacyModel = data->iuser3 != 0;
-	m_iReloadEndAnim = (int)data->fuser1;
+	m_iSpecialState = (int)data->fuser1;
 }

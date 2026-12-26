@@ -136,10 +136,10 @@ bool CBreakable::CanInstantBreak( CBaseEntity *attacker, int weapon )
 
 		if ( crowbar && crowbar->m_fElectric )
 			// The electric crowbar uses a separate breakable selector
-			weaponId = 19;
+			weaponId = WEAPON_CROWBAR_ELECTRIC;
 	}
 
-	if ( weaponId == 19 && weapon == WEAPON_CROWBAR )
+	if ( weaponId == WEAPON_CROWBAR_ELECTRIC && weapon == WEAPON_CROWBAR )
 		return true;
 
 	return weaponId > 0 && weaponId == weapon;
@@ -312,10 +312,10 @@ void CBreakable::KeyValue( KeyValueData* pkvd )
 	{
 		int weapon = atoi( pkvd->szValue );
 
-		if ( weapon == 1 || weapon == 19 || weapon == 20 )
+		if ( weapon == WEAPON_CROWBAR || weapon == WEAPON_CROWBAR_ELECTRIC || weapon == WEAPON_PIPEWRENCH )
 			m_instantBreakWeapon = weapon;
 		else
-			m_instantBreakWeapon = 1;
+			m_instantBreakWeapon = WEAPON_CROWBAR;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "displayname" ) )
 		pev->netname = AllocStringLocal( pkvd->szValue );
@@ -1143,25 +1143,25 @@ void CPushable :: Spawn( void )
 	m_soundTime = 0;
 	m_flPushTime = 0;
 
-	if ( INDEXENT( 0 ) && !( pev->spawnflags & SF_PUSH_START_IN_SOLID ) )
+	if ( INDEXENT( 0 ) && !( pev->spawnflags & SF_FORCE_LEFT_ALIGNED_HULL_FOR_BRUSH_MODEL_COLLISIONS ) )
 	{
 		float width = pev->maxs.x - pev->mins.x;
 		float height = pev->maxs.z - pev->mins.z;
 		int hull;
 
 		if ( width <= 6 )
-			hull = 0;
+			hull = point_hull;
 		else if ( width <= 36 )
-			hull = height <= 36 ? 3 : 1;
+			hull = height <= 36 ? head_hull : human_hull;
 		else
-			hull = 2;
+			hull = large_hull;
 
 		TraceResult trace;
 
 		UTIL_TraceHull( Center(), Center(), ignore_monsters, hull, edict(), &trace );
 
 		if ( trace.fStartSolid )
-			pev->spawnflags |= SF_PUSH_START_IN_SOLID;
+			pev->spawnflags |= SF_FORCE_LEFT_ALIGNED_HULL_FOR_BRUSH_MODEL_COLLISIONS;
 	}
 }
 
@@ -1300,7 +1300,7 @@ void CPushable::ReceivePush( CBaseEntity *pOther )
 	if ( FBitSet( pevToucher->flags, FL_ONGROUND ) && pevToucher->groundentity
 	     && VARS( pevToucher->groundentity ) == pev )
 	{
-		if ( pev->waterlevel > 0 )
+		if ( pev->waterlevel > WATERLEVEL_DRY )
 			pev->velocity.z += pevToucher->velocity.z * 0.1f;
 
 		return;
@@ -1311,7 +1311,7 @@ void CPushable::ReceivePush( CBaseEntity *pOther )
 		if ( !( pevToucher->button & ( IN_FORWARD | IN_USE ) ) )
 			return;
 
-		if ( !( pevToucher->flags & FL_ONGROUND ) && pev->waterlevel < 1 )
+		if ( !( pevToucher->flags & FL_ONGROUND ) && pev->waterlevel < WATERLEVEL_FEET )
 			return;
 	}
 
@@ -1349,7 +1349,7 @@ void CPushable::ReceivePull( CBaseEntity *pOther )
 		if ( !( pevToucher->button & ( IN_BACK | IN_MOVELEFT | IN_MOVERIGHT ) ) )
 			return;
 
-		if ( !( pevToucher->flags & FL_ONGROUND ) && pev->waterlevel < 1 )
+		if ( !( pevToucher->flags & FL_ONGROUND ) && pev->waterlevel < WATERLEVEL_FEET )
 			return;
 	}
 

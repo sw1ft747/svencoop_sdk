@@ -87,8 +87,8 @@ extern Vector VecBModelOrigin(entvars_t *pevBModel );
 // the world node graph
 extern CGraph	WorldGraph;
 
-#define PLRHOOK_SKIPVEHICLES	1
-#define PLRHOOK_SKIPUSE			2
+#define PlrHook_SkipVehicles	1
+#define PlrHook_SkipUse			2
 
 #define TRAIN_ACTIVE	0x80 
 #define TRAIN_NEW		0xc0
@@ -417,7 +417,7 @@ int CBasePlayer :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, 
 		flBonus *= 2;
 	}
 
-	if ( pev->waterlevel > 0 )
+	if ( pev->waterlevel > WATERLEVEL_DRY )
 	{
 		if ( bitsDamageType & DMG_ACID )
 			flBonus *= pev->waterlevel;
@@ -703,7 +703,7 @@ void CBasePlayer::PackDeadPlayerItems( void )
 	if ( !pWeaponBox )
 		return;
 
-	pWeaponBox->m_dropType = 2;
+	pWeaponBox->m_dropType = DROP_PLAYER_DEATH;
 
 	pWeaponBox->pev->angles.x = 0;// don't let weaponbox tilt.
 	pWeaponBox->pev->angles.z = 0;
@@ -795,7 +795,7 @@ void CBasePlayer::Killed( entvars_t *pevAttacker, int iGib )
 	if ( m_flRespawnDelayTime < 0 )
 		m_flRespawnDelayTime = 0;
 
-	if ( iGib != 3 )
+	if ( iGib != GIB_NOPENALTY )
 		g_pGameRules->PlayerKilled( this, pevAttacker, g_pevLastInflictor );
 
 	if ( m_hTank != NULL )
@@ -903,9 +903,9 @@ void CBasePlayer::SetAnimation( PLAYER_ANIM playerAnim, int iParam )
 		m_IdealActivity = ACT_IDLE;
 		break;
 	case PLAYER_WALK:
-		if ( pev->waterlevel > 1 || ( pev->waterlevel == 1 && !( pev->flags & FL_ONGROUND ) ) )
+		if ( pev->waterlevel > WATERLEVEL_FEET || ( pev->waterlevel == WATERLEVEL_FEET && !( pev->flags & FL_ONGROUND ) ) )
 			m_IdealActivity = speed > 32 || ( pev->flags & FL_DUCKING ) ? ACT_SWIM : ACT_HOVER;
-		else if ( pev->waterlevel < 1 && !( pev->flags & FL_ONGROUND )
+		else if ( pev->waterlevel < WATERLEVEL_FEET && !( pev->flags & FL_ONGROUND )
 			&& ( m_Activity == ACT_HOP || m_Activity == ACT_LEAP ) )
 			m_IdealActivity = m_Activity;
 		else
@@ -1173,7 +1173,7 @@ void CBasePlayer::WaterMove()
 	// waterlevel 2 - waist in water
 	// waterlevel 3 - head in water
 
-	if (pev->waterlevel != 3) 
+	if (pev->waterlevel != WATERLEVEL_HEAD) 
 	{
 		// not underwater
 		
@@ -1242,7 +1242,7 @@ void CBasePlayer::WaterMove()
 	
 	// make bubbles
 
-	if (pev->waterlevel == 3)
+	if (pev->waterlevel == WATERLEVEL_HEAD)
 	{
 		int air = (int)(pev->air_finished - gpGlobals->time);
 		if (!RANDOM_LONG(0,0x1f) && RANDOM_LONG(0,(int)(m_flEffectRespiration + AIRTIME - 1)) >= air)
@@ -1475,7 +1475,7 @@ void CBasePlayer::PlayerUse ( void )
 
 	g_PlayerUseHook.Call( 0, this, &hookFlags );
 
-	if ( hookFlags & PLRHOOK_SKIPUSE )
+	if ( hookFlags & PlrHook_SkipUse )
 		return;
 
 	// Was use pressed or released?
@@ -1632,7 +1632,7 @@ void CBasePlayer::Jump()
 	if (FBitSet(pev->flags, FL_WATERJUMP))
 		return;
 	
-	if (pev->waterlevel >= 2)
+	if (pev->waterlevel >= WATERLEVEL_WAIST)
 	{
 		return;
 	}
@@ -1749,7 +1749,7 @@ void CBasePlayer::SendScoreInfoToOtherPlayer( edict_t *recipient, int classifica
 
 	float armor = -128.0f;
 
-	if ( !( hideHUD & HIDEHUD_ARMOR ) && relationship < R_NO )
+	if ( !( hideHUD & HIDEHUD_SUITPOWER ) && relationship < R_NO )
 		armor = pev->weapons < 0 ? V_max( 0.0f, pev->armorvalue ) : -1.0f;
 
 	WritePlayerScoreFloat( armor );
@@ -1881,7 +1881,7 @@ void CBasePlayer::PreThink(void)
 
 	g_PlayerPreThinkHook.Call( 0, this, &hookFlags );
 
-	if ( !( hookFlags & PLRHOOK_SKIPVEHICLES ) && m_hVehicle )
+	if ( !( hookFlags & PlrHook_SkipVehicles ) && m_hVehicle )
 	{
 		if ( m_afButtonPressed & IN_USE )
 		{
@@ -1951,7 +1951,7 @@ void CBasePlayer::PreThink(void)
 	if ( !pev->groundentity )
 		ENT( 0 );
 
-	if ( !( hookFlags & PLRHOOK_SKIPVEHICLES ) )
+	if ( !( hookFlags & PlrHook_SkipVehicles ) )
 	{
 		// So the correct flags get sent to client asap.
 		//
@@ -2766,7 +2766,7 @@ void CBasePlayer::PostThink()
 			SetAnimation( PLAYER_IDLE );
 		else if ((pev->velocity.x || pev->velocity.y) && (FBitSet(pev->flags, FL_ONGROUND)))
 			SetAnimation( PLAYER_WALK );
-		else if (pev->waterlevel > 1)
+		else if (pev->waterlevel > WATERLEVEL_FEET)
 			SetAnimation( PLAYER_WALK );
 	}
 
@@ -2946,7 +2946,7 @@ void CBasePlayer::SpecialSpawn( void )
 	pev->v_angle = g_vecZero;
 	pev->velocity = g_vecZero;
 	pev->punchangle = g_vecZero;
-	pev->fixangle = 1;
+	pev->fixangle = FAM_FORCEVIEWANGLES;
 	pev->angles.z = 0;
 
 	if ( m_pActiveItem && !m_fWeaponsBlocked )
@@ -3230,7 +3230,7 @@ int CBasePlayer::Restore( CRestore &restore )
 	pev->v_angle.z = 0;	// Clear out roll
 	pev->angles = pev->v_angle;
 
-	pev->fixangle = TRUE;           // turn this way immediately
+	pev->fixangle = FAM_FORCEVIEWANGLES;           // turn this way immediately
 
 // Copied from spawn() for now
 	m_bloodColor	= BLOOD_COLOR_RED;
@@ -4082,7 +4082,7 @@ int CBasePlayer::GetHideHUD( void )
 	}
 
 	if ( m_afPhysicsFlags & PFLAG_OBSERVER )
-		flags |= HIDEHUD_WEAPONS | HIDEHUD_FLASHLIGHT | HIDEHUD_HEALTH | HIDEHUD_ARMOR;
+		flags |= HIDEHUD_WEAPONS | HIDEHUD_FLASHLIGHT | HIDEHUD_HEALTH | HIDEHUD_SUITPOWER;
 
 	if ( pev->deadflag != DEAD_NO )
 		flags |= HIDEHUD_WEAPONS | HIDEHUD_FLASHLIGHT;
@@ -4091,7 +4091,7 @@ int CBasePlayer::GetHideHUD( void )
 		flags |= HIDEHUD_FLASHLIGHT;
 
 	if ( CVAR_GET_FLOAT( "mp_suitpower" ) == 0 )
-		flags |= HIDEHUD_ARMOR;
+		flags |= HIDEHUD_SUITPOWER;
 
 	if ( m_bHideAllHUD )
 		flags |= HIDEHUD_ALL;
@@ -4100,9 +4100,9 @@ int CBasePlayer::GetHideHUD( void )
 		flags |= m_hCamera->GetHideHUD();
 
 	if ( flags & HIDEHUD_WEAPONS )
-		flags &= ~HIDEHUD_WEAPONSELECT;
+		flags &= ~HIDEHUD_WEAPON_SELECT;
 	else if ( m_pActiveItem && m_pActiveItem->m_bExclusiveHold )
-		flags |= HIDEHUD_WEAPONSELECT;
+		flags |= HIDEHUD_WEAPON_SELECT;
 
 	return flags;
 }
@@ -5652,8 +5652,8 @@ Vector CBasePlayer :: AutoaimDeflection( Vector &vecSrc, float flDist, float flD
 	if ( tr.pHit && tr.pHit->v.takedamage != DAMAGE_NO)
 	{
 		// don't look through water
-		if (!((pev->waterlevel != 3 && tr.pHit->v.waterlevel == 3) 
-			|| (pev->waterlevel == 3 && tr.pHit->v.waterlevel == 0)))
+		if (!((pev->waterlevel != WATERLEVEL_HEAD && tr.pHit->v.waterlevel == WATERLEVEL_HEAD) 
+			|| (pev->waterlevel == WATERLEVEL_HEAD && tr.pHit->v.waterlevel == WATERLEVEL_DRY)))
 		{
 			if (tr.pHit->v.takedamage == DAMAGE_AIM)
 				m_fOnTarget = TRUE;
@@ -5688,8 +5688,8 @@ Vector CBasePlayer :: AutoaimDeflection( Vector &vecSrc, float flDist, float flD
 			continue;
 
 		// don't look through water
-		if ((pev->waterlevel != 3 && pEntity->pev->waterlevel == 3) 
-			|| (pev->waterlevel == 3 && pEntity->pev->waterlevel == 0))
+		if ((pev->waterlevel != WATERLEVEL_HEAD && pEntity->pev->waterlevel == WATERLEVEL_HEAD) 
+			|| (pev->waterlevel == WATERLEVEL_HEAD && pEntity->pev->waterlevel == WATERLEVEL_DRY))
 			continue;
 
 		center = pEntity->BodyTarget( vecSrc );

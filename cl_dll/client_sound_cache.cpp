@@ -12,7 +12,7 @@ const char *CClient_SoundEngine::LookupSoundByIndex(int index)
 {
 	if ((unsigned int)index >= MAX_SOUNDLIST_SOUNDS)
 	{
-		AlertMessage(at_aiconsole, "Tried to look up sound by index out of bounds.\n");
+		AlertMessage(at_error, "Tried to look up sound by index out of bounds.\n");
 		return NULL;
 	}
 
@@ -23,7 +23,7 @@ int CClient_SoundEngine::LookupSoundIndexByName(const char *name)
 {
 	if (!name || !name[0])
 	{
-		AlertMessage(at_aiconsole, "Tried to look up sound index by name without specifying a file name.\n");
+		AlertMessage(at_error, "Tried to look up sound index by name without specifying a file name.\n");
 		return -1;
 	}
 
@@ -40,7 +40,7 @@ FMOD::Sound *CClient_SoundEngine::LookupSoundBySample(const char *sample)
 {
 	if (!sample || !sample[0])
 	{
-		AlertMessage(at_aiconsole, "Tried to look up sound by sample without specifying a file name.\n");
+		AlertMessage(at_error, "Tried to look up sound by sample without specifying a file name.\n");
 		return NULL;
 	}
 
@@ -133,7 +133,7 @@ FMOD::Sound *CClient_SoundEngine::LoadSound(const char *sample, bool runtime)
 {
 	if (!sample || !sample[0])
 	{
-		AlertMessage(at_aiconsole, "Tried to load a sound without specifying a file name.\n");
+		AlertMessage(at_error, "Tried to load a sound without specifying a file name.\n");
 		return NULL;
 	}
 

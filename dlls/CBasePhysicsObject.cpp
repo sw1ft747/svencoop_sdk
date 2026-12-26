@@ -4,13 +4,6 @@
 #include "CBasePhysicsObject.h"
 #include "CClassicMode.h"
 
-#define BOUNCE_MATERIAL_NONE		0
-#define BOUNCE_MATERIAL_METAL		1
-#define BOUNCE_MATERIAL_FLESH		2
-#define BOUNCE_MATERIAL_GLASS		3
-#define BOUNCE_MATERIAL_WOOD		4
-#define BOUNCE_MATERIAL_WEAPON		5
-
 #define MAX_BOUNCE_COUNT			15
 #define BOUNCE_SOUND_MIN_SPEED		32.0
 #define BOUNCE_SOUND_SPEED_RANGE	500.0
@@ -19,10 +12,10 @@ extern bool gEvilImpulse101;
 
 void CBasePhysicsObject::Spawn( void )
 {
-	if ( pev->solid == -1 )
+	if ( pev->solid == SOLID_NOT_EXPLICIT )
 		pev->solid = SOLID_NOT;
 
-	if ( pev->movetype == -1 )
+	if ( pev->movetype == MOVETYPE_NONE_EXPLICIT )
 		pev->movetype = MOVETYPE_NONE;
 
 	WorldInit();
@@ -85,7 +78,7 @@ const char *CBasePhysicsObject::GetBounceSound( void )
 
 void CBasePhysicsObject::FallInit( void )
 {
-	if ( pev->movetype != -1 && pev->movetype != MOVETYPE_FLY && pev->movetype != MOVETYPE_NOCLIP )
+	if ( pev->movetype != MOVETYPE_NONE_EXPLICIT && pev->movetype != MOVETYPE_FLY && pev->movetype != MOVETYPE_NOCLIP )
 		pev->movetype = ( pev->spawnflags & SF_CREATEDWEAPON ) ? MOVETYPE_BOUNCE : MOVETYPE_TOSS;
 
 	pev->solid = SOLID_TRIGGER;
@@ -121,7 +114,7 @@ void CBasePhysicsObject::FallThink( void )
 		return;
 	}
 
-	if ( pev->waterlevel == 3 )
+	if ( pev->waterlevel == WATERLEVEL_HEAD )
 	{
 		if ( pev->velocity.Length() > m_flWaterSpeed )
 			pev->velocity = pev->velocity.Normalize() * m_flWaterSpeed;
@@ -170,7 +163,7 @@ void CBasePhysicsObject::DefaultTouch( CBaseEntity *other )
 			const char *sound = GetBounceSound();
 			float speed = pev->velocity.Length();
 
-			if ( speed > BOUNCE_SOUND_MIN_SPEED && !( pev->flags & FL_ONGROUND ) && pev->waterlevel == 0 && sound && *sound )
+			if ( speed > BOUNCE_SOUND_MIN_SPEED && !( pev->flags & FL_ONGROUND ) && pev->waterlevel == WATERLEVEL_DRY && sound && *sound )
 			{
 				float scale = (float) ( V_min( V_max( (double) speed - BOUNCE_SOUND_MIN_SPEED, 0.0 ), BOUNCE_SOUND_SPEED_RANGE )
 				                       / BOUNCE_SOUND_SPEED_RANGE );
@@ -182,7 +175,7 @@ void CBasePhysicsObject::DefaultTouch( CBaseEntity *other )
 
 			float scale;
 
-			if ( pev->waterlevel != 0 )
+			if ( pev->waterlevel != WATERLEVEL_DRY )
 				scale = 0.3f;
 			else if ( pev->angles.x >= -5.0f && pev->angles.x <= 5.0f
 			          && ( m_iBounceMaterial == BOUNCE_MATERIAL_NONE || m_iBounceMaterial == BOUNCE_MATERIAL_WEAPON ) )

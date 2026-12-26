@@ -1259,12 +1259,7 @@ Schedule_t *CBaseMonster::m_scheduleList[] =
 	slSpecialAttack2,
 	slChaseEnemy,
 	slChaseEnemyFailed,
-	slFindAttackPoint,
-	slPathWaypoint,
-	slMoveToTank,
 	slSmallFlinch,
-	slSmallFlinchSpecial,
-	slLoseEnemy,
 	slDie,
 	slVictoryDance,
 	slBarnacleVictimGrab,
@@ -1278,12 +1273,19 @@ Schedule_t *CBaseMonster::m_scheduleList[] =
 	slTakeCoverFromOrigin,
 	slTakeCoverFromBestSound,
 	slTakeCoverFromEnemy,
+	slFail,
+	slFindAttackPoint,
+	slLoseEnemy,
+	slSmallFlinchSpecial,
 	slInvestigateCombat,
-	slTargetPlayerFace,
 	slTargetPlayerChase,
+	slTargetPlayerFace,
 	slTargetPlayerChaseForce,
+	slMoveToTank,
+	slSmallFlinchSpecial,
+	slLoseEnemy,
 	slMoveAwayPlayerFollow,
-	slFail
+	slPathWaypoint
 };
 
 Schedule_t *CBaseMonster::ScheduleFromName( const char *pName )

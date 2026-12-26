@@ -7,6 +7,15 @@
 
 class CASDocumentation;
 
+// CBasePickupObject::m_dropType
+enum DROP_TYPE : int
+{
+	DROP_DEFAULT = 0,
+	DROP_PLAYER_CMD,
+	DROP_PLAYER_DEATH,
+	DROP_NPC_DEATH
+};
+
 class CBasePickupObject : public CBasePhysicsObject
 {
 	friend class CBaseMonster;

@@ -438,19 +438,16 @@ void CScientist::FearScream( void )
 	if ( gpGlobals->time <= m_flNextFearScream )
 		return;
 
-	static const char *sounds[] =
+	switch (RANDOM_LONG(0,5))
 	{
-		"scientist/scream01.wav",
-		"scientist/scream02.wav",
-		"scientist/scream22.wav",
-		"scientist/scream05.wav",
-		"scientist/scream07.wav",
-		"scientist/scream14.wav"
-	};
-	const char *sound = sounds[RANDOM_LONG( 0, ARRAYSIZE( sounds ) - 1 )];
-	int pitch = GetVoicePitch();
+	case 0: EMIT_SOUND_DYN( ENT(pev), CHAN_VOICE, "scientist/scream01.wav", 1, ATTN_NORM, 0, GetVoicePitch()); break;
+	case 1: EMIT_SOUND_DYN( ENT(pev), CHAN_VOICE, "scientist/scream02.wav", 1, ATTN_NORM, 0, GetVoicePitch()); break;
+	case 2: EMIT_SOUND_DYN( ENT(pev), CHAN_VOICE, "scientist/scream22.wav", 1, ATTN_NORM, 0, GetVoicePitch()); break;
+	case 3: EMIT_SOUND_DYN( ENT(pev), CHAN_VOICE, "scientist/scream05.wav", 1, ATTN_NORM, 0, GetVoicePitch()); break;
+	case 4: EMIT_SOUND_DYN( ENT(pev), CHAN_VOICE, "scientist/scream07.wav", 1, ATTN_NORM, 0, GetVoicePitch()); break;
+	case 5: EMIT_SOUND_DYN( ENT(pev), CHAN_VOICE, "scientist/scream14.wav", 1, ATTN_NORM, 0, GetVoicePitch()); break;
+	}
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sound, VOL_NORM, ATTN_NORM, 0, pitch );
 	m_flNextFearScream = gpGlobals->time + RANDOM_LONG( 2, 5 );
 }
 
@@ -946,7 +943,7 @@ void CScientist :: Spawn( void )
 		m_FormattedName = MAKE_STRING( "Scientist" );
 
 	MonsterInit();
-	SetUse( &CScientist::CallFollowerPlayerUse );
+	SetUse( &CBaseMonster::FollowerPlayerUse );
 }
 
 //=========================================================
@@ -960,9 +957,10 @@ void CScientist :: Precache( void )
 
 	CTalkMonster::Precache();
 
-	UTIL_PrecacheModel( this, CClassicMode::GetInstance()->IsEnabled()
-	                              ? "models/hlclassic/scientist.mdl"
-	                              : "models/scientist.mdl" );
+	if ( CClassicMode::GetInstance()->IsEnabled() )
+		PrecacheModel_Intercept( this, "models/hlclassic/scientist.mdl" );
+	else
+		PrecacheModel_Intercept( this, "models/scientist.mdl" );
 
 	PrecacheSound_Intercept( this, "scientist/sci_pain1.wav" );
 	PrecacheSound_Intercept( this, "scientist/sci_pain2.wav" );
@@ -1437,24 +1435,23 @@ LINK_ENTITY_TO_CLASS( monster_scientist_dead, CDeadScientist );
 //
 void CDeadScientist :: Spawn( )
 {
-	const char *model;
-
 	if ( pev->model )
 	{
-		UTIL_PrecacheModel( this, STRING( pev->model ) );
-		model = STRING( pev->model );
+		PrecacheModel_Intercept( this, STRING( pev->model ) );
+		SET_MODEL( ENT(pev), STRING( pev->model ) );
 	}
 	else
 	{
+		const char *model;
+
 		if ( CClassicMode::GetInstance()->IsEnabled() )
 			model = "models/hlclassic/scientist.mdl";
 		else
 			model = "models/scientist.mdl";
 
-		UTIL_PrecacheModel( this, model );
+		PrecacheModel_Intercept( this, model );
+		SET_MODEL( ENT(pev), model );
 	}
-
-	SET_MODEL( ENT(pev), model );
 
 	m_bloodColor = DONT_BLEED;
 	// Corpses have less health
@@ -1593,9 +1590,10 @@ void CSittingScientist :: Precache( void )
 
 	if ( !pev->model )
 	{
-		UTIL_PrecacheModel( this, CClassicMode::GetInstance()->IsEnabled()
-		                              ? "models/hlclassic/scientist.mdl"
-		                              : "models/scientist.mdl" );
+		if ( CClassicMode::GetInstance()->IsEnabled() )
+			PrecacheModel_Intercept( this, "models/hlclassic/scientist.mdl" );
+		else
+			PrecacheModel_Intercept( this, "models/scientist.mdl" );
 	}
 }
 
@@ -1719,9 +1717,7 @@ void CSittingScientist :: SittingThink( void )
 void CSittingScientist :: SetAnswerQuestion( CBaseMonster *pSpeaker )
 {
 	m_flResponseDelay = gpGlobals->time + RANDOM_FLOAT(3, 4);
-	CEntityHandle<CBaseMonster> speaker;
-	speaker = pSpeaker;
-	m_hTalkTarget = speaker.m_Handle;
+	m_hTalkTarget = pSpeaker;
 }
 
 

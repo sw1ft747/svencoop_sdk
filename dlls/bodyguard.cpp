@@ -231,7 +231,7 @@ void CBodyGuard::Spawn( void )
 		m_FormattedName = MAKE_STRING( IsPlayerAlly() ? "Body Guard" : "Agent" );
 
 	MonsterInit();
-	SetUse( &CBodyGuard::CallFollowerPlayerUse );
+	SetUse( &CBaseMonster::FollowerPlayerUse );
 }
 
 void CBodyGuard::Precache( void )
@@ -239,39 +239,33 @@ void CBodyGuard::Precache( void )
 	TalkInit();
 	CTalkMonster::Precache();
 
-	if ( !pev->modelindex )
-		UTIL_PrecacheModel( this, "models/bgman.mdl" );
+	if ( !pev->model )
+		PrecacheModel_Intercept( this, "models/bgman.mdl" );
 
-	static const char *sounds[] =
-	{
-		"bodyguard/pain1.ogg",
-		"bodyguard/pain2.ogg",
-		"bodyguard/pain3.ogg",
-		"bodyguard/die1.ogg",
-		"bodyguard/die2.ogg",
-		"bodyguard/die3.ogg",
-		"minigun/hw_shoot1.wav",
-		"hassault/hw_spinup.wav",
-		"hassault/hw_spindown.wav",
-		"hassault/hw_spin.wav",
-		"otis/ot_attack.wav",
-		"weapons/hks1.wav",
-		"weapons/hks2.wav",
-		"weapons/hks3.wav",
-		"weapons/sbarrel1.wav",
-		"weapons/uzi/fire_both1.wav",
-	};
+	PrecacheSound_Intercept( this, "bodyguard/pain1.ogg" );
+	PrecacheSound_Intercept( this, "bodyguard/pain2.ogg" );
+	PrecacheSound_Intercept( this, "bodyguard/pain3.ogg" );
+	PrecacheSound_Intercept( this, "bodyguard/die1.ogg" );
+	PrecacheSound_Intercept( this, "bodyguard/die2.ogg" );
+	PrecacheSound_Intercept( this, "bodyguard/die3.ogg" );
+	PrecacheSound_Intercept( this, "minigun/hw_shoot1.wav" );
+	PrecacheSound_Intercept( this, "hassault/hw_spinup.wav" );
+	PrecacheSound_Intercept( this, "hassault/hw_spindown.wav" );
+	PrecacheSound_Intercept( this, "hassault/hw_spin.wav" );
+	PrecacheSound_Intercept( this, "otis/ot_attack.wav" );
+	PrecacheSound_Intercept( this, "weapons/hks1.wav" );
+	PrecacheSound_Intercept( this, "weapons/hks2.wav" );
+	PrecacheSound_Intercept( this, "weapons/hks3.wav" );
+	PrecacheSound_Intercept( this, "weapons/sbarrel1.wav" );
+	PrecacheSound_Intercept( this, "weapons/uzi/fire_both1.wav" );
 
-	for ( int i = 0; i < ARRAYSIZE( sounds ); i++ )
-		PrecacheSound_Intercept( this, sounds[i] );
-
-	m_iShell = UTIL_PrecacheModel( this, "models/shell.mdl" );
-	m_iShotgunShell = UTIL_PrecacheModel( this, "models/shotgunshell.mdl" );
+	m_iShell = PrecacheModel_Intercept( this, "models/shell.mdl" );
+	m_iShotgunShell = PrecacheModel_Intercept( this, "models/shotgunshell.mdl" );
 }
 
 void CBodyGuard::SetupFriendly( void )
 {
-	UTIL_SetModel( this, "models/bgman.mdl" );
+	SetModel_Intercept( edict(), "models/bgman.mdl" );
 }
 
 int CBodyGuard::Classify( void )
@@ -286,7 +280,14 @@ int CBodyGuard::ObjectCaps( void )
 
 int CBodyGuard::ISoundMask( void )
 {
-	return 0xff;
+	return bits_SOUND_WORLD |
+			bits_SOUND_COMBAT |
+			bits_SOUND_CARCASS |
+			bits_SOUND_MEAT |
+			bits_SOUND_GARBAGE |
+			bits_SOUND_DANGER |
+			bits_SOUND_PLAYER |
+			bits_SOUND_BULLETHIT;
 }
 
 void CBodyGuard::SetPlayerAlly( bool state )
@@ -345,20 +346,34 @@ void CBodyGuard::PainSound( void )
 
 	m_painTime = gpGlobals->time + RANDOM_FLOAT( 0.5, 0.75 );
 
-	static const char *sounds[] = { "bodyguard/pain1.ogg", "bodyguard/pain2.ogg", "bodyguard/pain3.ogg" };
-	const char *sound = sounds[RANDOM_LONG( 0, 2 )];
-	int pitch = GetVoicePitch();
-
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sound, VOL_NORM, ATTN_NORM, 0, pitch );
+	switch ( RANDOM_LONG( 0, 2 ) )
+	{
+	case 0:
+		EMIT_SOUND_DYN( edict(), CHAN_VOICE, "bodyguard/pain1.ogg", VOL_NORM, ATTN_NORM, 0, GetVoicePitch() );
+		break;
+	case 1:
+		EMIT_SOUND_DYN( edict(), CHAN_VOICE, "bodyguard/pain2.ogg", VOL_NORM, ATTN_NORM, 0, GetVoicePitch() );
+		break;
+	case 2:
+		EMIT_SOUND_DYN( edict(), CHAN_VOICE, "bodyguard/pain3.ogg", VOL_NORM, ATTN_NORM, 0, GetVoicePitch() );
+		break;
+	}
 }
 
 void CBodyGuard::DeathSound( void )
 {
-	static const char *sounds[] = { "bodyguard/die1.ogg", "bodyguard/die2.ogg", "bodyguard/die3.ogg" };
-	const char *sound = sounds[RANDOM_LONG( 0, 2 )];
-	int pitch = GetVoicePitch();
-
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, sound, VOL_NORM, ATTN_NORM, 0, pitch );
+	switch ( RANDOM_LONG( 0, 2 ) )
+	{
+	case 0:
+		EMIT_SOUND_DYN( edict(), CHAN_VOICE, "bodyguard/die1.ogg", VOL_NORM, ATTN_NORM, 0, GetVoicePitch() );
+		break;
+	case 1:
+		EMIT_SOUND_DYN( edict(), CHAN_VOICE, "bodyguard/die2.ogg", VOL_NORM, ATTN_NORM, 0, GetVoicePitch() );
+		break;
+	case 2:
+		EMIT_SOUND_DYN( edict(), CHAN_VOICE, "bodyguard/die3.ogg", VOL_NORM, ATTN_NORM, 0, GetVoicePitch() );
+		break;
+	}
 }
 
 void CBodyGuard::CheckAmmo( void )
@@ -633,19 +648,6 @@ void CBodyGuard::HandleAnimEvent( MonsterEvent_t *event )
 	}
 }
 
-Vector BodyGuardShellVelocity( void )
-{
-	float up = RANDOM_FLOAT( 40, 90 );
-	Vector velocity = gpGlobals->v_up * up;
-	float right = RANDOM_FLOAT( 75, 200 );
-
-	velocity = gpGlobals->v_right * right + velocity;
-
-	float forward = RANDOM_FLOAT( -40, 40 );
-
-	return velocity + gpGlobals->v_forward * forward;
-}
-
 void CBodyGuard::FirePistol( void )
 {
 	Vector source = pev->origin + Vector( 0, 0, 55 );
@@ -653,7 +655,10 @@ void CBodyGuard::FirePistol( void )
 	Vector angles = UTIL_VecToAngles( direction );
 
 	FireBullets( 1, source, direction, VECTOR_CONE_2DEGREES, 2048, BULLET_MONSTER_9MM, 4, 0, NULL, FBDM_DRAW );
-	EjectBrass( source + direction * 17, BodyGuardShellVelocity(), pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
+	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 ) +
+	                       gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
+
+	EjectBrass( source + direction * 17, shellVelocity, pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
 
 	int pitch = RANDOM_LONG( 0, 20 );
 
@@ -672,7 +677,10 @@ void CBodyGuard::FireDeagle( void )
 	Vector angles = UTIL_VecToAngles( direction );
 
 	FireBullets( 1, source, direction, VECTOR_CONE_2DEGREES, 2048, BULLET_MONSTER_EAGLE, 4, 0, NULL, FBDM_DRAW );
-	EjectBrass( source + direction * 17, BodyGuardShellVelocity(), pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
+	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 ) +
+	                       gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
+
+	EjectBrass( source + direction * 17, shellVelocity, pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
 
 	int pitch = RANDOM_LONG( 0, 20 );
 
@@ -693,7 +701,10 @@ void CBodyGuard::FireShotgun( void )
 	Vector direction = ShootAtEnemy( source );
 
 	UTIL_MakeVectors( pev->angles );
-	EjectBrass( source + direction * 24, BodyGuardShellVelocity(), pev->angles.y, m_iShotgunShell,
+	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 ) +
+	                       gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
+
+	EjectBrass( source + direction * 24, shellVelocity, pev->angles.y, m_iShotgunShell,
 	            TE_BOUNCE_SHOTSHELL );
 	FireBullets( (int) sk_hgrunt_pellets.value, source, direction, VECTOR_CONE_15DEGREES, 2048, BULLET_MONSTER_BUCKSHOT,
 	             0, 0, NULL, FBDM_DRAW );
@@ -716,7 +727,10 @@ void CBodyGuard::FireMp5( void )
 	Vector source = GetGunPosition();
 	Vector direction = ShootAtEnemy( source );
 
-	EjectBrass( source + direction * 24, BodyGuardShellVelocity(), pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
+	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 ) +
+	                       gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
+
+	EjectBrass( source + direction * 24, shellVelocity, pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
 	FireBullets( 1, source, direction, VECTOR_CONE_5DEGREES, 2048, BULLET_MONSTER_MP5, 4, 0, NULL, FBDM_DRAW );
 
 	Vector angles = UTIL_VecToAngles( direction );
@@ -725,10 +739,18 @@ void CBodyGuard::FireMp5( void )
 	pev->effects |= EF_MUZZLEFLASH;
 	m_cAmmoLoaded--;
 
-	static const char *sounds[] = { "weapons/hks1.wav", "weapons/hks2.wav", "weapons/hks3.wav" };
-	const char *sound = sounds[RANDOM_LONG( 0, 2 )];
-
-	EMIT_SOUND_DYN( edict(), CHAN_WEAPON, sound, VOL_NORM, ATTN_NORM, 0, PITCH_NORM );
+	switch ( RANDOM_LONG( 0, 2 ) )
+	{
+	case 0:
+		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "weapons/hks1.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM );
+		break;
+	case 1:
+		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "weapons/hks2.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM );
+		break;
+	case 2:
+		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "weapons/hks3.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM );
+		break;
+	}
 
 	if ( pev->movetype != MOVETYPE_FLY && m_MonsterState != MONSTERSTATE_PRONE )
 	{
@@ -744,7 +766,10 @@ void CBodyGuard::FireUziAkimbo( void )
 	Vector angles = UTIL_VecToAngles( direction );
 
 	FireBullets( 1, source, direction, VECTOR_CONE_2DEGREES, 1024, BULLET_MONSTER_9MM, 4, 0, NULL, FBDM_DRAW );
-	EjectBrass( source + direction * 17, BodyGuardShellVelocity(), pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
+	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 ) +
+	                       gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
+
+	EjectBrass( source + direction * 17, shellVelocity, pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
 
 	int pitch = RANDOM_LONG( 0, 20 );
 
@@ -785,7 +810,10 @@ void CBodyGuard::FireSniperRifle( void )
 		spread = VECTOR_CONE_1DEGREES;
 	}
 
-	EjectBrass( source + direction * 24, BodyGuardShellVelocity(), pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
+	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 ) +
+	                       gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
+
+	EjectBrass( source + direction * 24, shellVelocity, pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
 	FireBullets( 1, source, direction, spread, 4096, BULLET_MONSTER_SNIPER, 0, 0, NULL, FBDM_DRAW );
 
 	Vector angles = UTIL_VecToAngles( direction );
@@ -803,7 +831,10 @@ void CBodyGuard::FireMinigun( void )
 	Vector source = pev->origin + Vector( 0, 0, 55 );
 	Vector direction = ShootAtEnemy( source );
 
-	EjectBrass( source - direction * 24, BodyGuardShellVelocity(), pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
+	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 ) +
+	                       gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
+
+	EjectBrass( source - direction * 24, shellVelocity, pev->angles.y, m_iShell, TE_BOUNCE_SHELL );
 	FireBullets( (int) sk_hwgrunt_minipellets.value, source, direction, VECTOR_CONE_6DEGREES, 4096, BULLET_MONSTER_SAW,
 	             4, -1, NULL, FBDM_DRAW );
 	pev->effects |= EF_MUZZLEFLASH;
@@ -1124,13 +1155,7 @@ int CBodyGuard::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float dam
 	if ( !attacker )
 		return 0;
 
-	edict_t *attackerEdict = ENT( attacker );
-
-	if ( !attackerEdict )
-		attackerEdict = INDEXENT( 0 );
-
-	CBaseEntity *attackerEntity =
-	    attackerEdict && !attackerEdict->free ? (CBaseEntity *) GET_PRIVATE( attackerEdict ) : NULL;
+	CBaseEntity *attackerEntity = Instance( attacker );
 
 	if ( CheckAttacker( attackerEntity ) )
 		return 0;
@@ -1175,20 +1200,30 @@ void CBodyGuard::Killed( entvars_t *attacker, int gib )
 	{
 		SetBodygroup( 2, 0 );
 
-		static const char *weapons[] =
+		switch ( pev->weapons )
 		{
-			NULL,
-			"weapon_9mmhandgun",
-			"weapon_eagle",
-			"weapon_shotgun",
-			"weapon_uziakimbo",
-			"weapon_9mmAR",
-			"weapon_sniperrifle",
-			"weapon_minigun",
-		};
-
-		if ( pev->weapons >= BG_WEAPON_PISTOL && pev->weapons <= BG_WEAPON_MINIGUN )
-			DropWeapon( weapons[pev->weapons], false );
+		case BG_WEAPON_PISTOL:
+			DropWeapon( "weapon_9mmhandgun", false );
+			break;
+		case BG_WEAPON_DEAGLE:
+			DropWeapon( "weapon_eagle", false );
+			break;
+		case BG_WEAPON_SHOTGUN:
+			DropWeapon( "weapon_shotgun", false );
+			break;
+		case BG_WEAPON_UZIS:
+			DropWeapon( "weapon_uziakimbo", false );
+			break;
+		case BG_WEAPON_MP5:
+			DropWeapon( "weapon_9mmAR", false );
+			break;
+		case BG_WEAPON_SNIPER:
+			DropWeapon( "weapon_sniperrifle", false );
+			break;
+		case BG_WEAPON_MINIGUN:
+			DropWeapon( "weapon_minigun", false );
+			break;
+		}
 	}
 
 	CTalkMonster::Killed( attacker, gib );

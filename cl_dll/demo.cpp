@@ -17,6 +17,7 @@
 #include "demo.h"
 #include "demo_api.h"
 #include <memory.h>
+#include <stdlib.h>
 #include "Exports.h"
 
 int g_demosniper = 0;
@@ -37,7 +38,11 @@ Write some data to the demo stream
 void Demo_WriteBuffer( int type, int size, unsigned char *buffer )
 {
 	int pos = 0;
-	unsigned char buf[ 32 * 1024 ];
+	unsigned char *buf = (unsigned char *)malloc( 32 * 1024 );
+
+	if ( !buf )
+		return;
+
 	*( int * )&buf[pos] = type;
 	pos+=sizeof( int );
 
@@ -45,6 +50,8 @@ void Demo_WriteBuffer( int type, int size, unsigned char *buffer )
 
 	// Write full buffer out
 	gEngfuncs.pDemoAPI->WriteBuffer( size + sizeof( int ), buf );
+
+	free( buf );
 }
 
 /*

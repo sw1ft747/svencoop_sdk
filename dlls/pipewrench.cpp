@@ -44,7 +44,7 @@ CWrench::CWrench()
 void CWrench::OnCreate( void )
 {
 	CBasePlayerWeapon::OnCreate();
-	m_iBounceMaterial = 1;
+	m_iBounceMaterial = BOUNCE_MATERIAL_METAL;
 }
 
 void CWrench::Spawn( void )

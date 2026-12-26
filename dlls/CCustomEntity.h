@@ -35,6 +35,11 @@ public:
 		BASE::OnDestroy();
 	}
 
+	virtual void OnSetOriginByMap( void )
+	{
+		BASE::OnSetOriginByMap();
+	}
+
 	virtual ICustomEntity *MyCustomPointer( void ) { return this; }
 
 	virtual CCustomEntityHandler *GetHandler( void ) const { return m_pHandler; }
@@ -50,7 +55,7 @@ public:
 			return;
 		}
 
-		if ( !m_pHandler->MethodExists( "bool KeyValue(const string& in, const string& in)" ) )
+		if ( !m_pHandler->MethodExists( "bool KeyValue(const string& in szKey, const string& in szValue)" ) )
 		{
 			BASE::KeyValue( pkvd );
 			return;
@@ -60,7 +65,7 @@ public:
 		CString value( pkvd->szValue );
 		bool fHandled = false;
 
-		m_pHandler->CallMethod( &fHandled, false, "bool KeyValue(const string& in, const string& in)", &keyName, &value );
+		m_pHandler->CallMethod( &fHandled, false, "bool KeyValue(const string& in szKey, const string& in szValue)", &keyName, &value );
 		pkvd->fHandled = fHandled;
 	}
 
@@ -469,55 +474,92 @@ public:
 
 	virtual BOOL CheckRangeAttack1( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckRangeAttack1(float, float)", flDot, flDist, &BASE::CheckRangeAttack1 );
+		if ( !this->m_pHandler->MethodExists( "bool CheckRangeAttack1(float, float)" ) )
+			return BASE::CheckRangeAttack1( flDot, flDist );
+
+		bool fResult = false;
+
+		this->m_pHandler->CallMethod( &fResult, false, "bool CheckRangeAttack1(float, float)", flDot, flDist );
+		return fResult;
 	}
 
 	virtual BOOL CheckRangeAttack1_Move( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckRangeAttack1_Move(float, float)", flDot, flDist, &BASE::CheckRangeAttack1_Move );
+		if ( !this->m_pHandler->MethodExists( "bool CheckRangeAttack1_Move(float, float)" ) )
+			return BASE::CheckRangeAttack1_Move( flDot, flDist );
+
+		bool fResult = false;
+
+		this->m_pHandler->CallMethod( &fResult, false, "bool CheckRangeAttack1_Move(float, float)", flDot, flDist );
+		return fResult;
 	}
 
 	virtual BOOL CheckRangeAttack2( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckRangeAttack2(float, float)", flDot, flDist, &BASE::CheckRangeAttack2 );
+		if ( !this->m_pHandler->MethodExists( "bool CheckRangeAttack2(float, float)" ) )
+			return BASE::CheckRangeAttack2( flDot, flDist );
+
+		bool fResult = false;
+
+		this->m_pHandler->CallMethod( &fResult, false, "bool CheckRangeAttack2(float, float)", flDot, flDist );
+		return fResult;
 	}
 
 	virtual BOOL CheckRangeAttack2_Move( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckRangeAttack2_Move(float, float)", flDot, flDist, &BASE::CheckRangeAttack2_Move );
+		if ( !this->m_pHandler->MethodExists( "bool CheckRangeAttack2_Move(float, float)" ) )
+			return BASE::CheckRangeAttack2_Move( flDot, flDist );
+
+		bool fResult = false;
+
+		this->m_pHandler->CallMethod( &fResult, false, "bool CheckRangeAttack2_Move(float, float)", flDot, flDist );
+		return fResult;
 	}
 
 	virtual BOOL CheckMeleeAttack1( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckMeleeAttack1(float, float)", flDot, flDist, &BASE::CheckMeleeAttack1 );
+		if ( !this->m_pHandler->MethodExists( "bool CheckMeleeAttack1(float, float)" ) )
+			return BASE::CheckMeleeAttack1( flDot, flDist );
+
+		bool fResult = false;
+
+		this->m_pHandler->CallMethod( &fResult, false, "bool CheckMeleeAttack1(float, float)", flDot, flDist );
+		return fResult;
 	}
 
 	virtual BOOL CheckMeleeAttack1_Move( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckMeleeAttack1_Move(float, float)", flDot, flDist, &BASE::CheckMeleeAttack1_Move );
+		if ( !this->m_pHandler->MethodExists( "bool CheckMeleeAttack1_Move(float, float)" ) )
+			return BASE::CheckMeleeAttack1_Move( flDot, flDist );
+
+		bool fResult = false;
+
+		this->m_pHandler->CallMethod( &fResult, false, "bool CheckMeleeAttack1_Move(float, float)", flDot, flDist );
+		return fResult;
 	}
 
 	virtual BOOL CheckMeleeAttack2( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckMeleeAttack2(float, float)", flDot, flDist, &BASE::CheckMeleeAttack2 );
+		if ( !this->m_pHandler->MethodExists( "bool CheckMeleeAttack2(float, float)" ) )
+			return BASE::CheckMeleeAttack2( flDot, flDist );
+
+		bool fResult = false;
+
+		this->m_pHandler->CallMethod( &fResult, false, "bool CheckMeleeAttack2(float, float)", flDot, flDist );
+		return fResult;
 	}
 
 	virtual BOOL CheckMeleeAttack2_Move( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckMeleeAttack2_Move(float, float)", flDot, flDist, &BASE::CheckMeleeAttack2_Move );
-	}
-
-private:
-	BOOL CheckAttack( const char *pszDeclaration, float flDot, float flDist, BOOL ( BASE::*pfnBase )( float, float ) )
-	{
-		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
-			return ( this->*pfnBase )( flDot, flDist );
+		if ( !this->m_pHandler->MethodExists( "bool CheckMeleeAttack2_Move(float, float)" ) )
+			return BASE::CheckMeleeAttack2_Move( flDot, flDist );
 
 		bool fResult = false;
 
-		this->m_pHandler->CallMethod( &fResult, false, pszDeclaration, flDot, flDist );
+		this->m_pHandler->CallMethod( &fResult, false, "bool CheckMeleeAttack2_Move(float, float)", flDot, flDist );
 		return fResult;
 	}
+
 };
 
 template <class BASE>

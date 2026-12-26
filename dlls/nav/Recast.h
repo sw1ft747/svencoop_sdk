@@ -6,17 +6,14 @@
 #ifndef RECAST_H
 #define RECAST_H
 
-class rcAllocHint
+enum rcAllocHint
 {
-public:
-	enum Type
-	{
-		RC_ALLOC_TEMP = 0,	// Temporary allocation, freed as soon as possible
-		RC_ALLOC_PERM		// Permanent allocation, never freed for the lifetime of the app
-	};
+	RC_ALLOC_PERM,		// Memory will persist after a function call
+	RC_ALLOC_TEMP		// Memory used temporarily within a function
 };
 
-void* rcAlloc(int size, rcAllocHint::Type hint = rcAllocHint::RC_ALLOC_TEMP);
-void* rcAllocDefault(int size, rcAllocHint::Type hint = rcAllocHint::RC_ALLOC_TEMP);
+typedef void* (rcAllocFunc)(int size, rcAllocHint hint);
+
+void* rcAlloc(int size, rcAllocHint hint);
 
 #endif

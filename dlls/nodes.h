@@ -28,7 +28,7 @@
 #define bits_NODE_LADDER    ( 1 << 3 )
 #define bits_NODE_ELEVATOR  ( 1 << 4 )
 #define bits_NODE_WATER     ( 1 << 2 )  // Water node, don't nudge.
-#define bits_NODE_GROUP_REALM (bits_NODE_LAND | bits_NODE_AIR | bits_NODE_WATER)
+#define bits_NODE_GROUP_REALM (bits_NODE_LAND | bits_NODE_AIR | bits_NODE_WATER | bits_NODE_LADDER | bits_NODE_ELEVATOR)
 
 //=========================================================
 // Instance of a node.
@@ -40,6 +40,7 @@ public:
 	Vector  m_vecOriginPeek; // location of this node (LAND nodes are NODE_HEIGHT higher).
 	BYTE    m_Region[3]; // Which of 256 regions do each of the coordinate belong?
 	int		m_afNodeInfo;// bits that tell us more about this location
+	EHANDLE	m_hElevator;// the door that moves this ELEVATOR node
 	
 	int		m_cNumLinks; // how many links this node has
 	int		m_iFirstLink;// index of this node's first link in the link pool.
@@ -81,7 +82,7 @@ public:
 	int		m_iSrcNode;// the node that 'owns' this link ( keeps us from having to make reverse lookups )
 	int		m_iDestNode;// the node on the other end of the link. 
 	
-	entvars_t	*m_pLinkEnt;// the entity that blocks this connection (doors, etc)
+	EHANDLE	m_hLinkEnt;// the entity that blocks this connection (doors, etc)
 
 	// m_szLinkEntModelname is not necessarily NULL terminated (so we can store it in a more alignment-friendly 4 bytes)
 	char	m_szLinkEntModelname[ 4 ];// the unique name of the brush model that blocks the connection (this is kept for save/restore)
@@ -106,15 +107,17 @@ typedef struct
 //=========================================================
 // CGraph 
 //=========================================================
-#define	GRAPH_VERSION	(int)16// !!!increment this whever graph/node/link classes change, to obsolesce older disk files.
+#define	GRAPH_VERSION	(int)23// !!!increment this whever graph/node/link classes change, to obsolesce older disk files.
 class CGraph
 {
 public:
 
 // the graph has two flags, and should not be accessed unless both flags are TRUE!
-	BOOL	m_fGraphPresent;// is the graph in memory?
-	BOOL	m_fGraphPointersSet;// are the entity pointers for the graph all set?
-	BOOL    m_fRoutingComplete; // are the optimal routes computed, yet?
+	bool	m_fGraphPresent;// is the graph in memory?
+	bool	m_fGraphPointersSet;// are the entity pointers for the graph all set?
+	bool    m_fRoutingComplete; // are the optimal routes computed, yet?
+	bool	m_fLadderNodesCreated;
+	bool	m_fElevatorNodesCreated;
 
 	CNode	*m_pNodes;// pointer to the memory block that contains all node info
 	CLink	*m_pLinkPool;// big list of all node connections
@@ -160,6 +163,8 @@ public:
 	// another such system used to track the search for cover nodes, helps greatly with two monsters trying to get to the same node.
 	int		m_iLastCoverSearch;
 
+	bool	m_fQueueFullWarned;// the path queue overflow was already reported
+
 	// functions to create the graph
 	int		LinkVisibleNodes ( CLink *pLinkPool, FILE *file, int *piBadNode );
 	int		RejectInlineLinks ( CLink *pLinkPool, FILE *file );
@@ -175,12 +180,13 @@ public:
 	enum NODEQUERY { NODEGRAPH_DYNAMIC, NODEGRAPH_STATIC };
 	// A static query means we're asking about the possiblity of handling this entity at ANY time
 	// A dynamic query means we're asking about it RIGHT NOW.  So we should query the current state
-	int		HandleLinkEnt ( int iNode, entvars_t *pevLinkEnt, int afCapMask, NODEQUERY queryType );
 	bool HandleLinkEnt( int node, CBaseEntity *link, int capabilities, NODEQUERY query, CBaseEntity *activator );
-	entvars_t*	LinkEntForLink ( CLink *pLink, CNode *pNode );
+	CBaseEntity*	LinkEntForLink ( CLink *pLink, CNode *pNode );
 	void	ShowNodeConnections ( int iNode );
 	void	InitGraph( void );
 	int		AllocNodes ( void );
+	void	CreateLadderNodes( void );
+	void	CreateElevatorNodes( void );
 	
 	int		CheckNODFile(char *szMapName);
 	int		FLoadGraph(char *szMapName);
@@ -266,10 +272,12 @@ public:
 //=========================================================
 class CNodeEnt : public CBaseEntity
 {
+public:
 	void Spawn( void );
 	void KeyValue( KeyValueData *pkvd );
 	virtual int	ObjectCaps( void ) { return CBaseEntity :: ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
 
+	EHANDLE m_hElevator;
 	short m_sHintType;
 	short m_sHintActivity;
 };
@@ -329,7 +337,7 @@ class CQueuePriority
 {
 public:
 
-	CQueuePriority( void );// constructor
+	CQueuePriority( bool &fWarned );// constructor
 	inline int Full ( void ) { return ( m_cSize == MAX_STACK_NODES ); }
 	inline int Empty ( void ) { return ( m_cSize == 0 ); }
 	//inline int Tail ( float & ) { return ( m_queue[ m_tail ].Id ); }
@@ -344,6 +352,7 @@ private:
         int   Id;
         float Priority;
     } m_heap[ MAX_STACK_NODES ];
+	bool	&m_fWarned;
 	void Heap_SiftDown(int);
 	void Heap_SiftUp(void);
 

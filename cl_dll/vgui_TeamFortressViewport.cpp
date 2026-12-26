@@ -59,6 +59,8 @@
 #include "vgui_MOTDWindow.h"
 #include "vgui_ScorePanel.h"
 #include "vgui_SpectatorPanel.h"
+#include "client_sound.h"
+#include "client_support.h"
 
 #include "shake.h"
 #include "screenfade.h"
@@ -596,6 +598,8 @@ void TeamFortressViewport::Initialize()
 	if (m_pMapVotePanel)
 		m_pMapVotePanel->Reset();
 
+	FMOD_StopSound();
+
 	if (m_pScoreBoard)
 	{
 		m_pScoreBoard->Initialize();
@@ -982,8 +986,6 @@ void TeamFortressViewport::UpdateCommandMenu()
 
 }
 
-void COM_FileBase ( const char *in, char *out);
-
 void TeamFortressViewport::UpdateSpectatorMenu()
 {
 	if (m_pSpectatorPanel)
@@ -993,9 +995,7 @@ void TeamFortressViewport::UpdateSpectatorMenu()
 //======================================================================
 void TeamFortressViewport::CreateScoreBoard()
 {
-	int xdent = XRES(80), y = YRES(40);
-
-	m_pScoreBoard = new ScorePanel(xdent, y, ScreenWidth - xdent * 2, ScreenHeight - y * 2);
+	m_pScoreBoard = new ScorePanel(XRES(80), YRES(40), ScreenWidth - XRES(80) * 2, ScreenHeight - YRES(40) * 2);
 	m_pScoreBoard->setParent(this);
 	m_pScoreBoard->setVisible(false);
 }
@@ -1036,7 +1036,7 @@ CMenuPanel* TeamFortressViewport::CreateTextWindow( int iTextToShow )
 		strncpy(map, m_sMapName, sizeof(map) - 1);
 		map[sizeof(map) - 1] = 0;
 		if (!map[0])
-			COM_FileBase(gEngfuncs.pfnGetLevelName(), map);
+			StripMapFromPFN(gEngfuncs.pfnGetLevelName(), map);
 			if (!map[0])
 				return NULL;
 
@@ -1831,6 +1831,9 @@ int TeamFortressViewport::MsgFunc_TeamInfo( const char *pszName, int iSize, void
 
 	// rebuild the list of teams
 	m_pScoreBoard->RebuildTeams();
+
+	if (m_pVotePanel)
+		m_pVotePanel->Update();
 
 	return 1;
 }

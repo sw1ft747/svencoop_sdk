@@ -117,7 +117,6 @@ public:
 };
 
 #define SF_PUSH_HOVER 1024
-#define SF_PUSH_START_IN_SOLID ( 1 << 25 )
 
 class CPushable : public CBreakable
 {

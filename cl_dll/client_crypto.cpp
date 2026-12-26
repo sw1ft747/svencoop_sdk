@@ -101,7 +101,7 @@ bool CClientCrypto::SetCryptData(clientcryptdata_t *data, unsigned int plainLeng
 	catch (const std::exception &error)
 	{
 		if (gEngfuncs.pfnGetCvarFloat("developer") >= 1)
-			gEngfuncs.Con_Printf("Set crypt data error: %s\n", error.what());
+			gEngfuncs.Con_DPrintf("Set crypt data error: %s\n", error.what());
 	}
 
 	delete[] digest;
@@ -203,12 +203,12 @@ bool CClientCrypto::Decrypt(const clientcryptdata_t *data, unsigned char **outpu
 	catch (const CryptoPP::Exception &error)
 	{
 		if (gEngfuncs.pfnGetCvarFloat("developer") >= 1)
-			gEngfuncs.Con_Printf("Decrypt processing error: %s\n", error.GetWhat().c_str());
+			gEngfuncs.Con_DPrintf("Decrypt processing error: %s\n", error.GetWhat().c_str());
 	}
 	catch (const std::exception &error)
 	{
 		if (gEngfuncs.pfnGetCvarFloat("developer") >= 1)
-			gEngfuncs.Con_Printf("Decrypt error: %s\n", error.what());
+			gEngfuncs.Con_DPrintf("Decrypt error: %s\n", error.what());
 	}
 
 	delete[] digest;
@@ -293,7 +293,7 @@ void CHud::ReleaseCryptKey(unsigned int index)
 int CHud::MsgFunc_ClServerInfo(const char *pszName, int iSize, void *pbuf)
 {
 	BEGIN_READ(pbuf, iSize);
-	m_iClientIndex = (unsigned char)READ_BYTE();
+	m_iClientIndex = READ_BYTE();
 	m_iClientUserID = READ_LONG();
 
 	char authID[44] = {};
@@ -343,7 +343,7 @@ int CHud::MsgFunc_ClExtrasInfo(const char *pszName, int iSize, void *pbuf)
 			&player, authID, name, description, &level) == 5, "Segments mismatch.");
 		CryptCheck((unsigned int)(player - 1) <= 31, "Player invalid.");
 		CryptCheck((unsigned int)(level + 1) <= 7, "Level invalid.");
-		g_PlayerExtraInfo[player].adminlevel = (short)level;
+		g_PlayerExtraInfo[player].extraslevel = (short)level;
 		result = true;
 	}
 	catch (const std::exception &)

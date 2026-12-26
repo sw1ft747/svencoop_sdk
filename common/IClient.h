@@ -38,8 +38,8 @@ public:
 	// Parses a network address string into 'a'. Returns true on success
 	virtual qboolean		NET_StringToAdr( char *s, netadr_t *a ) = 0;
 
-	// Writes the address of the connected server into 'pAddress' and returns it
-	virtual netadr_t		*GetServerAddress( netadr_t *pAddress ) = 0;
+	// Returns the address of the connected server
+	virtual netadr_t		GetServerAddress( void ) = 0;
 
 	// Reloads the active skybox
 	virtual void			ChangeSkymap( const char *pszSkyboxName ) = 0;

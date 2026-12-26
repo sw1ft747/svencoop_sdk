@@ -5,6 +5,7 @@
 #include "portal_gl.h"
 #include "ref_params.h"
 #include "pm_movevars.h"
+#include "eiface.h"
 
 #include <SDL2/SDL_opengl.h>
 #include <float.h>
@@ -15,6 +16,8 @@
 #ifndef M_PI
 #define M_PI		3.14159265358979323846	// matches value in gcc v2 math.h
 #endif
+
+void AlertMessage(ALERT_TYPE type, char *format, ...);
 
 void RotateVectorX(Vector &value, float radians)
 {
@@ -274,9 +277,9 @@ void PortalSource::CreateTexture(void)
 		glBindTexture(GL_TEXTURE_2D, 0);
 		SetActiveTexture(activeTexture);
 	}
-	else if (gEngfuncs.pfnGetCvarFloat("developer") >= 1)
+	else
 	{
-		gEngfuncs.Con_Printf("Invalid GL_ACTIVE_TEXTURE, unable to reset. Couldn't create texture for PortalSource.\n");
+		AlertMessage(at_console, "Invalid GL_ACTIVE_TEXTURE, unable to reset. Couldn't create texture for PortalSource.\n");
 	}
 
 	if (activeTexture != GL_TEXTURE0)
@@ -310,9 +313,7 @@ void PortalSource::CalculateClipPlane(PortalMode mode, const Vector &viewOrigin,
 
 	if (m_iClipPlanes == 6)
 	{
-		if (gEngfuncs.pfnGetCvarFloat("developer") >= 1)
-			gEngfuncs.Con_Printf("Error: Too many clip planes on portal! Maximum: 6 (Too many surfaces on brush?)\n");
-
+		AlertMessage(at_console, "Error: Too many clip planes on portal! Maximum: 6 (Too many surfaces on brush?)\n");
 		return;
 	}
 

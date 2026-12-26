@@ -113,7 +113,7 @@ void CWeaponFlamethrower::WeaponIdle( void )
 
 void CWeaponFlamethrower::PrimaryAttack( void )
 {
-	if ( m_hPlayer->pev->waterlevel == 3 || m_hPlayer->m_rgAmmo[ m_iPrimaryAmmoType ] < FLAMETHROWER_AMMO_PER_SHOT )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD || m_hPlayer->m_rgAmmo[ m_iPrimaryAmmoType ] < FLAMETHROWER_AMMO_PER_SHOT )
 	{
 		PlayEmptySound();
 		return;

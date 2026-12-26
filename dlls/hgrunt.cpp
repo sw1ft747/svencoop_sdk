@@ -545,7 +545,7 @@ BOOL CHGrunt :: CheckRangeAttack2 ( float flDot, float flDist )
 		return m_fThrowGrenade;
 	}
 
-	if ( !FBitSet ( m_hEnemy->pev->flags, FL_ONGROUND ) && m_hEnemy->pev->waterlevel == 0 && m_vecEnemyLKP.z > pev->absmax.z  )
+	if ( !FBitSet ( m_hEnemy->pev->flags, FL_ONGROUND ) && m_hEnemy->pev->waterlevel == WATERLEVEL_DRY && m_vecEnemyLKP.z > pev->absmax.z  )
 	{
 		//!!!BUGBUG - we should make this check movetype and make sure it isn't FLY? Players who jump a lot are unlikely to 
 		// be grenaded.
@@ -758,14 +758,13 @@ int	CHGrunt :: Classify ( void )
 
 void CHGrunt::SetupFriendly( void )
 {
-	const char *model;
-
 	if ( CClassicMode::GetInstance()->IsEnabled() )
-		model = "models/hlclassic/hgrunt.mdl";
+		SetModel_Intercept( edict(), "models/hlclassic/hgrunt.mdl" );
+	else if ( IsPlayerAlly() )
+		SetModel_Intercept( edict(), "models/hgruntf.mdl" );
 	else
-		model = IsPlayerAlly() ? "models/hgruntf.mdl" : "models/hgrunt.mdl";
+		SetModel_Intercept( edict(), "models/hgrunt.mdl" );
 
-	UTIL_SetModel( this, model );
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 	pev->solid = SOLID_SLIDEBOX;
 	pev->movetype = MOVETYPE_STEP;
@@ -818,10 +817,7 @@ void CHGrunt :: Shoot ( void )
 
 	UTIL_MakeVectors ( pev->angles );
 
-	Vector	vecShellVelocity = gpGlobals->v_right * RANDOM_FLOAT(40,90);
-
-	vecShellVelocity = vecShellVelocity + gpGlobals->v_up * RANDOM_FLOAT(75,200);
-	vecShellVelocity = vecShellVelocity + gpGlobals->v_forward * RANDOM_FLOAT(-40, 40);
+	Vector	vecShellVelocity = gpGlobals->v_right * RANDOM_FLOAT(40,90) + gpGlobals->v_up * RANDOM_FLOAT(75,200) + gpGlobals->v_forward * RANDOM_FLOAT(-40, 40);
 	EjectBrass ( vecShootOrigin - vecShootDir * -24, vecShellVelocity, pev->angles.y, m_iBrassShell, TE_BOUNCE_SHELL);
 	pev->effects |= EF_MUZZLEFLASH;
 	--m_cAmmoLoaded;
@@ -860,10 +856,7 @@ void CHGrunt :: Shotgun ( void )
 
 	UTIL_MakeVectors ( pev->angles );
 
-	Vector	vecShellVelocity = gpGlobals->v_right * RANDOM_FLOAT(40,90);
-
-	vecShellVelocity = vecShellVelocity + gpGlobals->v_up * RANDOM_FLOAT(75,200);
-	vecShellVelocity = vecShellVelocity + gpGlobals->v_forward * RANDOM_FLOAT(-40, 40);
+	Vector	vecShellVelocity = gpGlobals->v_right * RANDOM_FLOAT(40,90) + gpGlobals->v_up * RANDOM_FLOAT(75,200) + gpGlobals->v_forward * RANDOM_FLOAT(-40, 40);
 	EjectBrass ( vecShootOrigin - vecShootDir * -24, vecShellVelocity, pev->angles.y, m_iShotgunShell, TE_BOUNCE_SHOTSHELL);
 	pev->effects |= EF_MUZZLEFLASH;
 	--m_cAmmoLoaded;// take away a bullet!
@@ -912,10 +905,9 @@ void CHGrunt::SniperShoot( void )
 
 	direction = direction - m_hEnemy->pev->velocity / 15000;
 
-	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 );
+	Vector shellVelocity = gpGlobals->v_right * RANDOM_FLOAT( 40, 90 ) + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 )
+		+ gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
 
-	shellVelocity = shellVelocity + gpGlobals->v_up * RANDOM_FLOAT( 75, 200 );
-	shellVelocity = shellVelocity + gpGlobals->v_forward * RANDOM_FLOAT( -40, 40 );
 	EjectBrass( source - direction * -24, shellVelocity, pev->angles.y, m_iBrassShell, TE_BOUNCE_SHELL );
 	FireBullets( 1, source, direction, g_vecZero, 8192, BULLET_MONSTER_SNIPER, 0 );
 
@@ -1180,7 +1172,7 @@ void CHGrunt :: Spawn( void )
 
 	if ( IsPlayerAlly() && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -1194,14 +1186,12 @@ void CHGrunt :: Precache( void )
 
 	if ( !pev->model )
 	{
-		const char *model;
-
 		if ( CClassicMode::GetInstance()->IsEnabled() )
-			model = "models/hlclassic/hgrunt.mdl";
+			PrecacheModel_Intercept( this, "models/hlclassic/hgrunt.mdl" );
+		else if ( IsPlayerAlly() )
+			PrecacheModel_Intercept( this, "models/hgruntf.mdl" );
 		else
-			model = IsPlayerAlly() ? "models/hgruntf.mdl" : "models/hgrunt.mdl";
-
-		UTIL_PrecacheModel( this, model );
+			PrecacheModel_Intercept( this, "models/hgrunt.mdl" );
 	}
 
 	PrecacheSound_Intercept( this, "hgrunt/yessir.wav" );
@@ -1235,10 +1225,16 @@ void CHGrunt :: Precache( void )
 	else
 		m_voicePitch = 100;
 
-	bool classic = CClassicMode::GetInstance()->IsEnabled();
-
-	m_iBrassShell = UTIL_PrecacheModel( this, classic ? "models/hlclassic/shell.mdl" : "models/shell.mdl");// brass shell
-	m_iShotgunShell = UTIL_PrecacheModel( this, classic ? "models/hlclassic/shotgunshell.mdl" : "models/shotgunshell.mdl");
+	if ( CClassicMode::GetInstance()->IsEnabled() )
+	{
+		m_iBrassShell = PrecacheModel_Intercept( this, "models/hlclassic/shell.mdl" );// brass shell
+		m_iShotgunShell = PrecacheModel_Intercept( this, "models/hlclassic/shotgunshell.mdl" );
+	}
+	else
+	{
+		m_iBrassShell = PrecacheModel_Intercept( this, "models/shell.mdl" );// brass shell
+		m_iShotgunShell = PrecacheModel_Intercept( this, "models/shotgunshell.mdl" );
+	}
 }
 
 //=========================================================
@@ -1404,7 +1400,7 @@ void CHGrunt :: RunTask ( Task_t *pTask )
 			if ( m_movementGoal == MOVEGOAL_NONE )
 			{
 				TaskComplete();
-				Stop();
+				RouteClear();
 			}
 
 			if ( !( pev->weapons & HGRUNT_RPG ) || !HasConditions( bits_COND_CAN_MELEE_ATTACK1 ) || HasConditions( bits_COND_CAN_RANGE_ATTACK1 ) )
@@ -1412,7 +1408,7 @@ void CHGrunt :: RunTask ( Task_t *pTask )
 				if ( m_hEnemy != NULL && NoFriendlyFire() && HasConditions( bits_COND_CAN_ATTACK ) )
 				{
 					TaskComplete();
-					Stop();
+					RouteClear();
 				}
 			}
 			break;
@@ -2900,8 +2896,6 @@ void CHGruntRepel::Spawn( void )
 
 void CHGruntRepel::Precache( void )
 {
-	CBaseEntity::Precache();
-
 	HumanGruntRepelPrecache( this, "monster_human_grunt",
 	                         IsPlayerAlly() ? "models/hgruntf.mdl" : "models/hgrunt.mdl", false, m_iSpriteTexture );
 }

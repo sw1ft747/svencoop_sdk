@@ -46,7 +46,7 @@ void CClient_SoundEngine::FlushCache(bool all)
 
 				if ((!strlen(mapName) || !stricmp(mapName, fileMap)) && !stricmp(address, fileAddress))
 				{
-					AlertMessage(at_aiconsole, "Sound list file '%s' is currently in use, not flushing.\n", path);
+					AlertMessage(at_warning, "Sound list file '%s' is currently in use, not flushing.\n", path);
 					g_pFileSystem->Close(file);
 					continue;
 				}
@@ -178,7 +178,7 @@ bool CClient_SoundEngine::LoadSoundList(void)
 
 	if (redundant)
 	{
-		AlertMessage(at_warning, "Deleting redundant sound list file '%s'.\n", path);
+		AlertMessage(at_aiconsole, "Deleting redundant sound list file '%s'.\n", path);
 		remove(localPath);
 	}
 

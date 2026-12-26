@@ -96,18 +96,20 @@ IMPLEMENT_SAVERESTORE( CSquidSpit, CBaseEntity );
 
 void CSquidSpit:: Spawn( void )
 {
-	pev->movetype = MOVETYPE_FLY;
+	SET_MODEL(ENT(pev), "sprites/bigspit.spr");
+	UTIL_SetSize( pev, Vector( 0, 0, 0), Vector(0, 0, 0) );
+
+	// lobbed, see the matching gravity in the BSQUID_AE_SPIT throw
+	pev->movetype = MOVETYPE_BOUNCE;
+	pev->gravity = 0.7;
 	pev->classname = MAKE_STRING( "squidspit" );
 	
 	pev->solid = SOLID_BBOX;
 	pev->rendermode = kRenderTransAlpha;
 	pev->renderamt = 255;
 
-	SET_MODEL(ENT(pev), "sprites/bigspit.spr");
 	pev->frame = 0;
 	pev->scale = 0.5;
-
-	UTIL_SetSize( pev, Vector( 0, 0, 0), Vector(0, 0, 0) );
 
 	m_maxFrame = (float) MODEL_FRAMES( pev->modelindex ) - 1;
 }
@@ -116,13 +118,10 @@ void CSquidSpit::Animate( void )
 {
 	pev->nextthink = gpGlobals->time + 0.1;
 
-	if ( pev->frame++ )
-	{
-		if ( pev->frame > m_maxFrame )
-		{
-			pev->frame = 0;
-		}
-	}
+	pev->frame++;
+
+	if ( pev->frame > m_maxFrame )
+		pev->frame = 0;
 }
 
 void CSquidSpit::Shoot( entvars_t *pevOwner, Vector vecStart, Vector vecVelocity )
@@ -130,12 +129,13 @@ void CSquidSpit::Shoot( entvars_t *pevOwner, Vector vecStart, Vector vecVelocity
 	CSquidSpit *pSpit = GetClassPtr( (CSquidSpit *)NULL );
 	pSpit->Spawn();
 	
-	UTIL_SetOrigin( pSpit->pev, vecStart );
 	pSpit->pev->velocity = vecVelocity;
 	pSpit->pev->owner = ENT(pevOwner);
 
 	pSpit->SetThink ( &CSquidSpit::Animate );
 	pSpit->pev->nextthink = gpGlobals->time + 0.1;
+
+	UTIL_SetOrigin( pSpit->pev, vecStart );
 }
 
 void CSquidSpit :: Touch ( CBaseEntity *pOther )
@@ -182,7 +182,7 @@ void CSquidSpit :: Touch ( CBaseEntity *pOther )
 	}
 	else
 	{
-		pOther->TakeDamage ( pev, pev, sk_bullsquid_dmg_spit.value, DMG_GENERIC );
+		pOther->TakeDamage ( pev, VARS( pev->owner ), sk_bullsquid_dmg_spit.value, DMG_GENERIC );
 	}
 
 	SetThink ( &CSquidSpit::SUB_Remove );
@@ -310,6 +310,9 @@ int CBullsquid :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, f
 {
 	float flDist;
 	Vector vecApex;
+	Vector vecApex2;
+
+	flDamage *= 0.5;
 
 	// if the squid is running, has an enemy, was hurt by the enemy, hasn't been hurt in the last 3 seconds, and isn't too close to the enemy,
 	// it will swerve. (whew).
@@ -321,7 +324,7 @@ int CBullsquid :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, f
 		{
 			flDist = ( pev->origin - m_Route[ m_iRouteIndex ].vecLocation ).Length2D();// reusing flDist. 
 
-			if ( FTriangulate( pev->origin, m_Route[ m_iRouteIndex ].vecLocation, flDist * 0.5, m_hEnemy, &vecApex ) )
+			if ( FTriangulate( pev->origin, m_Route[ m_iRouteIndex ].vecLocation, flDist * 0.5, m_hEnemy, &vecApex, &vecApex2, true ) )
 			{
 				InsertWaypoint( vecApex, bits_MF_TO_DETOUR | bits_MF_DONT_SIMPLIFY );
 			}
@@ -545,9 +548,9 @@ void CBullsquid :: HandleAnimEvent( MonsterEvent_t *pEvent )
 			else
 				vecSpitDir = pev->origin + gpGlobals->v_forward;
 
-			vecSpitDir.x += RANDOM_FLOAT( -0.05, 0.05 );
-			vecSpitDir.y += RANDOM_FLOAT( -0.05, 0.05 );
-			vecSpitDir.z += RANDOM_FLOAT( -0.05, 0.05 );
+			vecSpitDir.x += RANDOM_FLOAT( -0.01, 0.01 );
+			vecSpitDir.y += RANDOM_FLOAT( -0.01, 0.01 );
+			vecSpitDir.z += RANDOM_FLOAT( -0.01, 0.01 );
 
 			// spew the spittle temporary ents.
 			MESSAGE_BEGIN( MSG_PVS, SVC_TEMPENTITY, vecSpitOffset );
@@ -701,7 +704,7 @@ void CBullsquid :: Spawn()
 		else
 			SET_MODEL(ENT(pev), "models/bullsquid.mdl");
 	}
-	UTIL_SetSize( pev, Vector( -32, -32, 0 ), Vector( 32, 32, 64 ) );
+	UTIL_SetSize( pev, Vector( -32, -32, 0 ), Vector( 32, 32, 40 ) );
 
 	pev->solid			= SOLID_SLIDEBOX;
 	pev->movetype		= MOVETYPE_STEP;
@@ -724,7 +727,7 @@ void CBullsquid :: Spawn()
 
 	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -736,46 +739,49 @@ void CBullsquid :: Precache()
 {
 	CBaseEntity::Precache();
 
-	if ( CClassicMode::GetInstance()->IsEnabled() )
-		PRECACHE_MODEL( "models/hlclassic/bullsquid.mdl" );
-	else
-		PRECACHE_MODEL( "models/bullsquid.mdl" );
+	if ( !pev->model )
+	{
+		if ( CClassicMode::GetInstance()->IsEnabled() )
+			PrecacheModel_Intercept( this, "models/hlclassic/bullsquid.mdl" );
+		else
+			PrecacheModel_Intercept( this, "models/bullsquid.mdl" );
+	}
 	
-	PRECACHE_MODEL("sprites/bigspit.spr");// spit projectile.
+	PrecacheModel_Intercept( this, "sprites/bigspit.spr");// spit projectile.
 	
-	iSquidSpitSprite = PRECACHE_MODEL("sprites/tinyspit.spr");// client side spittle.
+	iSquidSpitSprite = PrecacheModel_Intercept( this, "sprites/tinyspit.spr");// client side spittle.
 
-	PRECACHE_SOUND("zombie/claw_miss2.wav");// because we use the basemonster SWIPE animation event
+	PrecacheSound_Intercept( this, "zombie/claw_miss2.wav");// because we use the basemonster SWIPE animation event
 
-	PRECACHE_SOUND("bullchicken/bc_attack2.wav");
-	PRECACHE_SOUND("bullchicken/bc_attack3.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_attack2.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_attack3.wav");
 	
-	PRECACHE_SOUND("bullchicken/bc_die1.wav");
-	PRECACHE_SOUND("bullchicken/bc_die2.wav");
-	PRECACHE_SOUND("bullchicken/bc_die3.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_die1.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_die2.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_die3.wav");
 	
-	PRECACHE_SOUND("bullchicken/bc_idle1.wav");
-	PRECACHE_SOUND("bullchicken/bc_idle2.wav");
-	PRECACHE_SOUND("bullchicken/bc_idle3.wav");
-	PRECACHE_SOUND("bullchicken/bc_idle4.wav");
-	PRECACHE_SOUND("bullchicken/bc_idle5.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_idle1.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_idle2.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_idle3.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_idle4.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_idle5.wav");
 	
-	PRECACHE_SOUND("bullchicken/bc_pain1.wav");
-	PRECACHE_SOUND("bullchicken/bc_pain2.wav");
-	PRECACHE_SOUND("bullchicken/bc_pain3.wav");
-	PRECACHE_SOUND("bullchicken/bc_pain4.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_pain1.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_pain2.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_pain3.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_pain4.wav");
 	
-	PRECACHE_SOUND("bullchicken/bc_attackgrowl.wav");
-	PRECACHE_SOUND("bullchicken/bc_attackgrowl2.wav");
-	PRECACHE_SOUND("bullchicken/bc_attackgrowl3.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_attackgrowl.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_attackgrowl2.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_attackgrowl3.wav");
 
-	PRECACHE_SOUND("bullchicken/bc_acid1.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_acid1.wav");
 
-	PRECACHE_SOUND("bullchicken/bc_bite2.wav");
-	PRECACHE_SOUND("bullchicken/bc_bite3.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_bite2.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_bite3.wav");
 
-	PRECACHE_SOUND("bullchicken/bc_spithit1.wav");
-	PRECACHE_SOUND("bullchicken/bc_spithit2.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_spithit1.wav");
+	PrecacheSound_Intercept( this, "bullchicken/bc_spithit2.wav");
 
 }	
 
@@ -842,7 +848,7 @@ void CBullsquid :: RunAI ( void )
 		// chasing enemy. Sprint for last bit
 		if ( (pev->origin - m_hEnemy->pev->origin).Length2D() < SQUID_SPRINT_DIST )
 		{
-			pev->framerate = 1.3;
+			pev->framerate = 1.2;
 		}
 	}
 
@@ -1247,8 +1253,6 @@ Schedule_t* CBullsquid :: GetScheduleOfType ( int Type )
 //=========================================================
 void CBullsquid :: StartTask ( Task_t *pTask )
 {
-	m_iTaskStatus = TASKSTATUS_RUNNING;
-
 	switch ( pTask->iTask )
 	{
 	case TASK_MELEE_ATTACK2:
@@ -1300,19 +1304,6 @@ void CBullsquid :: StartTask ( Task_t *pTask )
 			case 2:	
 				EMIT_SOUND( ENT(pev), CHAN_VOICE, "bullchicken/bc_attackgrowl3.wav", 1, ATTN_NORM );	
 				break;
-			}
-			break;
-		}
-	case TASK_GET_PATH_TO_ENEMY:
-		{
-			if ( BuildRoute ( m_hEnemy->pev->origin, bits_MF_TO_ENEMY, m_hEnemy ) )
-			{
-				m_iTaskStatus = TASKSTATUS_COMPLETE;
-			}
-			else
-			{
-				ALERT ( at_aiconsole, "GetPathToEnemy failed!!\n" );
-				TaskFail();
 			}
 			break;
 		}
@@ -1421,34 +1412,7 @@ void CBullsquid::SetObjectCollisionBox( void )
 {
 	if ( ( pev->spawnflags & SF_MONSTER_NO_MODEL_BOX ) || !m_fCustomModel )
 	{
-		if ( pev->solid == SOLID_BSP && ( pev->angles.x || pev->angles.y || pev->angles.z ) )
-		{
-			float radius = 0;
-
-			for ( int i = 0; i < 3; ++i )
-			{
-				float extent = fabs( ( (float *) pev->mins )[i] );
-
-				if ( extent > radius )
-					radius = extent;
-
-				extent = fabs( ( (float *) pev->maxs )[i] );
-
-				if ( extent > radius )
-					radius = extent;
-			}
-
-			Vector bounds( radius, radius, radius );
-
-			pev->absmin = pev->origin - bounds;
-			pev->absmax = pev->origin + bounds;
-		}
-		else
-		{
-			pev->absmin = pev->origin + pev->mins;
-			pev->absmax = pev->origin + pev->maxs;
-		}
-
+		CBaseEntity::SetObjectCollisionBox();
 		return;
 	}
 

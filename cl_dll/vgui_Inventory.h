@@ -42,7 +42,6 @@ class CInventoryPanel : public CMenuPanel
 {
 public:
 	CInventoryPanel(int iTrans, int iRemoveMe, int x, int y, int wide, int tall);
-	~CInventoryPanel();
 
 	virtual void Open(void);
 	virtual void Reset(void);

@@ -1051,7 +1051,7 @@ BOOL CAGrunt::CheckRangeAttack2( float flDot, float flDist )
 		return FALSE;
 	}
 
-	if ( !( m_hEnemy->pev->flags & FL_ONGROUND ) && m_hEnemy->pev->waterlevel == 0
+	if ( !( m_hEnemy->pev->flags & FL_ONGROUND ) && m_hEnemy->pev->waterlevel == WATERLEVEL_DRY
 	     && m_vecEnemyLKP.z > pev->absmax.z )
 	{
 		m_fThrowGrenade = false;

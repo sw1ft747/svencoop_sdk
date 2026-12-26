@@ -310,9 +310,9 @@ void EV_FireShockRifleBeam(event_args_t *args)
 	{
 		for (int i = 0; i < 4; i++)
 		{
-			float x = gEngfuncs.pfnRandomFloat(-0.1f, 0.1f) + ShockRifleBeamOffsets[i].x;
-			float y = gEngfuncs.pfnRandomFloat(-0.1f, 0.1f) + ShockRifleBeamOffsets[i].y;
 			float z = gEngfuncs.pfnRandomFloat(-0.1f, 0.1f) + ShockRifleBeamOffsets[i].z;
+			float y = gEngfuncs.pfnRandomFloat(-0.1f, 0.1f) + ShockRifleBeamOffsets[i].y;
+			float x = gEngfuncs.pfnRandomFloat(-0.1f, 0.1f) + ShockRifleBeamOffsets[i].x;
 			Vector direction = forward * x + right * y + up * z;
 
 			EV_FireAdjustedShockRifleBeam(origin, direction, 1024.0f, args->entindex, &traces[i], points[i]);

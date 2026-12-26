@@ -44,6 +44,7 @@ public:
 	float m_flNextAnimTime;
 	float m_flRechargeTime;
 	int   m_iFirePhase;
+	int   m_iUnused;	// never read or written
 };
 
 #endif

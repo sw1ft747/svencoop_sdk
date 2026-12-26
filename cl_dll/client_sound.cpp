@@ -408,7 +408,7 @@ bool CClient_SoundEngine::HasCriticalStatusResult(FMOD_RESULT result, char *mess
 #ifdef _WIN32
 	int answer = MessageBoxA(NULL, text, "FMOD Ex Critical Error", MB_SETFOREGROUND | MB_ICONWARNING | MB_YESNO);
 #else
-	int answer = UTIL_MessageBox(text, "FMOD Ex Critical Error", MSGBOX_ICONWARNING, MSGBOX_YESNO);
+	int answer = UTIL_MessageBox(text, "FMOD Ex Critical Error", MSGBOX_ICONERROR, MSGBOX_YESNO);
 #endif
 
 	if (answer == MSGBOX_IDNO)

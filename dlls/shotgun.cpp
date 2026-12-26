@@ -163,7 +163,7 @@ void CShotgun::ItemPostFrame( void )
 void CShotgun::PrimaryAttack( void )
 {
 	// don't fire underwater
-	if (m_hPlayer->pev->waterlevel == 3)
+	if (m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD)
 	{
 		PlayEmptySound( );
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.15;
@@ -214,7 +214,7 @@ void CShotgun::PrimaryAttack( void )
 void CShotgun::SecondaryAttack( void )
 {
 	// don't fire underwater
-	if (m_hPlayer->pev->waterlevel == 3)
+	if (m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD)
 	{
 		PlayEmptySound( );
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.15;

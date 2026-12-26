@@ -179,7 +179,7 @@ void CM249::PrimaryAttack( void )
 	m_iId = WEAPON_M249;
 
 	// don't fire underwater
-	if ( m_hPlayer->pev->waterlevel == 3 || m_iClip <= 0 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD || m_iClip <= 0 )
 	{
 		PlayEmptySound();
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.15;

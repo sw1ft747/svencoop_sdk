@@ -29,6 +29,13 @@ enum
 	SCHED_PITDRONE_RELOAD
 };
 
+#define PITDRONE_AE_SPIT		( 1 )
+#define PITDRONE_AE_BITE		( 2 )
+#define PITDRONE_AE_TAILWHIP	( 4 )
+#define PITDRONE_AE_HOP			( 5 )
+#define PITDRONE_AE_THROW		( 6 )
+#define PITDRONE_AE_RELOAD		( 7 )
+
 enum
 {
 	TASK_PITDRONE_HOPTURN = LAST_COMMON_TASK + 1
@@ -835,7 +842,7 @@ void CPitdrone::HandleAnimEvent( MonsterEvent_t *event )
 {
 	switch ( event->event )
 	{
-		case 1:
+		case PITDRONE_AE_SPIT:
 		{
 			if ( HasConditions( bits_COND_NO_AMMO_LOADED ) )
 				GetScheduleOfType( SCHED_PITDRONE_RELOAD );
@@ -886,7 +893,7 @@ void CPitdrone::HandleAnimEvent( MonsterEvent_t *event )
 			break;
 		}
 
-		case 2:
+		case PITDRONE_AE_BITE:
 		{
 			CBaseEntity *hurt = CheckTraceHullAttack( 50, (int) sk_pitdrone_dmg_bite.value, DMG_SLASH | DMG_ALWAYSGIB );
 
@@ -912,7 +919,7 @@ void CPitdrone::HandleAnimEvent( MonsterEvent_t *event )
 			break;
 		}
 
-		case 4:
+		case PITDRONE_AE_TAILWHIP:
 		{
 			int damageType = RANDOM_LONG( 0, 10 ) <= 5 ? DMG_SLASH | DMG_ALWAYSGIB : DMG_SLASH;
 			CBaseEntity *hurt = CheckTraceHullAttack( 50, (int) sk_pitdrone_dmg_whip.value, damageType );
@@ -935,15 +942,15 @@ void CPitdrone::HandleAnimEvent( MonsterEvent_t *event )
 			break;
 		}
 
-		case 5:
+		case PITDRONE_AE_HOP:
 			if ( pev->flags & FL_ONGROUND )
 				pev->flags -= FL_ONGROUND;
 			break;
 
-		case 6:
+		case PITDRONE_AE_THROW:
 			break;
 
-		case 7:
+		case PITDRONE_AE_RELOAD:
 			m_flAmmo = 6;
 			UpdateSpikeBodygroup();
 			ClearConditions( bits_COND_NO_AMMO_LOADED );

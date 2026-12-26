@@ -145,7 +145,6 @@ public:
 
 		// calculate the text size
 		Font *font = _dualImage->GetImage(0)->getFont();
-		_gap = 0;
 		for (const char *ch = text; *ch != 0; ch++)
 		{
 			int a, b, c;
@@ -160,7 +159,7 @@ public:
 	{
 		// strip any non-alnum characters from the end
 		char buf[512];
-		strcpy(buf, text);
+		UTIL_CopyString(buf, text, sizeof(buf));
 
 		int len = strlen(buf);
 		while (len && isspace(buf[--len]))

@@ -322,7 +322,7 @@ void CHoundeye :: HandleAnimEvent( MonsterEvent_t *pEvent )
 
 		case HOUND_AE_HOPBACK:
 			{
-				float flGravity = g_psv_gravity->value;
+				float flGravity = CVAR_GET_FLOAT( "sv_gravity" );
 
 				pev->flags &= ~FL_ONGROUND;
 
@@ -396,7 +396,7 @@ void CHoundeye :: Spawn()
 
 	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
 	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
+		SetUse( &CBaseMonster::FollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
 }
@@ -408,40 +408,43 @@ void CHoundeye :: Precache()
 {
 	CBaseEntity::Precache();
 
-	if ( CClassicMode::GetInstance()->IsEnabled() )
-		PRECACHE_MODEL( "models/hlclassic/houndeye.mdl" );
-	else
-		PRECACHE_MODEL( "models/houndeye.mdl" );
+	if ( !pev->model )
+	{
+		if ( CClassicMode::GetInstance()->IsEnabled() )
+			PrecacheModel_Intercept( this, "models/hlclassic/houndeye.mdl" );
+		else
+			PrecacheModel_Intercept( this, "models/houndeye.mdl" );
+	}
 
-	PRECACHE_SOUND("houndeye/he_alert1.wav");
-	PRECACHE_SOUND("houndeye/he_alert2.wav");
-	PRECACHE_SOUND("houndeye/he_alert3.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_alert1.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_alert2.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_alert3.wav");
 
-	PRECACHE_SOUND("houndeye/he_die1.wav");
-	PRECACHE_SOUND("houndeye/he_die2.wav");
-	PRECACHE_SOUND("houndeye/he_die3.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_die1.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_die2.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_die3.wav");
 
-	PRECACHE_SOUND("houndeye/he_idle1.wav");
-	PRECACHE_SOUND("houndeye/he_idle2.wav");
-	PRECACHE_SOUND("houndeye/he_idle3.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_idle1.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_idle2.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_idle3.wav");
 
-	PRECACHE_SOUND("houndeye/he_hunt1.wav");
-	PRECACHE_SOUND("houndeye/he_hunt2.wav");
-	PRECACHE_SOUND("houndeye/he_hunt3.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_hunt1.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_hunt2.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_hunt3.wav");
 
-	PRECACHE_SOUND("houndeye/he_pain1.wav");
-	PRECACHE_SOUND("houndeye/he_pain3.wav");
-	PRECACHE_SOUND("houndeye/he_pain4.wav");
-	PRECACHE_SOUND("houndeye/he_pain5.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_pain1.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_pain3.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_pain4.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_pain5.wav");
 
-	PRECACHE_SOUND("houndeye/he_attack1.wav");
-	PRECACHE_SOUND("houndeye/he_attack3.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_attack1.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_attack3.wav");
 
-	PRECACHE_SOUND("houndeye/he_blast1.wav");
-	PRECACHE_SOUND("houndeye/he_blast2.wav");
-	PRECACHE_SOUND("houndeye/he_blast3.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_blast1.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_blast2.wav");
+	PrecacheSound_Intercept( this, "houndeye/he_blast3.wav");
 
-	m_iSpriteTexture = PRECACHE_MODEL( "sprites/shockwave.spr" );
+	m_iSpriteTexture = PrecacheModel_Intercept( this, "sprites/shockwave.spr" );
 }	
 
 //=========================================================
@@ -732,8 +735,6 @@ void CHoundeye :: SonicAttack ( void )
 //=========================================================
 void CHoundeye :: StartTask ( Task_t *pTask )
 {
-	m_iTaskStatus = TASKSTATUS_RUNNING;
-
 	switch ( pTask->iTask )
 	{
 	case TASK_HOUND_FALL_ASLEEP:

@@ -131,6 +131,8 @@ const char *CShockRifle::GetPickupSound( void )
 
 bool CShockRifle::Deploy( void )
 {
+	m_hPlayer->m_fGrappleFired = false;
+
 	return DefaultDeploy( GetV_Model( "models/v_shock.mdl" ), GetP_Model( "models/p_shock.mdl" ), SHOCKRIFLE_DRAW, "bow" );
 }
 
@@ -153,7 +155,7 @@ void CShockRifle::PrimaryAttack( void )
 	if ( m_fInAttack )
 		EndBeamAttack();
 
-	if ( m_hPlayer->pev->waterlevel == 3 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD )
 	{
 		// discharges the whole battery under water
 		UseAmmo( SHOCKRIFLE_WATER_DISCHARGE );

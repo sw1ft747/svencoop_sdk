@@ -284,9 +284,11 @@ void CMediaSelect::SetTime(const char *text)
 
 void CMediaSelect::SetFill(float fill)
 {
-	double value = fminf(25.0f, fill);
-
-	m_flFill = value >= 0 ? (float)value : 0;
+	// Only whole steps get through
+	if (fill >= 25.0f)
+		m_flFill = 25.0f;
+	else
+		m_flFill = V_max(0, (int)fill);
 }
 
 void CMediaSelect::UpdateTime(void)

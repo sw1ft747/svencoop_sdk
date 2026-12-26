@@ -144,8 +144,10 @@ void EV_TE_StickyGibHitCallback(TEMPENTITY *ent, pmtrace_t *trace)
 {
 	float speed = ent->entity.baseline.origin.Length();
 
-	if (speed < 100)
+	if (speed <= 100)
 		speed = 100;
+	else
+		speed = (int)speed;
 
 	if (ent->entity.baseline.fuser1 >= 5)
 		EV_HLDM_DecalBlood(trace, ent->entity.baseline.iuser2);
@@ -646,8 +648,35 @@ void EV_HLDM_FireBullets( int idx, float *forward, float *right, float *up, int 
 void EV_StandardFireBullets(int idx, float *forward, float *right, float *up, int shots,
 	float *src, float *aim, float *spread, float distance, int bulletType, int tracerFrequency)
 {
-	EV_HLDM_FireBullets(idx, forward, right, up, shots, src, aim, spread, distance,
-		bulletType, tracerFrequency, &tracerCount[idx - 1]);
+	Vector rightVector(right);
+
+	for (int shot = 0; shot < shots; shot++)
+	{
+		float x, y;
+
+		do
+		{
+			float first = gEngfuncs.pfnRandomFloat(-0.5f, 0.5f);
+
+			x = gEngfuncs.pfnRandomFloat(-0.5f, 0.5f) + first;
+			first = gEngfuncs.pfnRandomFloat(-0.5f, 0.5f);
+			y = gEngfuncs.pfnRandomFloat(-0.5f, 0.5f) + first;
+		} while (x * x + y * y > 1);
+
+		Vector end = Vector(src) + (rightVector * (x * spread[0]) +
+			Vector(aim) + Vector(up) * (y * spread[1])) * distance;
+		pmtrace_t trace = *gEngfuncs.PM_TraceLine(src, end, PM_TRACELINE_PHYSENTSONLY, 8, idx);
+
+		EV_HLDM_CheckTracer(idx, src, trace.endpos, forward, right, bulletType, tracerFrequency, tracerCount);
+
+		if (trace.fraction != 1)
+		{
+			if (bulletType != BULLET_PLAYER_BUCKSHOT)
+				EV_HLDM_PlayTextureSound(idx, &trace, src, end, bulletType);
+
+			EV_HLDM_DecalGunshot(&trace, bulletType);
+		}
+	}
 }
 
 void TE_FireBullet(Vector vecSrc, Vector vecDir, int iShots, Vector vecSpread, int iTracerFreq, int iEntity)

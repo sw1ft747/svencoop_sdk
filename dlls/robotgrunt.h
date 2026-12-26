@@ -6,10 +6,6 @@
 class CRobotGrunt : public CSquadMonster
 {
 public:
-	void KeyValue( KeyValueData *pkvd );
-
-	string_t m_iszTargetOnDeath;
-
 	void Spawn( void );
 	void Precache( void );
 	void SetupFriendly( void );
@@ -66,6 +62,7 @@ private:
 
 	float  m_flNextGrenadeCheck;
 	float  m_flNextPainTime;
+	int    m_iUnknown668;
 	Vector m_vecTossVelocity;
 
 	bool m_fThrowGrenade;
@@ -80,6 +77,7 @@ private:
 	int m_iComputerGibs;
 
 	float m_flDeathTime;
+	int   m_iUnknown698;
 	float m_flSparkTime;
 	float m_flShockEndTime;
 	float m_flNextGlow;

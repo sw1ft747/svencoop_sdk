@@ -82,6 +82,7 @@ private:
 	float m_flSpawnAttackTime;
 	float m_flNextShot;
 
+	int m_iUnknown680;
 	EHANDLE m_hMinigun;
 	Vector	m_vecSuppressionTarget;
 	Vector	m_vecGunReference;
@@ -96,6 +97,8 @@ private:
 	Vector	m_vecGunOffset;
 	Vector	m_vecGunAngles;
 	float	m_flNextFlinch;
+	int		m_iUnknown6D8;
+	int		m_iUnknown6DC;
 
 	bool m_fStanding;
 	bool m_fHasPistolSequence;

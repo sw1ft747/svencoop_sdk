@@ -353,7 +353,7 @@ void CGrenade::SlideTouch( CBaseEntity *pOther )
 
 	// pev->avelocity = Vector (300, 300, 300);
 
-	if ( ( pev->flags & FL_ONGROUND ) && gpGlobals->time >= m_flNextFriction )
+	if ( ( pev->flags & FL_ONGROUND ) && gpGlobals->time > m_flNextFriction )
 	{
 		// add a bit of static friction
 		pev->velocity = pev->velocity * 0.95;
@@ -419,7 +419,7 @@ void CGrenade :: TumbleThink( void )
 				ResetSequenceInfo();
 			}
 
-			pev->angles = UTIL_VecToAngles( pev->origin );
+			pev->angles = UTIL_VecToAngles( pev->velocity );
 		}
 	}
 	else if ( pev->sequence != 4 )
@@ -531,7 +531,7 @@ CGrenade *CGrenade::ShootBananaCluster( entvars_t *pevOwner, Vector vecStart, Ve
 	grenade->pev->sequence = RANDOM_LONG( 3, 6 );
 	grenade->SetTouch( &CGrenade::BounceTouch );
 	grenade->SetThink( &CGrenade::ClusterThink );
-	grenade->pev->nextthink = gpGlobals->time + 1.2f;
+	grenade->pev->nextthink = gpGlobals->time + 1.2;
 
 	return grenade;
 }
@@ -546,11 +546,11 @@ void CGrenade::ClusterThink( void )
 	{
 		for ( int i = 0; i < 5; ++i )
 		{
+			float speed = RANDOM_FLOAT( 300, 700 );
 			float z = RANDOM_FLOAT( 2, 10 );
 			float y = RANDOM_FLOAT( -1, 1 );
 			float x = RANDOM_FLOAT( -1, 1 );
 			Vector direction = Vector( x, y, z ).Normalize();
-			float speed = RANDOM_FLOAT( 300, 700 );
 			float offsetY = RANDOM_FLOAT( -8, 8 );
 			float offsetX = RANDOM_FLOAT( -8, 8 );
 			Vector origin = pev->origin + Vector( offsetX, offsetY, 0 );
@@ -623,7 +623,7 @@ CGrenade * CGrenade:: ShootTimed( entvars_t *pevOwner, Vector vecStart, Vector v
 	grenade->SetTouch( &CGrenade::BounceTouch );
 	grenade->pev->dmgtime = gpGlobals->time + time;
 	grenade->SetThink( &CGrenade::TumbleThink );
-	grenade->pev->nextthink = gpGlobals->time + 0.1f;
+	grenade->pev->nextthink = gpGlobals->time + 0.1;
 
 	if ( time < 0.1f )
 	{

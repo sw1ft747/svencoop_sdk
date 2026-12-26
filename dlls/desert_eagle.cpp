@@ -85,7 +85,7 @@ void CDesertEagle::Spawn( void )
 	pev->classname = MAKE_STRING( "weapon_eagle" );
 
 	m_iDefaultAmmo = EAGLE_DEFAULT_GIVE;
-	m_iId = WEAPON_EAGLE;
+	m_iId = WEAPON_DESERT_EAGLE;
 	m_flCustomDmg = pev->dmg;
 	m_fInZoom = false;
 	m_fLaserOn = TRUE;
@@ -147,7 +147,7 @@ bool CDesertEagle::GetItemInfo( ItemInfo *p )
 	p->iFlags = 0;
 	p->iSlot = 1;
 	p->iPosition = 2;
-	p->iId = m_iId = WEAPON_EAGLE;
+	p->iId = m_iId = WEAPON_DESERT_EAGLE;
 	p->iWeight = EAGLE_WEIGHT;
 
 	return true;
@@ -166,7 +166,7 @@ bool CDesertEagle::AddToPlayer( CBasePlayer *pPlayer )
 
 void CDesertEagle::PrimaryAttack( void )
 {
-	if ( m_hPlayer->pev->waterlevel == 3 || m_iClip <= 0 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD || m_iClip <= 0 )
 	{
 		PlayEmptySound();
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.3;

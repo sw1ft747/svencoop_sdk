@@ -288,7 +288,6 @@ CBaseEntity *ClientCreateEntityByClassname( CBasePlayer *player, const char *cla
 #define STUCK_SEARCH_LIMIT         48
 #define STUCK_SEARCH_TRIES         64
 #define NODE_PATH_CAPS             832
-#define GIB_NOPENALTY              3
 #define INVENTORY_WEIGHT_LIMIT     100.0f
 
 extern bool g_iActiveIdle;

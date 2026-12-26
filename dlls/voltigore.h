@@ -57,6 +57,7 @@ private:
 	float m_flNextSpitTime;
 
 	// unsaved beam and death state
+	int     m_iUnused; // never read or written
 	bool    m_fDeathBeams;
 	int     m_iSpitSprite;
 	float   m_flDeathTime;
@@ -96,6 +97,7 @@ public:
 
 	int TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType );
 	void TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType );
+	void IdleSound( void ) {}
 	void PainSound( void );
 	void AlertSound( void );
 	void DeathSound( void );
@@ -115,6 +117,7 @@ private:
 	float m_flNextSpitTime;
 
 	int m_iSpriteBrightness; // range scheduling writes 255
+	int m_iUnused; // never read or written
 };
 
 #endif

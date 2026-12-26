@@ -1,6 +1,14 @@
 #ifndef CBASEPHYSICSOBJECT_H
 #define CBASEPHYSICSOBJECT_H
 
+// m_iBounceMaterial, picks the bounce sound
+#define BOUNCE_MATERIAL_NONE	0
+#define BOUNCE_MATERIAL_METAL	1
+#define BOUNCE_MATERIAL_FLESH	2
+#define BOUNCE_MATERIAL_GLASS	3
+#define BOUNCE_MATERIAL_WOOD	4
+#define BOUNCE_MATERIAL_WEAPON	5
+
 class CBasePhysicsObject : public CBaseAnimating
 {
 public:

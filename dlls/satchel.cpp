@@ -48,6 +48,12 @@ enum satchel_e {
 	SATCHEL_DROP
 };
 
+enum satchel_charge_e {
+	SATCHEL_IDLE = 0,
+	SATCHEL_READY,
+	SATCHEL_RELOAD
+};
+
 enum satchel_radio_e {
 	SATCHEL_RADIO_IDLE1 = 0,
 	SATCHEL_RADIO_FIDGET1,
@@ -194,7 +200,7 @@ void CSatchelCharge :: SatchelThink( void )
 		return;
 	}
 
-	if (pev->waterlevel == 3)
+	if (pev->waterlevel == WATERLEVEL_HEAD)
 	{
 		pev->flags &= ~FL_ONGROUND;
 		pev->movetype = MOVETYPE_FLY;
@@ -202,7 +208,7 @@ void CSatchelCharge :: SatchelThink( void )
 		pev->avelocity = pev->avelocity * 0.9;
 		pev->velocity.z += 8;
 	}
-	else if (pev->waterlevel == 0)
+	else if (pev->waterlevel == WATERLEVEL_DRY)
 	{
 		pev->movetype = MOVETYPE_BOUNCE;
 	}
@@ -299,7 +305,7 @@ bool CSatchel::AddDuplicate( CBasePlayerItem *pOriginal )
 
 	bool ownPickup = WasDeployed( this, pOriginal->m_hPlayer );
 
-	if ( satchel->m_chargeReady != 0 && !ownPickup )
+	if ( satchel->m_chargeReady != SATCHEL_IDLE && !ownPickup )
 		return FALSE;
 
 	if ( ownPickup && satchel->m_hPlayer )
@@ -316,7 +322,7 @@ bool CSatchel::AddDuplicate( CBasePlayerItem *pOriginal )
 
 		if ( count <= 1 )
 		{
-			satchel->m_chargeReady = 0;
+			satchel->m_chargeReady = SATCHEL_IDLE;
 
 			if ( player->m_pActiveItem && player->m_pActiveItem->m_iId == WEAPON_SATCHEL )
 			{
@@ -338,7 +344,7 @@ bool CSatchel::AddDuplicate( CBasePlayerItem *pOriginal )
 //=========================================================
 bool CSatchel::AddToPlayer( CBasePlayer *pPlayer )
 {
-	m_chargeReady = 0;
+	m_chargeReady = SATCHEL_IDLE;
 	return CBasePlayerWeapon::AddToPlayer( pPlayer );
 }
 
@@ -393,22 +399,22 @@ bool CSatchel::GetItemInfo(ItemInfo *p)
 //=========================================================
 bool CSatchel::IsUseable( void )
 {
-	return m_hPlayer->m_rgAmmo[ PrimaryAmmoIndex() ] > 0 || m_chargeReady != 0;
+	return m_hPlayer->m_rgAmmo[ PrimaryAmmoIndex() ] > 0 || m_chargeReady != SATCHEL_IDLE;
 }
 
 bool CSatchel::CanDeploy( void )
 {
-	return m_hPlayer->m_rgAmmo[ PrimaryAmmoIndex() ] > 0 || m_chargeReady != 0;
+	return m_hPlayer->m_rgAmmo[ PrimaryAmmoIndex() ] > 0 || m_chargeReady != SATCHEL_IDLE;
 }
 
 bool CSatchel::Deploy( void )
 {
-	if ( m_chargeReady == 2 )
-		m_chargeReady = 0;
+	if ( m_chargeReady == SATCHEL_RELOAD )
+		m_chargeReady = SATCHEL_IDLE;
 
 	bool classic = SatchelClassicMode();
 
-	if ( m_chargeReady == 0 )
+	if ( m_chargeReady == SATCHEL_IDLE )
 	{
 		SetV_Model( GetV_Model( classic ? "models/hlclassic/v_satchel.mdl" : "models/v_satchel.mdl" ) );
 		SetP_Model( GetP_Model( classic ? "models/hlclassic/p_satchel.mdl" : "models/p_satchel.mdl" ) );
@@ -435,7 +441,7 @@ void CSatchel::Holster( int skiplocal /* = 0 */ )
 	PLAYBACK_EVENT_FULL( FEV_NOTHOST, m_hPlayer->edict(), g_evWeaponCustom, 0.0, (float *) &g_vecZero, (float *) &g_vecZero,
 	                     7.0, 1.0, WEAPONCUSTOM_SOUND, CHAN_WEAPON, 0, 0 );
 
-	if ( !m_hPlayer->m_rgAmmo[m_iPrimaryAmmoType] && ( m_chargeReady == 0 || m_chargeReady == 2 ) )
+	if ( !m_hPlayer->m_rgAmmo[m_iPrimaryAmmoType] && ( m_chargeReady == SATCHEL_IDLE || m_chargeReady == SATCHEL_RELOAD ) )
 	{
 		SetThink( &CSatchel::DestroyItem );
 		pev->nextthink = UTIL_WeaponTimeBase() + 0.1;
@@ -446,13 +452,13 @@ void CSatchel::Holster( int skiplocal /* = 0 */ )
 
 void CSatchel::PrimaryAttack( void )
 {
-	if ( m_chargeReady == 0 )
+	if ( m_chargeReady == SATCHEL_IDLE )
 	{
 		Throw( );
 		return;
 	}
 
-	if ( m_chargeReady != 1 )
+	if ( m_chargeReady != SATCHEL_READY )
 		return;
 
 	SendWeaponAnim( SATCHEL_RADIO_FIRE );
@@ -464,11 +470,11 @@ void CSatchel::PrimaryAttack( void )
 			if (FClassnameIs( pSatchel->pev, "monster_satchel") && pSatchel->pev->owner == m_hPlayer->edict() )
 				{
 					pSatchel->Use( m_hPlayer, m_hPlayer, USE_ON, 0 );
-					m_chargeReady = 2;
+					m_chargeReady = SATCHEL_RELOAD;
 				}
 			}
 
-	m_chargeReady = 2;
+	m_chargeReady = SATCHEL_RELOAD;
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.5;
 		m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.5;
 		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 0.5;
@@ -476,7 +482,7 @@ void CSatchel::PrimaryAttack( void )
 
 void CSatchel::SecondaryAttack( void )
 {
-	if ( m_chargeReady != 2 )
+	if ( m_chargeReady != SATCHEL_RELOAD )
 	{
 		Throw( );
 	}
@@ -509,7 +515,7 @@ void CSatchel::Throw( void )
 		// player "shoot" animation
 		m_hPlayer->SetAnimation( PLAYER_ATTACK1 );
 
-		m_chargeReady = 1;
+		m_chargeReady = SATCHEL_READY;
 	--m_hPlayer->m_rgAmmo[m_iPrimaryAmmoType];
 
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 1.0;
@@ -524,19 +530,19 @@ void CSatchel::WeaponIdle( void )
 
 	switch( m_chargeReady )
 	{
-	case 0:
+	case SATCHEL_IDLE:
 		SendWeaponAnim( SATCHEL_FIDGET1 );
 		strncpy( m_hPlayer->m_szAnimExtention, "trip", sizeof( m_hPlayer->m_szAnimExtention ) );
 		break;
-	case 1:
+	case SATCHEL_READY:
 		SendWeaponAnim( SATCHEL_RADIO_FIDGET1 );
 		strncpy( m_hPlayer->m_szAnimExtention, "hive", sizeof( m_hPlayer->m_szAnimExtention ) );
 		break;
-	case 2:
+	case SATCHEL_RELOAD:
 	{
 		if ( !m_hPlayer->m_rgAmmo[m_iPrimaryAmmoType] )
 		{
-			m_chargeReady = 0;
+			m_chargeReady = SATCHEL_IDLE;
 			RetireWeapon();
 			return;
 		}
@@ -549,7 +555,7 @@ void CSatchel::WeaponIdle( void )
 		strncpy( m_hPlayer->m_szAnimExtention, "trip", sizeof( m_hPlayer->m_szAnimExtention ) );
 
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.5;
-		m_chargeReady = 0;
+		m_chargeReady = SATCHEL_IDLE;
 		m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.5;
 		break;
 	}

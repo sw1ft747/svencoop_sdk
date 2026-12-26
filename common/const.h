@@ -69,6 +69,7 @@
 #define WALKMOVE_CHECKONLY	2 // move, but don't touch triggers
 
 // edict->movetype values
+#define MOVETYPE_NONE_EXPLICIT	-1		// never moves (forced by map)
 #define	MOVETYPE_NONE			0		// never moves
 //#define	MOVETYPE_ANGLENOCLIP	1
 //#define	MOVETYPE_ANGLECLIP		2
@@ -87,11 +88,23 @@
 // edict->solid values
 // NOTE: Some movetypes will cause collisions independent of SOLID_NOT/SOLID_TRIGGER when the entity moves
 // SOLID only effects OTHER entities colliding with this one when they move - UGH!
+#define SOLID_NOT_EXPLICIT		-1		// no interaction with other objects (forced by map)
 #define	SOLID_NOT				0		// no interaction with other objects
 #define	SOLID_TRIGGER			1		// touch on edge, but not blocking
 #define	SOLID_BBOX				2		// touch on edge, block
 #define	SOLID_SLIDEBOX			3		// touch on edge, but not an onground
 #define	SOLID_BSP				4		// bsp clip, touch on edge, block
+
+// entvars_t::waterlevel values
+#define WATERLEVEL_DRY			0 // not in water
+#define WATERLEVEL_FEET			1 // feet underwater
+#define WATERLEVEL_WAIST		2 // waist underwater
+#define WATERLEVEL_HEAD			3 // completely submerged
+
+// entvars_t::fixangle modes
+#define FAM_NOTHING				0 // do nothing
+#define FAM_FORCEVIEWANGLES		1 // force view angles to pev->angles
+#define FAM_ADDAVELOCITY		2 // add pev->avelocity to the view angles
 
 // edict->deadflag values
 #define	DEAD_NO					0 // alive
@@ -113,8 +126,8 @@
 #define EF_NOINTERP				32	// don't interpolate the next frame
 #define EF_LIGHT				64	// rocket flare glow sprite
 #define EF_NODRAW				128	// don't draw entity
-#define EF_NIGHTVISION			256 // player nightvision
-#define EF_SNIPERLASER			512 // sniper laser effect
+#define EF_NOANIMTEXTURES		256	// Sven Co-op: don't animate brush entity textures
+#define EF_FRAMEANIMTEXTURES	512	// Sven Co-op: pev->frame sets the texture of a brush entity
 #define EF_FIBERCAMERA			1024// fiber camera
 #define EF_SPRITE_CUSTOM_VP		1024// Sven Co-op: curstate.sequence carries a sprite orientation
 #define EF_NODECALS				2048// Sven Co-op: don't draw decals on this entity

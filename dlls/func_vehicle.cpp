@@ -95,10 +95,10 @@ void CFuncVehicle::Precache( void )
 			break;
 	}
 
-	PRECACHE_SOUND( (char *) sound );
+	PrecacheSound_Intercept( this, sound );
 	pev->noise = MAKE_STRING( sound );
-	PRECACHE_SOUND( "plats/vehicle_brake1.wav" );
-	PRECACHE_SOUND( "plats/vehicle_start1.wav" );
+	PrecacheSound_Intercept( this, "plats/vehicle_brake1.wav" );
+	PrecacheSound_Intercept( this, "plats/vehicle_start1.wav" );
 	m_usAdjustPitch = PRECACHE_EVENT( 1, "events/vehicle.sc" );
 }
 
@@ -327,7 +327,7 @@ void CFuncVehicle::UpdateSound( void )
 
 void CFuncVehicle::Find( void )
 {
-	m_ppath = (CPathTrack *) UTIL_FindEntityByTargetname( NULL, STRING( pev->target ) );
+	m_ppath = CPathTrack::Instance( FIND_ENTITY_BY_TARGETNAME( NULL, STRING( pev->target ) ) );
 
 	if ( !m_ppath )
 		return;
@@ -494,7 +494,7 @@ void CFuncVehicle::TerrainFollowing( void )
 	TraceResult trace;
 	Vector end = pev->origin - Vector( 0, 0, m_height + 48.0f );
 
-	UTIL_TraceLine( pev->origin, end, ignore_monsters, edict(), &trace );
+	UTIL_TraceLine( pev->origin, end, ignore_monsters, dont_ignore_glass, edict(), &trace );
 
 	if ( trace.flFraction == 1.0f )
 	{
@@ -524,7 +524,7 @@ void CFuncVehicle::CollisionDetection( void )
 			start = probe == 0 ? m_vecBackLeft : ( probe == 1 ? m_vecBackRight : m_vecBack );
 
 		end = forward ? start - gpGlobals->v_forward * 16.0f : start + gpGlobals->v_forward * 16.0f;
-		UTIL_TraceLine( start, end, forward && probe == 0 ? dont_ignore_monsters : ignore_monsters, edict(), &trace );
+		UTIL_TraceLine( start, end, forward && probe == 0 ? dont_ignore_monsters : ignore_monsters, dont_ignore_glass, edict(), &trace );
 
 		if ( trace.flFraction != 1.0f )
 			break;
@@ -577,7 +577,7 @@ void CFuncVehicle::CheckTurning( void )
 			end = pev->speed > 0.0f ? start + gpGlobals->v_right * 16.0f : start - gpGlobals->v_right * 16.0f;
 		}
 
-		UTIL_TraceLine( start, end, ignore_monsters, edict(), &trace );
+		UTIL_TraceLine( start, end, ignore_monsters, dont_ignore_glass, edict(), &trace );
 
 		if ( trace.flFraction != 1.0f )
 			m_iTurnAngle = left ? 1 : -1;
@@ -625,7 +625,7 @@ void CFuncVehicle::CheckTurning( void )
 
 void FixVehicleAngles( Vector &angles )
 {
-	for ( int i = 0; i < 2; i++ )
+	for ( int i = 0; i < 3; i++ )
 	{
 		while ( angles[i] < 0.0f )
 			angles[i] += 360.0f;
@@ -771,17 +771,24 @@ void CFuncVehicleControls::Spawn( void )
 
 void CFuncVehicleControls::Find( void )
 {
-	CBaseEntity *entity = NULL;
+	edict_t *target = NULL;
 
-	while ( ( entity = UTIL_FindEntityByTargetname( entity, STRING( pev->target ) ) ) != NULL )
+	do
 	{
-		if ( FClassnameIs( entity->pev, "func_vehicle" ) )
-		{
-			( (CFuncVehicle *) entity )->SetControls( pev );
-			UTIL_Remove( this );
-			return;
-		}
+		target = FIND_ENTITY_BY_TARGETNAME( target, STRING( pev->target ) );
+	}
+	while ( target && !target->free && !FNullEnt( target ) && !FClassnameIs( target, "func_vehicle" ) );
+
+	if ( !target || target->free || FNullEnt( target ) )
+	{
+		ALERT( at_console, "No vehicle %s\n", STRING( pev->target ) );
+		return;
 	}
 
-	ALERT( at_console, "No vehicle %s\n", STRING( pev->target ) );
+	CFuncVehicle *vehicle = (CFuncVehicle *) CBaseEntity::Instance( target );
+
+	if ( vehicle )
+		vehicle->SetControls( pev );
+
+	UTIL_Remove( this );
 }

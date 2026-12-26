@@ -283,7 +283,7 @@ void CRpgRocket :: FollowThink( void  )
 	if (gpGlobals->time - m_flIgniteTime < 1.0)
 	{
 		pev->velocity = pev->velocity * 0.2 + vecTarget * (flSpeed * 0.8 + 400);
-		if (pev->waterlevel == 3)
+		if (pev->waterlevel == WATERLEVEL_HEAD)
 		{
 			// go slow underwater
 			if (pev->velocity.Length() > 400 )
@@ -309,7 +309,7 @@ void CRpgRocket :: FollowThink( void  )
 				SND_STOP, PITCH_NORM, 0, false, g_vecZero );
 		}
 		pev->velocity = pev->velocity * 0.2 + vecTarget * flSpeed * 0.798;
-		if (pev->waterlevel == 0 && pev->velocity.Length() < 1500)
+		if (pev->waterlevel == WATERLEVEL_DRY && pev->velocity.Length() < 1500)
 		{
 			CRpg *launcher = (CRpg *) (CBaseEntity *) m_hLauncher;
 

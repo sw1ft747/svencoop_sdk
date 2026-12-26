@@ -33,6 +33,8 @@
 #include	"func_break.h"
 #include	"gargantua.h"
 #include	"TypedEntityHandle.h"
+#include	"player.h"
+#include	"CClassicMode.h"
 
 //=========================================================
 // Gargantua Monster
@@ -65,7 +67,6 @@ const float GARG_ATTACKDIST = 80.0;
 
 #define STOMP_SPRITE_COUNT			10
 
-int gStompSprite = 0, gGargGibModel = 0;
 void SpawnExplosion( entvars_t *pevOwner, Vector center, float randomRange, float time, int magnitude );
 
 class CSmoker;
@@ -235,8 +236,18 @@ public:
 	BOOL CheckRangeAttack1( float flDot, float flDist );		// Stomp attack
 	void SetObjectCollisionBox( void )
 	{
-		pev->absmin = pev->origin + Vector( -80, -80, 0 );
-		pev->absmax = pev->origin + Vector( 80, 80, 214 );
+		Vector mins( -80, -80, 0 ), maxs( 80, 80, 214 );
+
+		if ( !( pev->spawnflags & SF_MONSTER_NO_MODEL_BOX ) && m_fCustomModel )
+		{
+			mins = g_vecZero;
+			maxs = g_vecZero;
+			ExtractBbox( 1, mins, maxs );
+			mins.z = 0;
+		}
+
+		pev->absmin = pev->origin + mins * pev->scale;
+		pev->absmax = pev->origin + maxs * pev->scale;
 	}
 
 	Schedule_t *GetScheduleOfType( int Type );
@@ -248,7 +259,7 @@ public:
 	void Killed( entvars_t *pevAttacker, int iGib );
 	void DeathEffect( void );
 
-	void CreateEye( void );
+	CSprite *CreateEye( void );
 	void EyeOff( void );
 	void EyeOn( int level );
 	void EyeUpdate( void );
@@ -273,7 +284,6 @@ private:
 	static const char *pAttackHitSounds[];
 	static const char *pBeamAttackSounds[];
 	static const char *pAttackMissSounds[];
-	static const char *pRicSounds[];
 	static const char *pFootSounds[];
 	static const char *pIdleSounds[];
 	static const char *pAlertSounds[];
@@ -299,6 +309,7 @@ private:
 	float					m_flameY;
 	float					m_flEnemyLockTime;
 	int						m_iBiteBloodColor;
+	int						m_iGibModel;
 };
 
 LINK_ENTITY_TO_CLASS( monster_gargantua, CGargantua );
@@ -345,22 +356,6 @@ const char *CGargantua::pAttackMissSounds[] =
 {
 	"zombie/claw_miss1.wav",
 	"zombie/claw_miss2.wav",
-};
-
-const char *CGargantua::pRicSounds[] = 
-{
-#if 0
-	"weapons/ric1.wav",
-	"weapons/ric2.wav",
-	"weapons/ric3.wav",
-	"weapons/ric4.wav",
-	"weapons/ric5.wav",
-#else
-	"debris/metal4.wav",
-	"debris/metal6.wav",
-	"weapons/ric4.wav",
-	"weapons/ric5.wav",
-#endif
 };
 
 const char *CGargantua::pFootSounds[] = 
@@ -503,7 +498,7 @@ DEFINE_CUSTOM_SCHEDULES( CGargantua )
 IMPLEMENT_CUSTOM_SCHEDULES( CGargantua, CBaseMonster );
 
 
-void CGargantua::CreateEye( void )
+CSprite *CGargantua::CreateEye( void )
 {
 	CSprite *eye = CSprite::SpriteCreate( GARG_EYE_SPRITE_NAME, pev->origin, FALSE );
 
@@ -511,16 +506,18 @@ void CGargantua::CreateEye( void )
 	eye->SetColor( IsPlayerAlly() ? 0 : 255, IsPlayerAlly() ? 255 : 0, 0 );
 	eye->SetAttachment( edict(), 1 );
 	eye->pev->scale = pev->scale;
-	m_hEyeGlow = eye;
-
-	if ( m_hEyeGlow )
-		m_hEyeGlow->pev->renderamt = m_flEyeAmount;
+	return eye;
 }
 
 void CGargantua::EyeOn( int level )
 {
 	if ( !m_hEyeGlow )
-		CreateEye();
+	{
+		m_hEyeGlow = CreateEye();
+
+		if ( m_hEyeGlow )
+			m_hEyeGlow->pev->renderamt = m_flEyeAmount;
+	}
 
 	m_eyeBrightness = level;
 }
@@ -716,7 +713,9 @@ void CGargantua :: FlameDamage( Vector vecStart, Vector vecEnd, entvars_t *pevIn
 	// iterate on all entities in the vicinity.
 	while ((pEntity = UTIL_FindEntityInSphere( pEntity, vecMid, searchRadius )) != NULL)
 	{
-		if ( pEntity->pev->takedamage != DAMAGE_NO && IRelationship( pEntity ) > R_NO )
+		int iRelationship = IRelationship( pEntity );
+
+		if ( pEntity->pev->takedamage != DAMAGE_NO && iRelationship > R_NO )
 		{
 			vecSpot = pEntity->BodyTarget( vecMid );
 
@@ -908,8 +907,13 @@ void CGargantua :: Spawn()
 	Precache( );
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/garg.mdl");
-	UTIL_SetSize( pev, Vector( -32, -32, 0 ), Vector( 32, 32, 64 ) );
+	{
+		if ( CClassicMode::GetInstance()->IsEnabled() )
+			SET_MODEL( ENT(pev), "models/hlclassic/garg.mdl" );
+		else
+			SET_MODEL( ENT(pev), "models/garg.mdl" );
+	}
+	UTIL_SetSize( pev, Vector( -32, -32, 0 ), Vector( 32, 32, 214 ) );
 
 	pev->solid			= SOLID_SLIDEBOX;
 	pev->movetype		= MOVETYPE_STEP;
@@ -928,15 +932,16 @@ void CGargantua :: Spawn()
 
 	MonsterInit();
 
-	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
-	{
-		SetUse( &CBaseMonster::CallFollowerPlayerUse );
-		m_fCanPlayerFollow = true;
-	}
 	EyeOff();
 	m_seeTime = gpGlobals->time + 5;
 	m_flameTime = gpGlobals->time + 2;
 	m_iBiteBloodColor = BLOOD_COLOR_RED;
+
+	if ( m_fPlayerAlly && !( pev->spawnflags & SF_MONSTER_PREDISASTER ) )
+	{
+		SetUse( &CBaseMonster::FollowerPlayerUse );
+		m_fCanPlayerFollow = true;
+	}
 }
 
 
@@ -949,56 +954,58 @@ void CGargantua :: Precache()
 
 	CBaseEntity::Precache();
 
-	UTIL_PrecacheModel( this, "models/garg.mdl");
-	UTIL_PrecacheModel( this, GARG_EYE_SPRITE_NAME );
-	UTIL_PrecacheModel( this, GARG_BEAM_SPRITE_NAME );
-	UTIL_PrecacheModel( this, GARG_BEAM_SPRITE2 );
-	gStompSprite = UTIL_PrecacheModel( this, GARG_STOMP_SPRITE_NAME );
-	gGargGibModel = UTIL_PrecacheModel( this, GARG_GIB_MODEL );
-	PRECACHE_SOUND( GARG_STOMP_BUZZ_SOUND );
-	PRECACHE_SOUND( "bullchicken/bc_bite3.wav" );
-	PRECACHE_SOUND( "barnacle/bcl_chew1.wav" );
-	PRECACHE_SOUND( "tentacle/te_roar1.wav" );
+	if ( !pev->model )
+	{
+		if ( CClassicMode::GetInstance()->IsEnabled() )
+			PrecacheModel_Intercept( this, "models/hlclassic/garg.mdl" );
+		else
+			PrecacheModel_Intercept( this, "models/garg.mdl" );
+	}
+
+	PrecacheModel_Intercept( this, GARG_EYE_SPRITE_NAME );
+	PrecacheModel_Intercept( this, GARG_BEAM_SPRITE_NAME );
+	PrecacheModel_Intercept( this, GARG_BEAM_SPRITE2 );
+	PrecacheModel_Intercept( this, GARG_STOMP_SPRITE_NAME );
+	m_iGibModel = PrecacheModel_Intercept( this, GARG_GIB_MODEL );
+	PrecacheSound_Intercept( this, GARG_STOMP_BUZZ_SOUND );
+	PrecacheSound_Intercept( this, "bullchicken/bc_bite3.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_chew1.wav" );
+	PrecacheSound_Intercept( this, "tentacle/te_roar1.wav" );
 
 	for ( i = 0; i < ARRAYSIZE( pAttackHitSounds ); i++ )
-		PRECACHE_SOUND((char *)pAttackHitSounds[i]);
+		PrecacheSound_Intercept( this, pAttackHitSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( pBeamAttackSounds ); i++ )
-		PRECACHE_SOUND((char *)pBeamAttackSounds[i]);
+		PrecacheSound_Intercept( this, pBeamAttackSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( pAttackMissSounds ); i++ )
-		PRECACHE_SOUND((char *)pAttackMissSounds[i]);
-
-	for ( i = 0; i < ARRAYSIZE( pRicSounds ); i++ )
-		PRECACHE_SOUND((char *)pRicSounds[i]);
+		PrecacheSound_Intercept( this, pAttackMissSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( pFootSounds ); i++ )
-		PRECACHE_SOUND((char *)pFootSounds[i]);
+		PrecacheSound_Intercept( this, pFootSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( pIdleSounds ); i++ )
-		PRECACHE_SOUND((char *)pIdleSounds[i]);
+		PrecacheSound_Intercept( this, pIdleSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( pAlertSounds ); i++ )
-		PRECACHE_SOUND((char *)pAlertSounds[i]);
+		PrecacheSound_Intercept( this, pAlertSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( pPainSounds ); i++ )
-		PRECACHE_SOUND((char *)pPainSounds[i]);
+		PrecacheSound_Intercept( this, pPainSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( pAttackSounds ); i++ )
-		PRECACHE_SOUND((char *)pAttackSounds[i]);
+		PrecacheSound_Intercept( this, pAttackSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( pStompSounds ); i++ )
-		PRECACHE_SOUND((char *)pStompSounds[i]);
+		PrecacheSound_Intercept( this, pStompSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( pBreatheSounds ); i++ )
-		PRECACHE_SOUND((char *)pBreatheSounds[i]);
+		PrecacheSound_Intercept( this, pBreatheSounds[i] );
 }	
 
 
 void CGargantua::TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType )
 {
-	ALERT( at_aiconsole, "CGargantua::TraceAttack\n");
-
 	if ( !IsAlive() )
 	{
 		CBaseMonster::TraceAttack( pevAttacker, flDamage, vecDir, ptr, bitsDamageType );
@@ -1124,9 +1131,11 @@ void CGargantua::Killed( entvars_t *pevAttacker, int iGib )
 	if ( victim )
 	{
 		if ( victim->IsPlayer() )
+		{
 			victim->pev->movetype = MOVETYPE_WALK;
-
-		if ( victim->IsPlayer() || victim->IsMonster() )
+			victim->MyMonsterPointer()->BarnacleVictimReleased();
+		}
+		else if ( victim->IsMonster() )
 			victim->MyMonsterPointer()->BarnacleVictimReleased();
 
 		victim->pev->gravity = 1;
@@ -1238,24 +1247,36 @@ void CGargantua::HandleAnimEvent(MonsterEvent_t *pEvent)
 	case GARG_AE_SLASH_LEFT:
 		{
 			// HACKHACK!!!
-			CBaseEntity *pHurt = GargantuaCheckTraceHullAttack( GARG_ATTACKDIST + 10.0, sk_gargantua_dmg_slash.value, DMG_SLASH );
+			CBaseEntity *pHurt = GargantuaCheckTraceHullAttack( pev->scale * 144, sk_gargantua_dmg_slash.value, DMG_SLASH );
 			if (pHurt)
 			{
-				if ( pHurt->pev->flags & (FL_MONSTER|FL_CLIENT) )
+				if ( (pHurt->pev->flags & FL_CLIENT) || ((pHurt->pev->flags & FL_MONSTER) && pHurt->pev->movetype != MOVETYPE_FLY) )
 				{
 					pHurt->pev->punchangle.x = -30; // pitch
 					pHurt->pev->punchangle.y = -30;	// yaw
 					pHurt->pev->punchangle.z = 30;	// roll
 					//UTIL_MakeVectors(pev->angles);	// called by CheckTraceHullAttack
-					pHurt->pev->velocity = pHurt->pev->velocity - gpGlobals->v_right * 100;
+					pHurt->pev->velocity = pHurt->pev->velocity - gpGlobals->v_right * 600 + gpGlobals->v_up * 600;
+					pHurt->pev->flags &= ~FL_ONGROUND;
+
+					if ( pHurt->IsPlayer() )
+						( (CBasePlayer *)pHurt )->SetAnimation( PLAYER_JUMP );
 				}
 				EMIT_SOUND_DYN ( edict(), CHAN_WEAPON, pAttackHitSounds[ RANDOM_LONG(0,ARRAYSIZE(pAttackHitSounds)-1) ], 1.0, ATTN_NORM, 0, 50 + RANDOM_LONG(0,15) );
 			}
-			else // Play a random attack miss sound
+			else
+			{
+				// Play a random attack miss sound
 				EMIT_SOUND_DYN ( edict(), CHAN_WEAPON, pAttackMissSounds[ RANDOM_LONG(0,ARRAYSIZE(pAttackMissSounds)-1) ], 1.0, ATTN_NORM, 0, 50 + RANDOM_LONG(0,15) );
 
-			Vector forward;
-			UTIL_MakeVectorsPrivate( pev->angles, forward, NULL, NULL );
+				if ( m_MonsterState != MONSTERSTATE_SCRIPT && !IsMoving() )
+				{
+					Task_t *pTask = GetTask();
+
+					if ( pTask && pTask->iTask == TASK_MELEE_ATTACK1 )
+						TaskComplete();
+				}
+			}
 		}
 		break;
 
@@ -1550,7 +1571,7 @@ void CGargantua::RunTask( Task_t *pTask )
 			pev->nextthink = gpGlobals->time + 0.15;
 			SetThink( &CGargantua::SUB_Remove );
 			int i;
-			int parts = MODEL_FRAMES( gGargGibModel );
+			int parts = MODEL_FRAMES( m_iGibModel );
 			for ( i = 0; i < 10; i++ )
 			{
 				CGib *pGib = GetClassPtr( (CGib *)NULL );
@@ -1591,7 +1612,7 @@ void CGargantua::RunTask( Task_t *pTask )
 				WRITE_BYTE( 200 );
 
 				// Model
-				WRITE_SHORT( gGargGibModel );	//model id#
+				WRITE_SHORT( m_iGibModel );	//model id#
 
 				// # of shards
 				WRITE_BYTE( 50 );
@@ -1614,10 +1635,10 @@ void CGargantua::RunTask( Task_t *pTask )
 		if ( gpGlobals->time > m_flWaitFinished )
 		{
 			FlameDestroy();
-			TaskComplete();
 			FlameControls( 0, 0 );
 			SetBoneController( 0, 0 );
 			SetBoneController( 1, 0 );
+			TaskComplete();
 		}
 		else
 		{
@@ -1672,7 +1693,7 @@ int CGargantua::IRelationship( CBaseEntity *other, bool ignoreNoTarget )
 	CBaseEntity *enemy = m_hEnemy;
 
 	if ( m_flEnemyLockTime > gpGlobals->time - 3 && enemy == other && enemy->pev->health > 35 )
-		return R_FR;
+		return R_NM;
 
 	if ( ( other->pev->flags & FL_MONSTER ) && other->MyMonsterPointer()->m_fOverrideClass )
 		return CBaseEntity::IRelationship( other, ignoreNoTarget );
@@ -1681,11 +1702,11 @@ int CGargantua::IRelationship( CBaseEntity *other, bool ignoreNoTarget )
 	     && ( FClassnameIs( other->pev, "monster_alien_babyvoltigore" )
 	          || FClassnameIs( other->pev, "monster_shocktrooper" )
 	          || FClassnameIs( other->pev, "monster_alien_voltigore" ) ) )
-		return R_DL;
+		return R_HT;
 
 	int relationship = CBaseEntity::IRelationship( other, ignoreNoTarget );
 
-	return relationship == R_HT ? R_DL : relationship;
+	return relationship == R_FR ? R_HT : relationship;
 }
 
 BOOL CGargantua::FInViewCone( CBaseEntity *entity )

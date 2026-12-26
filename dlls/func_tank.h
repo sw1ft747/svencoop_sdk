@@ -105,19 +105,20 @@ protected:
 	float			m_flUseRadius;
 	EHANDLE			m_hMonsterController;
 	bool			m_bMonsterControl;
-	EHANDLE			m_hUseProxy;
 
 	EHANDLE			m_hController;
-	float			m_flNextAttack;
-	Vector			m_vecControllerUsePos;
 
 	float			m_yawCenter;    // "Center" yaw
 	float			m_yawRate;      // Max turn rate to track targets
 	float			m_yawRange;     // Range of turning motion (one-sided: 30 is +/- 30 degress from center)
 	                      // Zero is full rotation
-	float			m_yawTolerance; // Tolerance angle
-
 	float			m_pitchCenter;    // "Center" pitch
+
+	EHANDLE			m_hUseProxy;
+	float			m_flNextAttack;
+	Vector			m_vecControllerUsePos;
+
+	float			m_yawTolerance;   // Tolerance angle
 	float			m_pitchRate;      // Max turn rate on pitch
 	float			m_pitchRange;     // Range of pitch motion as above
 	float			m_pitchTolerance; // Tolerance angle

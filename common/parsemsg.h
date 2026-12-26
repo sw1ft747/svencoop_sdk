@@ -34,30 +34,9 @@ char* READ_STRING( void );
 float READ_COORD( void );
 float READ_ANGLE( void );
 float READ_HIRESANGLE( void );
+void READ_ANGLES( float *angles );
 void READ_VECTOR( float *vec );
 int READ_OK( void );
-
-//--------------------------------------------------------------------------------------------------------------
-class BufferWriter
-{
-public:
-	BufferWriter();
-	BufferWriter( unsigned char *buffer, int bufferLen );
-	void Init( unsigned char *buffer, int bufferLen );
-
-	void WriteByte( unsigned char data );
-	void WriteLong( int data );
-	void WriteString( const char *str );
-
-	bool HasOverflowed();
-	int GetSpaceUsed();
-
-protected:
-	unsigned char *m_buffer;
-	int m_remaining;
-	bool m_overflow;
-	int m_overallLength;
-};
 
 //--------------------------------------------------------------------------------------------------------------
 

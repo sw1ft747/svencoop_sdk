@@ -21,9 +21,9 @@
 #include "hud.h"
 #include "cl_util.h"
 #include "SvenVersion.h"
+#include "SDL2/SDL_video.h"
 #include <string.h>
 
-extern int __MsgFunc_DeathMsg( const char *pszName, int iSize, void *pbuf );
 #include <stdio.h>
 #include "parsemsg.h"
 #include "vgui_int.h"
@@ -320,11 +320,9 @@ void CHud::MsgFunc_PrtlUpdt(const char *pszName, int iSize, void *pbuf)
 	bool noPlanes = false;
 	bool shootThrough = true;
 
-	for (int i = 0; i < 3; i++)
-		origin[i] = READ_LONG() / 8.0f;
+	READ_VECTOR(origin);
 
-	for (int i = 0; i < 3; i++)
-		angles[i] = READ_LONG() / 8.0f;
+	READ_VECTOR(angles);
 
 	unsigned char mode = READ_BYTE();
 	unsigned char textureMode = READ_BYTE();
@@ -340,11 +338,9 @@ void CHud::MsgFunc_PrtlUpdt(const char *pszName, int iSize, void *pbuf)
 		{
 			sourceEntityIndex = READ_LONG();
 
-			for (int i = 0; i < 3; i++)
-				sourceOrigin[i] = READ_LONG() / 8.0f;
+			READ_VECTOR(sourceOrigin);
 
-			for (int i = 0; i < 3; i++)
-				sourceAngles[i] = READ_CHAR() * (360.0f / 256);
+			READ_ANGLES(sourceAngles);
 		}
 
 		if (mode == 1)
@@ -753,24 +749,10 @@ void CHud :: Init( void )
 {
 	CVAR_CREATE("cl_outline_sounds", "0", FCVAR_CLIENTDLL);
 	CVAR_CREATE("cl_spectrum_debug", "0", FCVAR_CLIENTDLL);
-#ifdef _WIN32
 	CVAR_CREATE("s_force_dsound", "1", FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
-#endif
 	CVAR_CREATE("s_mute_unfocused", "1", FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
 	CClient_SoundEngine::GetSoundEngine()->Initialize();
 
-	HOOK_MESSAGE(PrtlUpdt);
-	HOOK_MESSAGE(Playlist);
-	HOOK_MESSAGE(StartSound);
-	HOOK_MESSAGE(Speaksent);
-	HOOK_MESSAGE(CbElec);
-	HOOK_MESSAGE(ShkFlash);
-	HOOK_MESSAGE(TE_CUSTOM);
-	HOOK_MESSAGE(MapList);
-	HOOK_MESSAGE(VoteMenu);
-	HOOK_MESSAGE(EndVote);
-	HOOK_COMMAND("votemenu", VoteMenu);
-	HOOK_COMMAND("vgui_votemap", VoteMap);
 	HOOK_COMMAND("PauseSong", PauseSong);
 	HOOK_COMMAND("MEDIAHUD", MediaHud);
 	HOOK_COMMAND("MediaTime", Time);
@@ -784,6 +766,8 @@ void CHud :: Init( void )
 	HOOK_COMMAND("IncVol", IncVol);
 	HOOK_COMMAND("DecVol", DecVol);
 	HOOK_COMMAND("RelPls", RelPls);
+	HOOK_COMMAND("votemenu", VoteMenu);
+	HOOK_COMMAND("vgui_votemap", VoteMap);
 	HOOK_COMMAND("vgui_closeall", CloseMenus);
 	HOOK_COMMAND("uzi_gilded", ToggleGilded);
 	HOOK_COMMAND("servermotd", MOTD);
@@ -792,29 +776,18 @@ void CHud :: Init( void )
 	HOOK_COMMAND("inventory", InvMenu);
 	HOOK_COMMAND("+inventory", InvMenuShow);
 	HOOK_COMMAND("-inventory", InvMenuHide);
+
 	HOOK_MESSAGE( ResetHUD );
 	HOOK_MESSAGE( GameMode );
-	HOOK_MESSAGE( InitHUD );
 	HOOK_MESSAGE( ViewMode );
+	HOOK_MESSAGE( InitHUD );
 	HOOK_MESSAGE(CdAudio);
 	HOOK_MESSAGE( SetFOV );
 	HOOK_MESSAGE( Concuss );
 	HOOK_MESSAGE( VModelPos );
-	HOOK_MESSAGE( ClassicMode );
-	HOOK_MESSAGE( OnTank );
-	HOOK_MESSAGE(RampSprite);
-	HOOK_MESSAGE(ShieldRic);
-	HOOK_MESSAGE(ToxicCloud);
-	HOOK_MESSAGE(SRDetonate);
-	HOOK_MESSAGE(SRPrimed);
-	HOOK_MESSAGE(SRPrimedOff);
-	HOOK_MESSAGE(CreateBlood);
-	HOOK_MESSAGE(InvAdd);
-	HOOK_MESSAGE(InvRemove);
-	HOOK_MESSAGE(TracerDecal);
-	HOOK_MESSAGE(SporeTrail);
-	HOOK_MESSAGE(GargSplash);
+	HOOK_MESSAGE(PrtlUpdt);
 	HOOK_MESSAGE( Fog );
+	HOOK_MESSAGE( ClassicMode );
 
 	// TFFree CommandMenu
 	HOOK_COMMAND( "+commandmenu", OpenCommandMenu );
@@ -829,53 +802,67 @@ void CHud :: Init( void )
 	HOOK_MESSAGE(ServerVer);
 	HOOK_MESSAGE(ServerBuild);
 	HOOK_MESSAGE(NextMap);
+	HOOK_MESSAGE( ScoreInfo );
+	HOOK_MESSAGE( TeamScore );
+	HOOK_MESSAGE( TeamInfo );
+	HOOK_MESSAGE( Spectator );
+	HOOK_MESSAGE( AllowSpec );
+	HOOK_MESSAGE( VGUIMenu );
+	HOOK_MESSAGE(Gib);
+	HOOK_MESSAGE(TE_CUSTOM);
+	HOOK_MESSAGE(MapList);
+	HOOK_MESSAGE(VoteMenu);
+	HOOK_MESSAGE(EndVote);
+	HOOK_MESSAGE(InvAdd);
+	HOOK_MESSAGE(InvRemove);
+	HOOK_MESSAGE( OnTank );
+	HOOK_MESSAGE(Playlist);
+	HOOK_MESSAGE(Speaksent);
 	HOOK_MESSAGE(TimeEnd);
+	HOOK_MESSAGE(CbElec);
+	HOOK_MESSAGE(ShkFlash);
+	HOOK_MESSAGE(TracerDecal);
+	HOOK_MESSAGE(SporeTrail);
+	HOOK_MESSAGE(CreateBlood);
+	HOOK_MESSAGE(GargSplash);
+	HOOK_MESSAGE(StartSound);
+	HOOK_MESSAGE(ToxicCloud);
+	HOOK_MESSAGE(SRDetonate);
+	HOOK_MESSAGE(SRPrimed);
+	HOOK_MESSAGE(SRPrimedOff);
+	HOOK_MESSAGE(RampSprite);
+	HOOK_MESSAGE(ShieldRic);
 	HOOK_MESSAGE(WeatherFX);
 	HOOK_MESSAGE(CameraMouse);
 	HOOK_MESSAGE(Flamethwr);
 	HOOK_MESSAGE(ChangeSky);
 	HOOK_MESSAGE(ClServerInfo);
 	HOOK_MESSAGE(ClExtrasInfo);
-	HOOK_MESSAGE( ScoreInfo );
-	HOOK_MESSAGE( TeamScore );
-	HOOK_MESSAGE( TeamInfo );
 
-	HOOK_MESSAGE( Spectator );
-	HOOK_MESSAGE( AllowSpec );
-
-	HOOK_MESSAGE( VGUIMenu );
-	HOOK_MESSAGE(DeathMsg);
-	HOOK_MESSAGE(Gib);		// controls whether or not to suicide immediately on TF class switch
-	CVAR_CREATE( "hud_takesshots", "0", FCVAR_ARCHIVE );		// controls whether or not to automatically take screenshots at the end of a round
-
-
+	m_pSpriteList = NULL;
 	m_iClientIndex = 0;
 	m_iClientUserID = 0;
 	memset(m_szClientAuthID, 0, sizeof(m_szClientAuthID));
+	m_iFOV = 0;
 	m_bViewModelPos = false;
 	m_vecViewModelPos = Vector(0, 0, 0);
-	m_bClassicMode = false;
-	m_flTimeEnd = 0;
-	m_iFOV = 0;
 
-	CVAR_CREATE( "zoom_sensitivity_ratio", "1.2", 0 );
-	CVAR_CREATE("cl_gibcount", "10", 0);
-	CVAR_CREATE("psys_rendermode", "0", FCVAR_CLIENTDLL);
-	CVAR_CREATE("psys_spritename", "0", FCVAR_CLIENTDLL);
-	default_fov = CVAR_CREATE( "default_fov", "70", FCVAR_ARCHIVE );
-	m_pCvarStealMouse = CVAR_CREATE( "hud_capturemouse", "1", FCVAR_ARCHIVE );
 	m_pCvarDraw = CVAR_CREATE( "hud_draw", "1", FCVAR_CLIENTDLL );
 	m_pCvarDebug = CVAR_CREATE( "hud_debug", "0", FCVAR_CLIENTDLL );
 	m_pCvarHideCustom = CVAR_CREATE( "hud_hidecustom", "0", FCVAR_CLIENTDLL );
-	m_pCvarBorderless = CVAR_CREATE( "r_borderless", "0", FCVAR_ARCHIVE | FCVAR_CLIENTDLL );
 	m_pCvarBorderSize = CVAR_CREATE( "hud_bordersize", "16", FCVAR_ARCHIVE | FCVAR_CLIENTDLL );
 	m_pCvarDefaultAlpha = CVAR_CREATE( "hud_alpha_default", "160", FCVAR_ARCHIVE | FCVAR_CLIENTDLL );
 	m_pCvarMaxAlpha = CVAR_CREATE( "hud_alpha_max", "255", FCVAR_ARCHIVE | FCVAR_CLIENTDLL );
+	m_pCvarStealMouse = CVAR_CREATE( "hud_capturemouse", "1", FCVAR_ARCHIVE );
+	default_fov = CVAR_CREATE( "default_fov", "70", FCVAR_ARCHIVE );
+	CVAR_CREATE( "zoom_sensitivity_ratio", "1.2", 0 );
 	cl_lw = gEngfuncs.pfnGetCvarPointer( "cl_lw" );
+	CVAR_CREATE("cl_gibcount", "10", 0);
+	CVAR_CREATE("psys_rendermode", "0", FCVAR_CLIENTDLL);
+	CVAR_CREATE("psys_spritename", "0", FCVAR_CLIENTDLL);
+	m_pCvarBorderless = CVAR_CREATE( "r_borderless", "0", FCVAR_ARCHIVE | FCVAR_CLIENTDLL );
 	cl_rollangle = CVAR_CREATE("cl_rollangle", "2.0", FCVAR_ARCHIVE | FCVAR_CLIENTDLL);
 	cl_rollspeed = CVAR_CREATE("cl_rollspeed", "200", FCVAR_ARCHIVE | FCVAR_CLIENTDLL);
-
-	m_pSpriteList = NULL;
 
 	// Clear any old HUD list
 	if ( m_pHudList )
@@ -910,8 +897,10 @@ void CHud :: Init( void )
 	GetClientVoiceMgr()->Init(&g_VoiceStatusHelper, (vgui::Panel**)&gViewPort);
 
 	MsgFunc_ResetHUD(0, 0, NULL );
+	m_flTimeEnd = 0;
 	strcpy(m_szServerVersion, "Unknown");
 	strcpy(m_szServerBuild, "Unknown");
+	m_bClassicMode = false;
 	GetCryptKey(0);
 }
 
@@ -919,12 +908,16 @@ void CHud :: Init( void )
 // cleans up memory allocated for m_rg* arrays
 CHud :: ~CHud()
 {
-	Shutdown();
 }
 
 void CHud::Shutdown(void)
 {
 	m_Custom.Shutdown();
+	MediaPlayer.StopMedia();
+
+	if (CClient_SoundEngine::GetSoundEngine()->m_bSoundListLoaded)
+		CClient_SoundEngine::GetSoundEngine()->ShutDown();
+
 	Discord::GetDiscord()->DiscordExit();
 
 	delete [] m_rghSprites;
@@ -977,6 +970,26 @@ void CHud :: VidInit( void )
 	m_scrinfo.iSize = sizeof(m_scrinfo);
 	GetScreenInfo(&m_scrinfo);
 
+	if (m_pCvarBorderless->value != 0)
+	{
+		SDL_Window *window = NULL;
+
+		for (unsigned int i = 0; i != (unsigned int)-1; i++)
+		{
+			window = SDL_GetWindowFromID(i);
+			if (window)
+				break;
+		}
+
+		if (window)
+		{
+			int width, height;
+
+			SDL_GetWindowSize(window, &width, &height);
+			SDL_SetWindowBordered(window, (width == ScreenWidth && height == ScreenHeight) ? SDL_FALSE : SDL_TRUE);
+		}
+	}
+
 	// ----------
 	// Load Sprites
 	// ---------
@@ -1018,7 +1031,7 @@ void CHud :: VidInit( void )
 					sprintf(sz, "sprites/%s.spr", p->szSprite);
 					m_rghSprites[index] = SPR_Load(sz);
 					m_rgrcRects[index] = p->rc;
-					strncpy( &m_rgszSpriteNames[index * MAX_SPRITE_NAME_LENGTH], p->szName, MAX_SPRITE_NAME_LENGTH );
+					safe_strcpy( &m_rgszSpriteNames[index * MAX_SPRITE_NAME_LENGTH], p->szName, MAX_SPRITE_NAME_LENGTH );
 
 					index++;
 				}
@@ -1054,20 +1067,20 @@ void CHud :: VidInit( void )
 
 	m_iFontHeight = m_rgrcRects[m_HUD_number_0].bottom - m_rgrcRects[m_HUD_number_0].top;
 
-	m_Ammo.VidInit();
 	m_Health.VidInit();
-	m_Geiger.VidInit();
-	m_Train.VidInit();
 	m_Battery.VidInit();
+	m_Ammo.VidInit();
+	m_Train.VidInit();
 	m_Flash.VidInit();
 	m_Crosshair.VidInit();
-	m_Message.VidInit();
 	m_SayText.VidInit();
 	m_NotifyText.VidInit();
 	m_Menu.VidInit();
 	m_TextMessage.VidInit();
 	m_Inventory.VidInit();
+	m_Geiger.VidInit();
 	m_Custom.VidInit();
+	m_Message.VidInit();
 	GetClientVoiceMgr()->VidInit();
 
 	if (gViewPort)
@@ -1201,7 +1214,7 @@ int CHud::MsgFunc_SetFOV(const char *pszName,  int iSize, void *pbuf)
 	else
 	{  
 		// set a new sensitivity that is proportional to the change from the FOV default
-		m_flMouseSensitivity = newfov / V_max( def_fov, 0.1 ) * sensitivity->value * CVAR_GET_FLOAT("zoom_sensitivity_ratio");
+		m_flMouseSensitivity = newfov / V_max( def_fov, 1 ) * sensitivity->value * CVAR_GET_FLOAT("zoom_sensitivity_ratio");
 	}
 
 	return 1;

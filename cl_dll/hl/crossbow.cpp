@@ -109,8 +109,11 @@ void CCrossbow::Holster( int skiplocal /* = 0 */ )
 	if ( m_fInZoom )
 		SecondaryAttack();
 
-	m_hPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.5;
-	m_hPlayer->pev->viewmodel = 0;
+	if ( m_hPlayer )
+	{
+		m_hPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.5;
+		m_hPlayer->pev->viewmodel = 0;
+	}
 }
 
 void CCrossbow::PrimaryAttack( void )

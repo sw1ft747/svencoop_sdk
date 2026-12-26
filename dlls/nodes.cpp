@@ -34,11 +34,11 @@
 #endif
 
 #define	HULL_STEP_SIZE 16// how far the test hull moves on each step
-#define	NODE_HEIGHT	8	// how high to lift nodes off the ground after we drop them all (make stair/ramp mapping easier)
+#define	NODE_HEIGHT	32	// how high to lift nodes off the ground after we drop them all (make stair/ramp mapping easier)
 
 // to help eliminate node clutter by level designers, this is used to cap how many other nodes
 // any given node is allowed to 'see' in the first stage of graph creation "LinkVisibleNodes()".
-#define	MAX_NODE_INITIAL_LINKS	128
+#define	MAX_NODE_INITIAL_LINKS	512
 #define	MAX_NODES               1024
 
 Vector VecBModelOrigin( entvars_t* pevBModel );
@@ -66,6 +66,8 @@ void CGraph :: InitGraph( void)
 	m_fGraphPresent = FALSE;
 	m_fGraphPointersSet = FALSE;
 	m_fRoutingComplete = FALSE;
+	m_fLadderNodesCreated = false;
+	m_fElevatorNodesCreated = false;
 
 	// Free the link pool
 	//
@@ -111,6 +113,7 @@ void CGraph :: InitGraph( void)
 
 	m_iLastActiveIdleSearch = 0;
 	m_iLastCoverSearch = 0;
+	m_fQueueFullWarned = false;
 }
 	
 //=========================================================
@@ -146,19 +149,19 @@ int CGraph :: AllocNodes ( void )
 // pNode is the node the monster will be standing on when it
 // will need to stop and trigger the ent.
 //=========================================================
-entvars_t* CGraph :: LinkEntForLink ( CLink *pLink, CNode *pNode )
+CBaseEntity* CGraph :: LinkEntForLink ( CLink *pLink, CNode *pNode )
 {
-	edict_t	*pentSearch;
-	edict_t	*pentTrigger;
+	CBaseEntity	*pSearch;
+	CBaseEntity	*pTrigger;
 	entvars_t		*pevTrigger;
 	entvars_t		*pevLinkEnt;
 	TraceResult	tr;
 	
-	pevLinkEnt = pLink->m_pLinkEnt;
-	if ( !pevLinkEnt )
+	if ( !pLink->m_hLinkEnt )
 		return NULL;
 
-	pentSearch = NULL;// start search at the top of the ent list.
+	pevLinkEnt = pLink->m_hLinkEnt->pev;
+	pSearch = NULL;// start search at the top of the ent list.
 			
 	if ( FClassnameIs ( pevLinkEnt, "func_door" ) || FClassnameIs ( pevLinkEnt, "func_door_rotating" ) )
 	{
@@ -168,24 +171,24 @@ entvars_t* CGraph :: LinkEntForLink ( CLink *pLink, CNode *pNode )
 
 		if ( ( pevLinkEnt->spawnflags & SF_DOOR_USE_ONLY ) )
 		{// door is use only, so the door is all the monster has to worry about
-			return pevLinkEnt;
+			return pLink->m_hLinkEnt;
 		}
 
 		while ( 1 )
 		{
-			pentTrigger = FIND_ENTITY_BY_TARGET ( pentSearch, STRING( pevLinkEnt->targetname ) );// find the button or trigger
+			pTrigger = UTIL_FindEntityByTargetname ( pSearch, STRING( pevLinkEnt->targetname ) );// find the button or trigger
 
-			if ( FNullEnt( pentTrigger ) )
+			if ( !pTrigger )
 			{// no trigger found
 
 				// right now this is a problem among auto-open doors, or any door that opens through the use 
 				// of a trigger brush. Trigger brushes have no models, and don't show up in searches. Just allow
 				// monsters to open these sorts of doors for now. 
-				return pevLinkEnt;
+				return pLink->m_hLinkEnt;
 			}
 			
-			pentSearch = pentTrigger;
-			pevTrigger = VARS( pentTrigger );
+			pSearch = pTrigger;
+			pevTrigger = pTrigger->pev;
 			
 			if ( FClassnameIs(pevTrigger, "func_button") || FClassnameIs(pevTrigger, "func_rot_button" ) )
 			{// only buttons are handled right now. 
@@ -196,7 +199,7 @@ entvars_t* CGraph :: LinkEntForLink ( CLink *pLink, CNode *pNode )
 
 				if ( VARS(tr.pHit) == pevTrigger )
 				{// good to go!
-					return VARS( tr.pHit );
+					return pTrigger;
 				}
 			}
 		}
@@ -214,11 +217,6 @@ entvars_t* CGraph :: LinkEntForLink ( CLink *pLink, CNode *pNode )
 // Given the monster's capability, determine whether
 // or not the monster can go this way. 
 //=========================================================
-int	CGraph :: HandleLinkEnt ( int iNode, entvars_t *pevLinkEnt, int afCapMask, NODEQUERY queryType )
-{
-	return HandleLinkEnt( iNode, pevLinkEnt ? CBaseEntity::Instance( pevLinkEnt ) : NULL, afCapMask, queryType, NULL );
-}
-
 bool CGraph::HandleLinkEnt( int node, CBaseEntity *link, int capabilities, NODEQUERY query, CBaseEntity *activator )
 {
 	if ( !m_fGraphPresent || !m_fGraphPointersSet )
@@ -441,7 +439,7 @@ int	CGraph::NodeType( const CBaseEntity *pEntity )
 {
 	if ( pEntity->pev->movetype == MOVETYPE_FLY)
 	{
-		if (pEntity->pev->waterlevel != 0)
+		if (pEntity->pev->waterlevel != WATERLEVEL_DRY)
 		{
 			return bits_NODE_WATER;
 		}
@@ -578,7 +576,6 @@ int CGraph :: FindShortestPath ( int *piPath, int iStart, int iDest, int iHull, 
 
 	if ( !m_fGraphPresent || !m_fGraphPointersSet )
 	{// protect us in the case that the node graph isn't available or built
-		ALERT ( at_aiconsole, "Graph not ready!\n" );
 		return FALSE;
 	}
 	
@@ -631,13 +628,14 @@ int CGraph :: FindShortestPath ( int *piPath, int iStart, int iDest, int iHull, 
 	}
 	else
 	{
-		CQueuePriority	queue;
+		CQueuePriority	queue( m_fQueueFullWarned );
 
 		switch( iHull )
 		{
 		case NODE_SMALL_HULL:
 			iHullMask = bits_LINK_SMALL_HULL;
 			break;
+		default:
 		case NODE_HUMAN_HULL:
 			iHullMask = bits_LINK_HUMAN_HULL;
 			break;
@@ -684,10 +682,10 @@ int CGraph :: FindShortestPath ( int *piPath, int iStart, int iDest, int iHull, 
 					continue;
 				}
 				// check the connection from the current node to the node we're about to mark visited and push into the queue				
-				if ( m_pLinkPool[ m_pNodes[ iCurrentNode ].m_iFirstLink + i ].m_pLinkEnt != NULL )
+				if ( m_pLinkPool[ m_pNodes[ iCurrentNode ].m_iFirstLink + i ].m_hLinkEnt != NULL )
 				{// there's a brush ent in the way! Don't mark this node or put it into the queue unless the monster can negotiate it
 					
-					if ( !HandleLinkEnt ( iCurrentNode, m_pLinkPool[ m_pNodes[ iCurrentNode ].m_iFirstLink + i ].m_pLinkEnt, afCapMask, NODEGRAPH_STATIC ) )
+					if ( !HandleLinkEnt ( iCurrentNode, m_pLinkPool[ m_pNodes[ iCurrentNode ].m_iFirstLink + i ].m_hLinkEnt, afCapMask, NODEGRAPH_STATIC, NULL ) )
 					{// monster should not try to go this way.
 						continue;
 					}
@@ -1023,6 +1021,70 @@ void CGraph :: ShowNodeConnections ( int iNode )
 }
 
 //=========================================================
+// CGraph - CreateLadderNodes - puts a node at both ends of
+// every ladder
+//=========================================================
+void CGraph :: CreateLadderNodes( void )
+{
+	m_fLadderNodesCreated = true;
+
+	CBaseEntity *pLadder = NULL;
+
+	while ( ( pLadder = UTIL_FindEntityByClassname( pLadder, "func_ladder" ) ) != NULL )
+	{
+		Vector vecBottom( pLadder->Center().x, pLadder->Center().y, pLadder->pev->absmin.z );
+		Vector vecTop( pLadder->Center().x, pLadder->Center().y, pLadder->pev->absmax.z );
+
+		CBaseEntity::Create( "info_node_ladder", vecBottom + Vector( 0, 0, 16 ), g_vecZero, false );
+		CBaseEntity::Create( "info_node_ladder", vecTop + Vector( 0, 0, 16 ), g_vecZero, false );
+	}
+}
+
+//=========================================================
+// CGraph - CreateElevatorNodes - puts a node over every door
+// at both ends of its movement
+//=========================================================
+void CGraph :: CreateElevatorNodes( void )
+{
+	m_fElevatorNodesCreated = true;
+
+	CBaseEntity *pEntity = NULL;
+
+	while ( ( pEntity = UTIL_FindEntityByClassname( pEntity, "func_door" ) ) != NULL )
+	{
+		CBaseDoor *pDoor = dynamic_cast<CBaseDoor *>( pEntity );
+
+		if ( !pDoor )
+			continue;
+
+		Vector vecOldOrigin = pDoor->pev->origin;
+
+		for ( int i = 0; i < 2; i++ )
+		{
+			TraceResult tr;
+			const Vector &vecPosition = i ? pDoor->m_vecPosition2 : pDoor->m_vecPosition1;
+
+			UTIL_SetOrigin( pDoor->pev, vecPosition );
+
+			Vector vecCenter = ( vecPosition + pDoor->pev->mins + vecPosition + pDoor->pev->maxs ) * 0.5f;
+
+			UTIL_TraceLine( vecCenter + Vector( 0, 0, 16 ), vecCenter - Vector( 0, 0, 16 ), ignore_monsters, NULL, &tr );
+
+			CNodeEnt *pNode = (CNodeEnt *)CBaseEntity::Create( "info_node_elevator", tr.vecEndPos, g_vecZero, true );
+
+			if ( pNode )
+			{
+				pNode->m_hElevator = pDoor;
+				pNode->m_sHintActivity = i;// the toggle state the door has here
+				DispatchSpawn( pNode->edict() );
+			}
+		}
+
+		UTIL_SetOrigin( pDoor->pev, vecOldOrigin );
+	}
+}
+
+//=========================================================
 // CGraph - LinkVisibleNodes - the first, most basic
 // function of node graph creation, this connects every
 // node to every other node that it can see. Expects a 
@@ -1086,7 +1148,8 @@ int CGraph :: LinkVisibleNodes ( CLink *pLinkPool, FILE *file, int *piBadNode )
 		{// clear out the important fields in the link pool for this node
 			pLinkPool [ cTotalLinks + z ].m_iSrcNode = i;// so each link knows which node it originates from
 			pLinkPool [ cTotalLinks + z ].m_iDestNode = 0;
-			pLinkPool [ cTotalLinks + z ].m_pLinkEnt = NULL;
+			pLinkPool [ cTotalLinks + z ].m_hLinkEnt = NULL;
+			pLinkPool [ cTotalLinks + z ].m_szLinkEntModelname[ 0 ] = 0;
 		}
 
 		m_pNodes [ i ].m_iFirstLink = cTotalLinks;
@@ -1107,9 +1170,11 @@ int CGraph :: LinkVisibleNodes ( CLink *pLinkPool, FILE *file, int *piBadNode )
 				continue;
 			}
 #else
-			if ( (m_pNodes[ i ].m_afNodeInfo & bits_NODE_GROUP_REALM) != (m_pNodes[ j ].m_afNodeInfo & bits_NODE_GROUP_REALM) )
+			if ( (m_pNodes[ i ].m_afNodeInfo & bits_NODE_GROUP_REALM) != (m_pNodes[ j ].m_afNodeInfo & bits_NODE_GROUP_REALM)
+				&& !( ( m_pNodes[ i ].m_afNodeInfo | m_pNodes[ j ].m_afNodeInfo ) & ( bits_NODE_LADDER | bits_NODE_ELEVATOR ) ) )
 			{
 				// don't connect air nodes to water nodes to land nodes. It just wouldn't be prudent at this juncture.
+				// Ladders and elevators connect to all of them.
 				continue;
 			}
 #endif
@@ -1124,7 +1189,7 @@ int CGraph :: LinkVisibleNodes ( CLink *pLinkPool, FILE *file, int *piBadNode )
 							 &tr );
 			
 			
-			if ( tr.fStartSolid )
+			if ( tr.fStartSolid && !( m_pNodes[ i ].m_afNodeInfo & ( bits_NODE_LADDER | bits_NODE_ELEVATOR ) ) )
 				continue;
 
 			if ( tr.flFraction != 1.0 )
@@ -1146,7 +1211,7 @@ int CGraph :: LinkVisibleNodes ( CLink *pLinkPool, FILE *file, int *piBadNode )
 				if ( tr.pHit == pTraceEnt && !FClassnameIs( tr.pHit, "worldspawn" ) )
 				{
 					// get a pointer
-					pLinkPool [ cTotalLinks ].m_pLinkEnt = VARS( tr.pHit );
+					pLinkPool [ cTotalLinks ].m_hLinkEnt = CBaseEntity::Instance( tr.pHit );
 
 					// record the modelname, so that we can save/load node trees
 					memcpy( pLinkPool [ cTotalLinks ].m_szLinkEntModelname, STRING( VARS(tr.pHit)->model ), 4 );
@@ -1169,7 +1234,7 @@ int CGraph :: LinkVisibleNodes ( CLink *pLinkPool, FILE *file, int *piBadNode )
 			{
 				fprintf ( file, "%4d", j );
 
-				if ( !FNullEnt( pLinkPool[ cTotalLinks ].m_pLinkEnt ) )
+				if ( pLinkPool[ cTotalLinks ].m_hLinkEnt != NULL )
 				{// record info about the ent in the way, if any.
 					fprintf ( file, "  Entity on connection: %s, name: %s  Model: %s", STRING( VARS( pTraceEnt )->classname ), STRING ( VARS( pTraceEnt )->targetname ), STRING ( VARS(tr.pHit)->model ) );
 				}
@@ -1246,7 +1311,7 @@ int	CGraph :: RejectInlineLinks ( CLink *pLinkPool, FILE *file )
 
 	float	flDistToTestNode, flDistToCheckNode;
 
-	Vector2D	vec2DirToTestNode, vec2DirToCheckNode;
+	Vector	vecDirToTestNode, vecDirToCheckNode;
 
 	if ( file )
 	{
@@ -1270,9 +1335,9 @@ int	CGraph :: RejectInlineLinks ( CLink *pLinkPool, FILE *file )
 		{
 			pCheckNode = &m_pNodes[ pLinkPool[ pSrcNode->m_iFirstLink + j ].m_iDestNode ];
 
-			vec2DirToCheckNode = ( pCheckNode->m_vecOrigin - pSrcNode->m_vecOrigin ).Make2D(); 
-			flDistToCheckNode = vec2DirToCheckNode.Length();
-			vec2DirToCheckNode = vec2DirToCheckNode.Normalize();
+			vecDirToCheckNode = pCheckNode->m_vecOrigin - pSrcNode->m_vecOrigin; 
+			flDistToCheckNode = vecDirToCheckNode.Length();
+			vecDirToCheckNode = vecDirToCheckNode.Normalize();
 
 			pLinkPool[ pSrcNode->m_iFirstLink + j ].m_flWeight = flDistToCheckNode;
 
@@ -1286,19 +1351,19 @@ int	CGraph :: RejectInlineLinks ( CLink *pLinkPool, FILE *file )
 
 				pTestNode = &m_pNodes [ pLinkPool[ pSrcNode->m_iFirstLink + k ].m_iDestNode ];
 
-				vec2DirToTestNode = ( pTestNode->m_vecOrigin - pSrcNode->m_vecOrigin ).Make2D(); 
+				vecDirToTestNode = pTestNode->m_vecOrigin - pSrcNode->m_vecOrigin; 
 
-				flDistToTestNode = vec2DirToTestNode.Length();
-				vec2DirToTestNode = vec2DirToTestNode.Normalize();
+				flDistToTestNode = vecDirToTestNode.Length();
+				vecDirToTestNode = vecDirToTestNode.Normalize();
 
-				if ( DotProduct ( vec2DirToCheckNode, vec2DirToTestNode ) >= 0.998 )
+				if ( DotProduct ( vecDirToCheckNode, vecDirToTestNode ) >= 0.998 )
 				{
 					// there's a chance that TestNode intersects the line to CheckNode. If so, we should disconnect the link to CheckNode. 
 					if ( flDistToTestNode < flDistToCheckNode )
 					{
 						if ( file )
 						{
-							fprintf ( file, "REJECTED NODE %3d through Node %3d, Dot = %8f\n", pLinkPool[ pSrcNode->m_iFirstLink + j ].m_iDestNode, pLinkPool[ pSrcNode->m_iFirstLink + k ].m_iDestNode, DotProduct ( vec2DirToCheckNode, vec2DirToTestNode ) );
+							fprintf ( file, "REJECTED NODE %3d through Node %3d, Dot = %8f\n", pLinkPool[ pSrcNode->m_iFirstLink + j ].m_iDestNode, pLinkPool[ pSrcNode->m_iFirstLink + k ].m_iDestNode, DotProduct ( vecDirToCheckNode, vecDirToTestNode ) );
 						}
 
 						pLinkPool[ pSrcNode->m_iFirstLink + j ] = pLinkPool[ pSrcNode->m_iFirstLink + ( pSrcNode->m_cNumLinks - 1 ) ];
@@ -1450,6 +1515,7 @@ void CNodeEnt :: Spawn( void )
 	WorldGraph.m_pNodes[ WorldGraph.m_cNodes ].m_flHintYaw = pev->angles.y;
 	WorldGraph.m_pNodes[ WorldGraph.m_cNodes ].m_sHintType = m_sHintType;
 	WorldGraph.m_pNodes[ WorldGraph.m_cNodes ].m_sHintActivity = m_sHintActivity;
+	WorldGraph.m_pNodes[ WorldGraph.m_cNodes ].m_hElevator = m_hElevator;
 
 	if (FClassnameIs( pev, "info_node_air" ))
 		WorldGraph.m_pNodes[ WorldGraph.m_cNodes ].m_afNodeInfo = bits_NODE_AIR;
@@ -1597,6 +1663,8 @@ void CTestHull :: BuildNodeGraph( void )
 		fprintf ( file, "HintType:     %4d\n", WorldGraph.m_pNodes[ i ].m_sHintType );
 		fprintf ( file, "HintActivity: %4d\n", WorldGraph.m_pNodes[ i ].m_sHintActivity );
 		fprintf ( file, "HintYaw:      %4f\n", WorldGraph.m_pNodes[ i ].m_flHintYaw );
+		if ( WorldGraph.m_pNodes[ i ].m_afNodeInfo & bits_NODE_LADDER )
+			fprintf ( file, "ALERT: Ladder Node\n" );
 		fprintf ( file, "-------------------------------------------------------------------------------\n" );
 	}
 	fprintf ( file, "\n\n" );
@@ -1606,7 +1674,7 @@ void CTestHull :: BuildNodeGraph( void )
 	//
 	for ( i = 0; i < WorldGraph.m_cNodes; i++)
 	{
-		if (WorldGraph.m_pNodes[ i ].m_afNodeInfo & bits_NODE_AIR)
+		if (WorldGraph.m_pNodes[ i ].m_afNodeInfo & (bits_NODE_AIR | bits_NODE_LADDER | bits_NODE_ELEVATOR))
 		{
 			// do nothing
 		}
@@ -1720,12 +1788,8 @@ void CTestHull :: BuildNodeGraph( void )
 					break;
 				}
 
-				UTIL_SetOrigin ( pev, pSrcNode->m_vecOrigin );// place the hull on the node
-
-				if ( !FBitSet ( pev->flags, FL_ONGROUND ) )
-				{
-					ALERT ( at_aiconsole, "OFFGROUND!\n" );
-				}
+				UTIL_SetOrigin ( pev, pSrcNode->m_vecOrigin - Vector( 0, 0, NODE_HEIGHT ) );// place the hull under the node
+				DROP_TO_FLOOR( ENT( pev ) );
 
 				// now build a yaw that points to the dest node, and get the distance.
 				if ( j < 0 )
@@ -1750,7 +1814,6 @@ void CTestHull :: BuildNodeGraph( void )
 
 				if (hull < NODE_FLY_HULL)
 				{
-					int SaveFlags = pev->flags;
 					int MoveMode = WALKMOVE_WORLDONLY;
 					if (pSrcNode->m_afNodeInfo & bits_NODE_WATER)
 					{
@@ -1773,15 +1836,36 @@ void CTestHull :: BuildNodeGraph( void )
 						if ( (step + stepSize) >= (flDist-1) )
 							stepSize = (flDist - step) - 1;
 
-						if ( !WALK_MOVE( ENT(pev), flYaw, stepSize, MoveMode ) )
-						{// can't take the next step
+						if ( !( pev->flags & ( FL_FLY | FL_SWIM ) ) )
+							pev->flags |= FL_ONGROUND | FL_PARTIALGROUND;
 
-							fWalkFailed = TRUE;
+						if ( !WALK_MOVE( ENT(pev), flYaw, stepSize, MoveMode ) )
+						{// can't take the next step, unless it is a climb
+
+							if ( !( pDestNode->m_afNodeInfo & bits_NODE_LADDER ) )
+								fWalkFailed = TRUE;
 							break;
+						}
+
+						if ( !( pev->flags & ( FL_FLY | FL_SWIM | FL_ONGROUND ) ) && pev->groundentity )
+						{// walked off an edge, there has to be a floor close below
+							TraceResult trFloor;
+							Vector vecStart = pev->origin + Vector( 0, 0, pev->size.z * 0.5f );
+							Vector vecEnd = pev->origin;
+							vecEnd.z -= pev->size.z * 2.5f;
+
+							TRACE_MONSTER_HULL( ENT( pev ), vecStart, vecEnd, ignore_monsters, ENT( pev ), &trFloor );
+							DROP_TO_FLOOR( ENT( pev ) );
+
+							if ( !trFloor.pHit || trFloor.flFraction == 1.0 )
+							{
+								fWalkFailed = TRUE;
+								break;
+							}
 						}
 					}
 
-					if (!fWalkFailed && (pev->origin - vecSpot).Length() > 64)
+					if (!fWalkFailed && (pev->origin - vecSpot).Length() > 64 && !(pDestNode->m_afNodeInfo & bits_NODE_LADDER))
 					{
 						// ALERT( at_console, "bogus walk\n");
 						// we thought we 
@@ -1793,26 +1877,34 @@ void CTestHull :: BuildNodeGraph( void )
 
 						//pTempPool[ pSrcNode->m_iFirstLink + j ] = pTempPool [ pSrcNode->m_iFirstLink + ( pSrcNode->m_cNumLinks - 1 ) ];
 
+						// ladder and elevator connections are only reported, not cut
+						BOOL fKeepLink = ( ( pSrcNode->m_afNodeInfo | pDestNode->m_afNodeInfo ) & ( bits_NODE_LADDER | bits_NODE_ELEVATOR ) ) != 0;
+
 						// now me must eliminate the hull that couldn't walk this connection
 						switch ( hull )
 						{
 						case NODE_SMALL_HULL:	// if this hull can't fit, nothing can, so drop the connection
-							fprintf ( file, "NODE_SMALL_HULL step %d\n", step );
+							fprintf ( file, "%4d NODE_SMALL_HULL step %d\n", pSrcNode->m_iFirstLink + j, step );
+							if ( fKeepLink )
+								break;
 							pTempPool[ pSrcNode->m_iFirstLink + j ].m_afLinkInfo &= ~(bits_LINK_SMALL_HULL | bits_LINK_HUMAN_HULL | bits_LINK_LARGE_HULL);
 							fSkipRemainingHulls = TRUE;// don't bother checking larger hulls
 							break;
 						case NODE_HUMAN_HULL:
-							fprintf ( file, "NODE_HUMAN_HULL step %d\n", step );
+							fprintf ( file, "%4d NODE_HUMAN_HULL step %d\n", pSrcNode->m_iFirstLink + j, step );
+							if ( fKeepLink )
+								break;
 							pTempPool[ pSrcNode->m_iFirstLink + j ].m_afLinkInfo &= ~(bits_LINK_HUMAN_HULL | bits_LINK_LARGE_HULL);
 							fSkipRemainingHulls = TRUE;// don't bother checking larger hulls
 							break;
 						case NODE_LARGE_HULL:
-							fprintf ( file, "NODE_LARGE_HULL step %d\n", step );
+							fprintf ( file, "%4d NODE_LARGE_HULL step %d\n", pSrcNode->m_iFirstLink + j, step );
+							if ( fKeepLink )
+								break;
 							pTempPool[ pSrcNode->m_iFirstLink + j ].m_afLinkInfo &= ~bits_LINK_LARGE_HULL;
 							break;
 						}
 					}
-					pev->flags = SaveFlags;
 				}
 				else
 				{
@@ -2034,7 +2126,7 @@ void CStack :: Push( int value )
 {
 	if ( m_level >= MAX_STACK_NODES )
 	{
-		printf("Error!\n");
+		ALERT( at_console, "Error!\n" );
 		return;
 	}
 	m_stack[m_level] = value;
@@ -2092,7 +2184,7 @@ void CQueue :: Insert ( int iValue, float fPriority )
 
 	if ( Full() )
 	{
-		printf ( "Queue is full!\n" );
+		ALERT ( at_console, "Building the node graph (might take a while) please wait.\n" );
 		return;
 	}
 
@@ -2126,7 +2218,7 @@ int CQueue :: Remove ( float &fPriority )
 //=========================================================
 // CQueue constructor
 //=========================================================
-CQueuePriority :: CQueuePriority( void )
+CQueuePriority :: CQueuePriority( bool &fWarned ) : m_fWarned( fWarned )
 {
 	m_cSize = 0;
 }
@@ -2139,7 +2231,11 @@ void CQueuePriority :: Insert( int iValue, float fPriority )
 
 	if ( Full() )
 	{
-		printf ( "Queue is full!\n" );
+		if ( !m_fWarned )
+		{
+			m_fWarned = true;
+			ALERT ( at_console, "Queue full! Building the node graph (might take a while). Please wait.\n" );
+		}
 		return;
 	}
 
@@ -2297,6 +2393,13 @@ int CGraph :: FLoadGraph ( char *szMapName )
 		memcpy(m_pNodes, pMemFile, sizeof(CNode)*m_cNodes);
 		pMemFile += sizeof(CNode) * m_cNodes;
 
+		// The handles in the file belong to the game that saved it
+		//
+		for (int i = 0; i < m_cNodes; i++)
+		{
+			m_pNodes[i].m_hElevator = NULL;
+		}
+
 		
 		// Malloc for the link pool
 		//
@@ -2374,6 +2477,7 @@ int CGraph :: FLoadGraph ( char *szMapName )
 		//
 		m_fGraphPresent = TRUE;
 		m_fGraphPointersSet = FALSE;
+		m_iLastActiveIdleSearch = 0;
 		
 		FREE_FILE(aMemFile);
 
@@ -2475,12 +2579,15 @@ int CGraph :: FSetGraphPointers ( void )
 	for ( i = 0 ; i < m_cLinks ; i++ )
 	{// go through all of the links
 		
-		if ( m_pLinkPool[ i ].m_pLinkEnt != NULL )
+		if ( !m_pLinkPool[ i ].m_szLinkEntModelname[ 0 ] )
+		{// nothing in the way, don't trust the handle that was saved
+			m_pLinkPool[ i ].m_hLinkEnt = NULL;
+		}
+		else
 		{
 			char name[5];
-			// when graphs are saved, any valid pointers are will be non-zero, signifying that we should
-			// reset those pointers upon reloading. Any pointers that were NULL when the graph was saved
-			// will be NULL when reloaded, and will ignored by this function.
+			// when graphs are saved, every link with an entity has its model name, signifying that we should
+			// reset the handle upon reloading.
 
 			// m_szLinkEntModelname is not necessarily NULL terminated (so we can store it in a more alignment-friendly 4 bytes)
 			memcpy( name, m_pLinkPool[ i ].m_szLinkEntModelname, 4 );
@@ -2492,15 +2599,15 @@ int CGraph :: FSetGraphPointers ( void )
 			// the ent isn't around anymore? Either there is a major problem, or it was removed from the world
 			// ( like a func_breakable that's been destroyed or something ). Make sure that LinkEnt is null.
 				ALERT ( at_aiconsole, "**Could not find model %s\n", name );
-				m_pLinkPool[ i ].m_pLinkEnt = NULL;
+				m_pLinkPool[ i ].m_hLinkEnt = NULL;
 			}
 			else
 			{
-				m_pLinkPool[ i ].m_pLinkEnt = VARS( pentLinkEnt );
+				m_pLinkPool[ i ].m_hLinkEnt = CBaseEntity::Instance( pentLinkEnt );
 
-				if ( !FBitSet( m_pLinkPool[ i ].m_pLinkEnt->flags, FL_GRAPHED ) )
+				if ( m_pLinkPool[ i ].m_hLinkEnt != NULL && !FBitSet( m_pLinkPool[ i ].m_hLinkEnt->pev->flags, FL_GRAPHED ) )
 				{
-					m_pLinkPool[ i ].m_pLinkEnt->flags += FL_GRAPHED;
+					m_pLinkPool[ i ].m_hLinkEnt->pev->flags += FL_GRAPHED;
 				}
 			}
 		}
@@ -2592,6 +2699,12 @@ void CGraph::HashInsert(int iSrcNode, int iDestNode, int iKey)
 
 void CGraph::HashSearch(int iSrcNode, int iDestNode, int &iKey)
 {
+	if (iSrcNode == iDestNode)
+	{
+		iKey = 0;
+		return;
+	}
+
 	struct tagNodePair np;
 
 	np.iSrc  = iSrcNode;
@@ -3442,7 +3555,7 @@ void CNodeViewer::Spawn( )
 	}
 
 
-	m_iBaseNode = WorldGraph.FindNearestNode ( pev->origin, m_afNodeType );
+	m_iBaseNode = WorldGraph.FindNearestNode ( pev->origin, m_afNodeType, pev );
 
 	if ( m_iBaseNode < 0 )
 	{

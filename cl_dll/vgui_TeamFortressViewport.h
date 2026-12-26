@@ -963,7 +963,7 @@ public:
 			return true;
 
 		// Auto Team's always visible
-		if (m_iTeamNumber == 5)
+		if (m_iTeamNumber == 6)
 			return false;
 
 		if (iTeams >= m_iTeamNumber && m_iTeamNumber != g_iTeamNumber)

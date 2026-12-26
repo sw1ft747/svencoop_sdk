@@ -13,6 +13,8 @@ extern cvar_t sk_headcrab_dmg_bite;
 extern cvar_t sk_shockroach_dmg_xpl_touch;
 extern cvar_t sk_shockroach_dmg_xpl_splash;
 
+#define SHOCKROACH_AE_JUMPATTACK	( 2 )
+
 enum
 {
 	TASK_SHOCKROACH_WAIT_FOR_LAND = LAST_COMMON_TASK + 1,
@@ -264,7 +266,7 @@ BOOL CShockRoach::CheckRangeAttack2( float dot, float distance )
 
 void CShockRoach::HandleAnimEvent( MonsterEvent_t *event )
 {
-	if ( event->event != 2 )
+	if ( event->event != SHOCKROACH_AE_JUMPATTACK )
 	{
 		CBaseMonster::HandleAnimEvent( event );
 		return;
@@ -384,7 +386,7 @@ void CShockRoach::RunTask( Task_t *task )
 		break;
 
 	case TASK_WAIT_FOR_MOVEMENT_AP:
-		if ( pev->waterlevel > 1 && ( !pev->groundentity || !( pev->flags & FL_ONGROUND ) ) )
+		if ( pev->waterlevel > WATERLEVEL_FEET && ( !pev->groundentity || !( pev->flags & FL_ONGROUND ) ) )
 			TaskComplete();
 		else
 			CBaseMonster::RunTask( task );

@@ -1,19 +1,20 @@
 #include "extdll.h"
 #include "util.h"
 #include "cbase.h"
+#include "weapons.h"
 #include "playerammo.h"
 
 class CMinigunChainammo : public CPlayerAmmo
 {
 public:
-	CMinigunChainammo() : CPlayerAmmo( 100, "556", 600 ) {}
+	CMinigunChainammo() : CPlayerAmmo( AMMO_556_GIVE, "556", _556_MAX_CARRY ) {}
 	const char *GetDefaultModel( void );
 };
 
 class CSniperRifleAmmoClip : public CPlayerAmmo
 {
 public:
-	CSniperRifleAmmoClip() : CPlayerAmmo( 5, "m40a1", 15 ) {}
+	CSniperRifleAmmoClip() : CPlayerAmmo( AMMO_762_GIVE, "m40a1", _762_MAX_CARRY ) {}
 	const char *GetDefaultModel( void );
 };
 

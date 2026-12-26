@@ -98,6 +98,8 @@ typedef struct engine_studio_api_s
 	void			(*StudioSetRenderamt)			( int iRenderamt ); 	//!!!CZERO added for rendering glass on viewmodels
 	void			(*StudioSetCullState)			( int iCull );
 	void			(*StudioRenderShadow)			( int iSprite, float* p1, float* p2, float* p3, float* p4 );
+	// Draw the entity's mins/maxs box
+	void			(*StudioDrawEntityBBox)			( void );
 } engine_studio_api_t;
 
 typedef struct server_studio_api_s

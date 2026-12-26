@@ -32,7 +32,6 @@
 #include "vgui_int.h"
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_ServerBrowser.h"
-#include "vgui_loadtga.h"
 
 // Arrow filenames
 const char *sArrowFilenames[] =
@@ -43,21 +42,6 @@ const char *sArrowFilenames[] =
 	"arrowrt", 
 };
 
-// Get the name of TGA file, without a gamedir
-char *GetTGANameForRes(const char *pszName)
-{
-	int i;
-	char sz[256]; 
-	static char gd[256]; 
-	if (ScreenWidth < 640)
-		i = 320;
-	else
-		i = 640;
-	sprintf(sz, pszName, i);
-	sprintf(gd, "gfx/vgui/%s.tga", sz);
-	return gd;
-}
-
 //-----------------------------------------------------------------------------
 // Purpose: Loads a .tga file and returns a pointer to the VGUI tga object
 //-----------------------------------------------------------------------------
@@ -67,7 +51,9 @@ BitmapTGA *LoadTGAForRes( const char* pImageName )
 
 	char sz[256];
 	sprintf(sz, "%%d_%s", pImageName);
-	pTGA = vgui_LoadTGA(GetTGANameForRes(sz));
+	FileInputStream* fis = new FileInputStream( GetVGUITGAName(sz), false );
+	pTGA = new BitmapTGA(fis,true);
+	fis->close();
 
 	return pTGA;
 }

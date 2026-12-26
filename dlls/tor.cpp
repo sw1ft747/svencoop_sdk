@@ -97,6 +97,7 @@ private:
 	EHANDLE	m_hFriends[3];
 	float	m_flNextTeleportTime;
 	CEntityHandle<CBeam>	m_hEffects[4];
+	int		m_iUnused;	// never read or written
 	int		m_iShockwave;
 	int		m_iEnergyBeam;
 
@@ -420,7 +421,7 @@ void CTor::PrescheduleThink( void )
 	} while ( attempts++ < 5 );
 
 	m_iLastWord = V_max( 0, V_min( word, 2 ) );
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pIdleSounds[m_iLastWord], 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pIdleSounds[m_iLastWord], 1, ATTN_NORM, 0, PITCH_NORM );
 
 	if ( RANDOM_LONG( 1, 10 ) > 1 )
 		m_flNextWordTime = gpGlobals->time + RANDOM_FLOAT( 0.5, 1 );
@@ -431,13 +432,13 @@ void CTor::PrescheduleThink( void )
 void CTor::AlertSound( void )
 {
 	StopTalking();
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pAlertSounds[RANDOM_LONG( 0, ARRAYSIZE( pAlertSounds ) - 1 )], 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pAlertSounds[RANDOM_LONG( 0, ARRAYSIZE( pAlertSounds ) - 1 )], 1, ATTN_NORM, 0, PITCH_NORM );
 }
 
 void CTor::DeathSound( void )
 {
 	StopTalking();
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pDieSounds[RANDOM_LONG( 0, ARRAYSIZE( pDieSounds ) - 1 )], 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pDieSounds[RANDOM_LONG( 0, ARRAYSIZE( pDieSounds ) - 1 )], 1, ATTN_NORM, 0, PITCH_NORM );
 }
 
 void CTor::PainSound( void )
@@ -447,19 +448,19 @@ void CTor::PainSound( void )
 
 	m_flNextPainTime = gpGlobals->time + 0.6;
 	StopTalking();
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pPainSounds[RANDOM_LONG( 0, ARRAYSIZE( pPainSounds ) - 1 )], 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pPainSounds[RANDOM_LONG( 0, ARRAYSIZE( pPainSounds ) - 1 )], 1, ATTN_NORM, 0, PITCH_NORM );
 }
 
 void CTor::AttackSound( void )
 {
 	StopTalking();
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pAttackSounds[RANDOM_LONG( 0, ARRAYSIZE( pAttackSounds ) - 1 )], 1, 0.6f, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pAttackSounds[RANDOM_LONG( 0, ARRAYSIZE( pAttackSounds ) - 1 )], 1, 0.6f, 0, PITCH_NORM );
 	CSoundEnt::InsertSound( bits_SOUND_COMBAT, pev->origin, 1024, 0.3f, this );
 }
 
 void CTor::TeleportCrySound( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "tor/tor-summon.wav", 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, "tor/tor-summon.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 	CSoundEnt::InsertSound( bits_SOUND_COMBAT, pev->origin, 512, 0.3f, this );
 }
 
@@ -603,13 +604,13 @@ void CTor::SonicBlast( void )
 	switch ( RANDOM_LONG( 0, 2 ) )
 	{
 		case 0:
-			EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "houndeye/he_blast1.wav", 1, ATTN_NORM, 0, 100 );
+			EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "houndeye/he_blast1.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 			break;
 		case 1:
-			EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "houndeye/he_blast2.wav", 1, ATTN_NORM, 0, 100 );
+			EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "houndeye/he_blast2.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 			break;
 		case 2:
-			EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "houndeye/he_blast3.wav", 1, ATTN_NORM, 0, 100 );
+			EMIT_SOUND_DYN( edict(), CHAN_WEAPON, "houndeye/he_blast3.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 			break;
 	}
 
@@ -740,7 +741,7 @@ void CTor::TelefragStuff( Vector origin )
 
 void CTor::MakeTeleportEffect( Vector origin )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_ITEM, "debris/beamstart8.wav", 1, ATTN_NORM, 0, 100 );
+	EMIT_SOUND_DYN( edict(), CHAN_ITEM, "debris/beamstart8.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 	TeleportCrySound();
 
 	for ( unsigned int i = 0; i < ARRAYSIZE( m_hEffects ); i++ )
@@ -756,7 +757,7 @@ void CTor::MakeTeleportEffect( Vector origin )
 
 		beam->SetBrightness( 150 );
 		beam->SetNoise( 80 );
-		beam->SetFlags( 0x80 );
+		beam->SetFlags( BEAM_FSHADEOUT );
 		beam->SetScrollRate( 50 );
 		beam->SetColor( m_fPlayerAlly ? 194 : 96, m_fPlayerAlly ? 40 : 128, 16 );
 	}
@@ -837,7 +838,7 @@ void CTor::StartTask( Task_t *task )
 			break;
 
 		case TASK_TOR_MAKE_GRUNT:
-			EMIT_SOUND_DYN( edict(), CHAN_VOICE, "debris/beamstart7.wav", 1, ATTN_NORM, 0, 100 );
+			EMIT_SOUND_DYN( edict(), CHAN_VOICE, "debris/beamstart7.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 			MakeGrunt( m_vecTeleportPosition );
 			TaskComplete();
 			break;
@@ -1159,7 +1160,7 @@ void CTor::HandleAnimEvent( MonsterEvent_t *event )
 				beam->PointsInit( end, armPosition );
 				beam->SetBrightness( 150 );
 				beam->SetNoise( 10 );
-				beam->SetFlags( 0x10 );
+				beam->SetFlags( BEAM_FSINE );
 				beam->SetScrollRate( 150 );
 				beam->SetColor( m_fPlayerAlly ? 194 : 96, m_fPlayerAlly ? 40 : 128, 16 );
 				beam->SetThink( &CBaseEntity::SUB_Remove );

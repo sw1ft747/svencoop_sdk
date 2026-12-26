@@ -128,7 +128,7 @@ LINK_ENTITY_TO_CLASS( game_player_counter, CGamePlayerCounter );
 void CGameSlotCounter::Spawn( void )
 {
 	CRulePointEntity::Spawn();
-	SetThink( NULL );
+	SetThink( &CGameSlotCounter::Think );
 	pev->nextthink = gpGlobals->time;
 	pev->targetname = 0;
 }
@@ -263,6 +263,9 @@ void CGameScore::KeyValue( KeyValueData *pkvd )
 
 void CGameScore::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
+	if ( !pActivator )
+		return;
+
 	if ( !CanFireForActivator( pActivator ) )
 		return;
 
@@ -347,7 +350,7 @@ void CGameText::KeyValue( KeyValueData *pkvd )
 {
 	if (FStrEq(pkvd->szKeyName, "channel"))
 	{
-		m_textParms.channel = atoi( pkvd->szValue );
+		m_textParms.channel = ( V_min( V_max( atoi( pkvd->szValue ), 1 ), 8 ) - 1 ) % 4 + 4;
 		pkvd->fHandled = TRUE;
 	}
 	else if (FStrEq(pkvd->szKeyName, "x"))
@@ -427,7 +430,7 @@ void CGameText::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE use
 
 		ALERT( at_aiconsole, "HUD-MSG to all: \"%s\"\n", MessageGet() );
 	}
-	else if ( !pActivator || FNullEnt( pActivator->edict() ) )
+	else if ( !pActivator || FNullEnt( pActivator->edict() ) || pActivator->edict()->free )
 	{
 		ALERT( at_console, "Game_text \"%s\" got no activator for activator-only message.\n", STRING( pev->targetname ) );
 	}
@@ -509,6 +512,9 @@ void CGameTeamMaster::KeyValue( KeyValueData *pkvd )
 
 void CGameTeamMaster::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
+	if ( !pActivator )
+		return;
+
 	if ( !CanFireForActivator( pActivator ) )
 		return;
 
@@ -607,6 +613,10 @@ void CGameTeamSet::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE 
 // CGamePlayerZone / game_player_zone -- players in the zone fire my target when I'm fired
 //
 // Needs master?
+// Flag: Ignore dead players
+
+#define SF_PLAYERZONE_IGNORE_DEAD	0x0001
+
 class CGamePlayerZone : public CRuleBrushEntity
 {
 public:
@@ -665,8 +675,9 @@ class CGameZonePlayerVolumeListener : public IPlayerInVolumeListener
 {
 public:
 	CGameZonePlayerVolumeListener( string_t inTarget, string_t outTarget, CBaseEntity *activator, USE_TYPE useType, float value )
-		: m_iszInTarget( inTarget ), m_iszOutTarget( outTarget ), m_pActivator( activator ), m_UseType( useType ), m_flValue( value )
+		: m_iszInTarget( inTarget ), m_iszOutTarget( outTarget ), m_UseType( useType ), m_flValue( value )
 	{
+		m_hActivator = activator;
 	}
 
 	virtual ~CGameZonePlayerVolumeListener() {}
@@ -676,13 +687,13 @@ public:
 		string_t target = inVolume ? m_iszInTarget : m_iszOutTarget;
 
 		if ( target )
-			FireTargets( STRING( target ), player, m_pActivator, m_UseType, m_flValue );
+			FireTargets( STRING( target ), player, m_hActivator, m_UseType, m_flValue );
 	}
 
 private:
 	string_t     m_iszInTarget;
 	string_t     m_iszOutTarget;
-	CBaseEntity *m_pActivator;
+	EHANDLE      m_hActivator;
 	USE_TYPE     m_UseType;
 	float        m_flValue;
 };
@@ -697,7 +708,7 @@ void CGamePlayerZone::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 
 	CGameZonePlayerVolumeListener listener( m_iszInTarget, m_iszOutTarget, pActivator, useType, value );
 
-	UTIL_CountPlayersInBrushVolume( false, this, playersInCount, playersOutCount, &listener );
+	UTIL_CountPlayersInBrushVolume( ( pev->spawnflags & SF_PLAYERZONE_IGNORE_DEAD ) != 0, this, playersInCount, playersOutCount, &listener );
 
 	if ( m_iszInCount )
 	{
@@ -731,6 +742,9 @@ LINK_ENTITY_TO_CLASS( game_player_hurt, CGamePlayerHurt );
 
 void CGamePlayerHurt::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
+	if ( !pActivator )
+		return;
+
 	if ( !CanFireForActivator( pActivator ) )
 		return;
 
@@ -756,9 +770,11 @@ void CGamePlayerHurt::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 // CGameCounter / game_counter	-- Counts events and fires target
 // Flag: Fire once
 // Flag: Reset on Fire
+// Flag: Fire at or above the limit
 
 #define SF_GAMECOUNT_FIREONCE			0x0001
 #define SF_GAMECOUNT_RESET				0x0002
+#define SF_GAMECOUNT_OVERLIMIT			0x0004
 
 class CGameCounter : public CRulePointEntity
 {
@@ -774,7 +790,7 @@ public:
 	inline int  CountValue( void ) { return pev->frags; }
 	inline int	LimitValue( void ) { return pev->health; }
 	
-	inline BOOL HitLimit( void ) { return CountValue() == LimitValue(); }
+	inline BOOL HitLimit( void ) { return ( pev->spawnflags & SF_GAMECOUNT_OVERLIMIT ) ? CountValue() >= LimitValue() : CountValue() == LimitValue(); }
 
 private:
 
@@ -1138,6 +1154,9 @@ const char *CGamePlayerTeam::TargetTeamName( const char *pszTargetName )
 
 void CGamePlayerTeam::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
+	if ( !pActivator )
+		return;
+
 	if ( !CanFireForActivator( pActivator ) )
 		return;
 

@@ -37,12 +37,6 @@ static unsigned int mirror_vertexbuffer;
 static unsigned int portal_vertexbuffer;
 static bool fboWarningPrinted;
 
-void PortalWarning(const char *message)
-{
-	if (CVAR_GET_FLOAT("developer") >= 1)
-		gEngfuncs.Con_Printf("%s", message);
-}
-
 void P_PortalInitCVars(void)
 {
 	cl_portal_quality = CVAR_CREATE("cl_portal_quality", "100", FCVAR_ARCHIVE);
@@ -276,9 +270,7 @@ PortalSettings *ClientPortalManager::GetSettings(PortalMode mode, bool unused)
 	case PORTAL_PORTAL:
 		return &m_PortalSettings;
 	default:
-		if (CVAR_GET_FLOAT("developer") >= 1)
-			gEngfuncs.Con_Printf("Warning: ClientPortalManager::GetSettings() called with unknown Portal Mode: %i\n", mode);
-
+		AlertMessage(at_console, "Warning: ClientPortalManager::GetSettings() called with unknown Portal Mode: %i\n", mode);
 		return &m_MirrorSettings;
 	}
 }
@@ -403,7 +395,7 @@ void ClientPortalManager::GenerateInvisibleTexture(void)
 	}
 	else
 	{
-		PortalWarning("Invalid GL_ACTIVE_TEXTURE, unable to reset. Couldn't create invisible texture for portals.\n");
+		AlertMessage(at_console, "Invalid GL_ACTIVE_TEXTURE, unable to reset. Couldn't create invisible texture for portals.\n");
 	}
 
 	if (activeTexture != GL_TEXTURE0)
@@ -747,7 +739,7 @@ void ClientPortalManager::PortalRender(ref_params_s *params)
 		}
 		else
 		{
-			PortalWarning("Invalid GL_ACTIVE_TEXTURE, unable to reset. Portal not drawn.\n");
+			AlertMessage(at_console, "Invalid GL_ACTIVE_TEXTURE, unable to reset. Portal not drawn.\n");
 		}
 
 		if (activeTexture != GL_TEXTURE0)
@@ -780,7 +772,7 @@ bool ClientPortalManager::DrawPortals(void)
 	glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture);
 	if (activeTexture != GL_TEXTURE0 && !SetActiveTexture(GL_TEXTURE0))
 	{
-		PortalWarning("Invalid GL_ACTIVE_TEXTURE, unable to reset. Portals will not be drawn.\n");
+		AlertMessage(at_console, "Invalid GL_ACTIVE_TEXTURE, unable to reset. Portals will not be drawn.\n");
 		return false;
 	}
 

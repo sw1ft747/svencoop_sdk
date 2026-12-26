@@ -164,7 +164,7 @@ void CObserver::ResetObserverTarget( void )
 
 	int mode = m_hPlayer->pev->iuser1;
 
-	m_hPlayer->pev->iuser1 = -1;
+	m_hPlayer->pev->iuser1 = OBS_ENTERING;
 	SetMode( mode );
 }
 
@@ -419,7 +419,7 @@ void CObserver::StartObserver( const Vector &position, const Vector &angles, boo
 	if ( m_hPlayer->pev->iuser1 != OBS_NONE )
 		return;
 
-	m_hPlayer->pev->iuser1 = -1;
+	m_hPlayer->pev->iuser1 = OBS_ENTERING;
 
 	if ( createBody && !( m_hPlayer->pev->effects & EF_NODRAW ) )
 	{
@@ -464,7 +464,7 @@ void CObserver::StartObserver( const Vector &position, const Vector &angles, boo
 	m_hPlayer->pev->v_angle = angles;
 	m_hPlayer->pev->angles = angles;
 	m_hPlayer->pev->angles.z = 0;
-	m_hPlayer->pev->fixangle = 1;
+	m_hPlayer->pev->fixangle = FAM_FORCEVIEWANGLES;
 	m_hPlayer->pev->solid = SOLID_NOT;
 	m_hPlayer->pev->movetype = MOVETYPE_NONE;
 	m_hPlayer->pev->health = 1;

@@ -92,7 +92,7 @@ void EV_FireGlock1( event_args_t *args )
 
 	Vector spread(0.01, 0.01, 0.01);
 
-	EV_StandardFireBullets( idx, forward, right, up, 1, source, forward, spread, 8192, BULLET_PLAYER_9MM, 0);
+	EV_HLDM_FireBullets( idx, forward, right, up, 1, source, forward, spread, 8192, BULLET_PLAYER_9MM, 0, &tracerCount[idx-1]);
 
 	if (EV_IsLocal(idx))
 		V_PunchAxis(0, -2);
@@ -139,7 +139,7 @@ void EV_FireGlock2( event_args_t *args )
 
 	Vector spread(0.1, 0.1, 0.1);
 
-	EV_StandardFireBullets( idx, forward, right, up, 1, source, forward, spread, 8192, BULLET_PLAYER_9MM, 0);
+	EV_HLDM_FireBullets( idx, forward, right, up, 1, source, forward, spread, 8192, BULLET_PLAYER_9MM, 0, &tracerCount[idx-1]);
 
 	if (EV_IsLocal(idx))
 		V_PunchAxis(0, -2);
@@ -325,7 +325,7 @@ void EV_FireMP5( event_args_t *args )
 	else
 		spread = BulletAccuracy(VECTOR_CONE_8DEGREES, VECTOR_CONE_6DEGREES, VECTOR_CONE_5DEGREES, args);
 
-	EV_StandardFireBullets(idx, forward, right, up, 1, source, forward, spread, 8192, BULLET_PLAYER_MP5, 2);
+	EV_HLDM_FireBullets(idx, forward, right, up, 1, source, forward, spread, 8192, BULLET_PLAYER_MP5, 2, &tracerCount[idx-1]);
 
 	if (EV_IsLocal(idx))
 		V_PunchAxis( 0, args->bparam1 == 1 ? gEngfuncs.pfnRandomFloat(-1, 1) : gEngfuncs.pfnRandomFloat( -2, 2 ) );
@@ -365,7 +365,7 @@ void EV_FirePython( event_args_t *args )
 
 	Vector spread = BulletAccuracy(VECTOR_CONE_4DEGREES, VECTOR_CONE_3DEGREES, VECTOR_CONE_2DEGREES, args);
 
-	EV_StandardFireBullets( idx, forward, right, up, 1, source, forward, spread, 8192, BULLET_PLAYER_357, 0);
+	EV_HLDM_FireBullets( idx, forward, right, up, 1, source, forward, spread, 8192, BULLET_PLAYER_357, 0, &tracerCount[idx-1]);
 
 	if (EV_IsLocal(idx))
 		V_PunchAxis(0, -12);

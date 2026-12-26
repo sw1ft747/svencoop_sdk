@@ -110,12 +110,13 @@ public:
 
 #define WEAPON_UZI		17
 #define WEAPON_MEDKIT		18
+#define WEAPON_CROWBAR_ELECTRIC	19	// only used by the instant break key of breakables and doors
 #define WEAPON_PIPEWRENCH		20
 #define WEAPON_MINIGUN		21
 #define WEAPON_GRAPPLE		22
 #define WEAPON_M16		25
 #define WEAPON_SPORELAUNCHER		26
-#define WEAPON_EAGLE		27
+#define WEAPON_DESERT_EAGLE		27
 #define WEAPON_DISPLACER		29
 
 #define WEAPON_ALLWEAPONS		(~(1<<WEAPON_SUIT))
@@ -296,8 +297,6 @@ typedef	enum
 #define ITEM_FLAG_DUALWIELD		32
 #define ITEM_FLAG_IGNOREWEAPONSTAY	64
 #define ITEM_FLAG_ESSENTIAL		128
-
-#define BOUNCE_MATERIAL_FLESH	2
 
 #define AMMO_SPORE_GIVE			1
 #define WEAPONCUSTOM_SND_SPLAUNCHER_FIRE		23
@@ -758,6 +757,8 @@ public:
 	bool UseDecrement( void ) { return true; }
 
 private:
+	int            m_iUnused;		// never read or written
+	unsigned short m_usUnused;		// never read or written
 	unsigned short m_usFirePython;
 };
 

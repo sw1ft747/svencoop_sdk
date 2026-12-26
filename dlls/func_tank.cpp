@@ -24,6 +24,7 @@
 #include "player.h"
 #include "func_tank.h"
 #include "ASBaseTank.h"
+#include "server_support.h"
 
 
 //			Custom damage
@@ -54,12 +55,12 @@ TYPEDESCRIPTION	CFuncTank::m_SaveData[] =
 	DEFINE_FIELD( CFuncTank, m_iszSpriteSmoke, FIELD_STRING ),
 	DEFINE_FIELD( CFuncTank, m_iszSpriteFlash, FIELD_STRING ),
 	DEFINE_FIELD( CFuncTank, m_bulletType, FIELD_INTEGER ),
-	DEFINE_FIELD( CFuncTank, m_iBulletDamage, FIELD_INTEGER ),
 	DEFINE_FIELD( CFuncTank, m_sightOrigin, FIELD_VECTOR ),
 	DEFINE_FIELD( CFuncTank, m_spread, FIELD_INTEGER ),
 	DEFINE_FIELD( CFuncTank, m_hController, FIELD_EHANDLE ),
 	DEFINE_FIELD( CFuncTank, m_vecControllerUsePos, FIELD_VECTOR ),
 	DEFINE_FIELD( CFuncTank, m_flNextAttack, FIELD_TIME ),
+	DEFINE_FIELD( CFuncTank, m_iBulletDamage, FIELD_INTEGER ),
 	DEFINE_FIELD( CFuncTank, m_iszMaster, FIELD_STRING ),
 };
 
@@ -319,9 +320,9 @@ bool CFuncTank :: StartControl( CBasePlayer *pController )
 	if ( pController->m_pActiveItem && pController->IsExclusiveHoldItemActive() )
 		return false;
 
-	TankSetHandle( m_hController, pController );
-	pController->BlockWeapons( this );
 	TankSetHandle( pController->m_hTank.m_Handle, this );
+	pController->BlockWeapons( this );
+	TankSetHandle( m_hController, pController );
 	m_vecControllerUsePos = TankHandle( m_hController )->pev->origin;
 
 	pev->nextthink = (float) ( (double) pev->ltime + 0.1 );
@@ -585,7 +586,7 @@ void CFuncTank::TrackTarget( void )
 	CBaseMonster *monster = (CBaseMonster *) TankHandle( m_hMonsterController );
 
 	if ( m_bMonsterControl
-	     && ( !monster || ( !monster->IsAlive() && !TankHandle( monster->m_hSelectedTank ) ) ) )
+	     && ( !monster || ( !monster->IsAlive() && !TankHandle( monster->MyMonsterPointer()->m_hSelectedTank ) ) ) )
 	{
 		m_hTarget = NULL;
 		MonsterStopControl();
@@ -846,12 +847,8 @@ void CFuncTank::Fire( const Vector &barrelEnd, const Vector &forward, entvars_t 
 void CFuncTank::TankTrace( const Vector &vecStart, const Vector &vecForward, const Vector &vecSpread, TraceResult &tr )
 {
 	// get circular gaussian spread
-	float x, y, z;
-	do {
-		x = RANDOM_FLOAT(-0.5,0.5) + RANDOM_FLOAT(-0.5,0.5);
-		y = RANDOM_FLOAT(-0.5,0.5) + RANDOM_FLOAT(-0.5,0.5);
-		z = x*x+y*y;
-	} while (z > 1);
+	float x, y;
+	UTIL_GetCircularGaussianSpread( x, y );
 	Vector vecDir = vecForward +
 		x * vecSpread.x * gpGlobals->v_right +
 		y * vecSpread.y * gpGlobals->v_up;
@@ -1000,15 +997,15 @@ CLaser *CFuncTankLaser::GetLaser( void )
 	edict_t	*pentLaser;
 
 	pentLaser = FIND_ENTITY_BY_TARGETNAME( NULL, STRING(pev->message) );
-	while ( !FNullEnt( pentLaser ) )
+	while ( !FNullEnt( pentLaser ) && !TankHandle( m_hLaser ) )
 	{
 		// Found the landmark
 		if ( FClassnameIs( pentLaser, "env_laser" ) )
 		{
-			TankSetHandle( m_hLaser, CBaseEntity::Instance( pentLaser ) );
-			break;
+			TankSetHandle( m_hLaser, dynamic_cast<CLaser *>( CBaseEntity::Instance( pentLaser ) ) );
 		}
-		else
+
+		if ( !TankHandle( m_hLaser ) )
 			pentLaser = FIND_ENTITY_BY_TARGETNAME( pentLaser, STRING(pev->message) );
 	}
 
@@ -1137,7 +1134,7 @@ void CFuncTankMortar::Fire( const Vector &barrelEnd, const Vector &forward, entv
 
 			TankTrace( barrelEnd, forward, gTankSpread[m_spread], tr );
 
-			ExplosionCreate( tr.vecEndPos, pev->angles, edict(), pev->impulse, TRUE );
+			ExplosionCreate( tr.vecEndPos, pev->angles, pevAttacker ? ENT( pevAttacker ) : NULL, pev->impulse, TRUE );
 
 			CFuncTank::Fire( barrelEnd, forward, pev );
 		}

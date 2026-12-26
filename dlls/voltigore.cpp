@@ -229,7 +229,7 @@ int CBabyVoltigore::IRelationship( CBaseEntity *pTarget, bool fIgnoreNoTarget )
 
 	if ( !IsPlayerAlly() && ( FClassnameIs( pTarget->pev, "monster_alien_grunt" ) || FClassnameIs( pTarget->pev, "monster_babygarg" ) || FClassnameIs( pTarget->pev, "monster_gargantua" ) ) )
 	{
-		return R_DL;
+		return R_NM;
 	}
 
 	return CBaseEntity::IRelationship( pTarget, fIgnoreNoTarget );
@@ -302,7 +302,7 @@ void CBabyVoltigore::AlertSound( void )
 {
 	int pitch = RANDOM_LONG( 120, 140 );
 
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pVoltigoreAlertSounds[RANDOM_LONG( 0, 2 )], 1, ATTN_IDLE, 0, pitch );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pVoltigoreAlertSounds[RANDOM_LONG( 0, 2 )], 1, 0.6f, 0, pitch );
 }
 
 void CBabyVoltigore::DeathSound( void )
@@ -889,7 +889,7 @@ void CVoltigore::Spawn( void )
 
 	if ( glow )
 	{
-		glow->SetTransparency( kRenderGlow, 255, 255, 255, 0, kRenderFxNoDissipation );
+		glow->SetTransparency( kRenderTransAdd, 255, 255, 255, 0, kRenderFxNoDissipation );
 		glow->SetAttachment( edict(), 4 );
 	}
 
@@ -1004,7 +1004,7 @@ int CVoltigore::IRelationship( CBaseEntity *pTarget, bool fIgnoreNoTarget )
 
 	if ( !IsPlayerAlly() && ( FClassnameIs( pTarget->pev, "monster_alien_grunt" ) || FClassnameIs( pTarget->pev, "monster_babygarg" ) || FClassnameIs( pTarget->pev, "monster_gargantua" ) ) )
 	{
-		return R_DL;
+		return R_NM;
 	}
 
 	return CBaseEntity::IRelationship( pTarget, false );
@@ -1067,18 +1067,18 @@ void CVoltigore::TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vec
 {
 	switch ( ptr->iHitgroup )
 	{
-		case 0:
-		case 2:
-		case 3:
-		case 4:
-		case 5:
-		case 6:
-		case 7:
+		case HITGROUP_GENERIC:
+		case HITGROUP_CHEST:
+		case HITGROUP_STOMACH:
+		case HITGROUP_LEFTARM:
+		case HITGROUP_RIGHTARM:
+		case HITGROUP_LEFTLEG:
+		case HITGROUP_RIGHTLEG:
 			if ( bitsDamageType & ( DMG_BULLET | DMG_SLASH | DMG_BLAST ) )
 				flDamage *= 0.45;
 
 			break;
-		case 1:
+		case HITGROUP_HEAD:
 		case 10:
 			flDamage *= 0.5f;
 			break;
@@ -1107,7 +1107,7 @@ void CVoltigore::AlertSound( void )
 {
 	int pitch = RANDOM_LONG( 100, 120 );
 
-	EMIT_SOUND_DYN( edict(), CHAN_BODY, pVoltigoreAlertSounds[RANDOM_LONG( 0, 2 )], 1, ATTN_IDLE, 0, pitch );
+	EMIT_SOUND_DYN( edict(), CHAN_BODY, pVoltigoreAlertSounds[RANDOM_LONG( 0, 2 )], 1, 0.6f, 0, pitch );
 }
 
 void CVoltigore::UseSound( void )
@@ -1330,7 +1330,7 @@ void CVoltigore::BodyBeams( bool fEnable )
 	}
 
 	if ( m_hGlow )
-		( (CSprite *) (CBaseEntity *) m_hGlow )->SetTransparency( kRenderGlow, 255, 255, 255, 0, kRenderFxNoDissipation );
+		( (CSprite *) (CBaseEntity *) m_hGlow )->SetTransparency( kRenderTransAdd, 255, 255, 255, 0, kRenderFxNoDissipation );
 
 	if ( !fEnable )
 		return;
@@ -1362,9 +1362,9 @@ void CVoltigore::CreateDeathBeams( void )
 
 	for ( int i = 0; i < ARRAYSIZE( m_hDeathBeams ); i++ )
 	{
-		float right = RANDOM_FLOAT( -1, 1 );
-		float up = RANDOM_FLOAT( 0, 1 );
 		float forward = RANDOM_FLOAT( -1, 1 );
+		float up = RANDOM_FLOAT( 0, 1 );
+		float right = RANDOM_FLOAT( -1, 1 );
 		Vector end = pev->origin + ( gpGlobals->v_right * right + gpGlobals->v_up * up + gpGlobals->v_forward * forward ) * 256;
 		TraceResult trace;
 
@@ -1462,7 +1462,7 @@ void CVoltigore::SpawnGibs( void )
 
 	if ( explosion )
 	{
-		explosion->SetTransparency( kRenderGlow, 200, 200, 90, 200, kRenderFxNone );
+		explosion->SetTransparency( kRenderTransAdd, 200, 200, 95, 200, kRenderFxNone );
 		explosion->SetScale( 4 );
 		explosion->AnimateAndDie( 15 );
 	}
@@ -1486,7 +1486,7 @@ void CVoltigore::SpawnGibs( void )
 			gib->pev->avelocity.y = RANDOM_FLOAT( 100, 300 );
 			gib->pev->avelocity.z = RANDOM_FLOAT( 100, 200 );
 			gib->m_bloodColor = BloodColor();
-			gib->pev->solid = SOLID_SLIDEBOX;
+			gib->pev->solid = SOLID_TRIGGER;
 			UTIL_SetSize( gib->pev, g_vecZero, g_vecZero );
 		}
 
@@ -1506,15 +1506,13 @@ void CVoltigore::SpawnGibs( void )
 		beam->SetThink( &CBeam::SUB_Remove );
 		beam->pev->nextthink = gpGlobals->time + 3.0f;
 
-		int first = i < 9 ? i : 8;
-		int second = i < 9 ? i + 1 : 9;
-		CBaseEntity *firstGib = m_hGibs[first];
-		CBaseEntity *secondGib = m_hGibs[second];
+		int adjacent = i < 9 ? i + 1 : i - 1;
+		CBaseEntity *firstGib = m_hGibs[i];
+		CBaseEntity *secondGib = m_hGibs[adjacent];
 
 		if ( firstGib && secondGib )
 			beam->EntsInit( firstGib->entindex(), secondGib->entindex() );
 
-		int adjacent = i < 9 ? i + 1 : i - 1;
 		CBeam *next = (CBeam *) (CBaseEntity *) m_hDeathBeams[adjacent];
 
 		if ( next )
@@ -1530,8 +1528,8 @@ void CVoltigore::SpawnGibs( void )
 
 void CVoltigore::DeathSound( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pVoltigoreDieSounds[RANDOM_LONG( 0, 2 )], 1, ATTN_IDLE, 0, PITCH_NORM );
-	EMIT_SOUND_DYN( edict(), CHAN_ITEM, RANDOM_LONG( 0, 1 ) ? "debris/zap4.wav" : "debris/zap6.wav", 1, ATTN_IDLE, 0, PITCH_NORM );
+	EMIT_SOUND_DYN( edict(), CHAN_VOICE, pVoltigoreDieSounds[RANDOM_LONG( 0, 2 )], 1, 0.6f, 0, PITCH_NORM );
+	EMIT_SOUND_DYN( edict(), CHAN_ITEM, RANDOM_LONG( 0, 1 ) ? "debris/zap4.wav" : "debris/zap6.wav", 1, 0.6f, 0, PITCH_NORM );
 	pev->takedamage = DAMAGE_NO;
 	BecomeDead( 1000 );
 	pev->deadflag = DEAD_DEAD;
@@ -1554,7 +1552,7 @@ void CVoltigore::CallGibMonster( void )
 
 void CVoltigore::GibMonster( void )
 {
-	EMIT_SOUND_DYN( edict(), CHAN_ITEM, "debris/zap7.wav", 1, ATTN_IDLE, 0, PITCH_NORM );
+	EMIT_SOUND_DYN( edict(), CHAN_ITEM, "debris/zap7.wav", 1, 0.6f, 0, PITCH_NORM );
 	SetActivity( GetDeathActivity() );
 	pev->deadflag = DEAD_DEAD;
 	FCheckAITrigger();
@@ -1568,7 +1566,7 @@ void CVoltShock::Spawn( void )
 {
 	pev->movetype = MOVETYPE_FLY;
 	pev->classname = MAKE_STRING( "voltigoreshock" );
-	pev->rendermode = kRenderGlow;
+	pev->rendermode = kRenderTransAdd;
 	pev->renderamt = 200;
 	pev->solid = SOLID_BBOX;
 	UTIL_SetModel( this, "sprites/blueflare2.spr" );
@@ -1596,9 +1594,9 @@ void CVoltShock::Shoot( entvars_t *pevOwner, Vector start, Vector velocity )
 
 void CVoltShock::TraceBeam( TraceResult &trace, float distance )
 {
-	float right = RANDOM_FLOAT( -1, 1 );
-	float up = RANDOM_FLOAT( -1, 1 );
 	float forward = RANDOM_FLOAT( -1, 1 );
+	float up = RANDOM_FLOAT( -1, 1 );
+	float right = RANDOM_FLOAT( -1, 1 );
 	Vector direction = gpGlobals->v_up * up + gpGlobals->v_right * right + gpGlobals->v_forward * forward;
 
 	UTIL_TraceLine( pev->origin, pev->origin + direction * distance, ignore_monsters, edict(), &trace );
@@ -1683,7 +1681,7 @@ void CVoltShock::Touch( CBaseEntity *pOther )
 	{
 		TraceResult trace = UTIL_GetGlobalTrace();
 
-		UTIL_DecalTrace( &trace, DECAL_SMALLSCORCH1 + RANDOM_LONG( 0, 1 ) );
+		UTIL_DecalTrace( &trace, DECAL_SCORCH1 + RANDOM_LONG( 0, 1 ) );
 	}
 
 	m_iCurrentBeam = 0;

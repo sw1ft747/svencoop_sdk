@@ -5,9 +5,6 @@
 #include "CASHook.h"
 #include "game.h"
 
-#define SF_ITEM_TOUCH_ONLY		128
-#define SF_ITEM_USE_WITHOUT_LOS	512
-
 CBasePickupObject::CBasePickupObject()
 	: m_vecMinHullSize( 0, 0, 0 ), m_vecMaxHullSize( 0, 0, 0 )
 {
@@ -18,7 +15,7 @@ void CBasePickupObject::OnCreate( void )
 	CBasePhysicsObject::OnCreate();
 
 	m_flCollectTime = 0;
-	m_dropType = 0;
+	m_dropType = DROP_DEFAULT;
 	m_vecMinHullSize = g_vecZero;
 	m_RespawnDelay.OnCreate( "mp_weapon_respawndelay" );
 }

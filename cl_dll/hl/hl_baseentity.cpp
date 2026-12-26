@@ -43,7 +43,12 @@ void EMIT_SOUND_DYN( edict_t *entity, int channel, const char *sample, float vol
 int AllocStringLocal( const char *text ) { return 0; }
 
 // CBaseEntity Stubs
-CBaseEntity::CBaseEntity() { }
+CBaseEntity::CBaseEntity()
+	: m_hGoalEnt(), m_pLink(), m_pSightLink(), m_hHealer()
+{
+	m_vecLastOrigin = Vector( 0, 0, 0 );
+	m_vecOriginalRenderColor = Vector( 0, 0, 0 );
+}
 CBaseEntity::~CBaseEntity() { }
 bool CBaseEntity::SetupModel( void ) { return false; }
 void CBaseEntity::OnCreate( void ) { }
@@ -54,10 +59,10 @@ void CBaseEntity::UpdateOnRemove( void ) { }
 int CBaseEntity::GetClassification( int cl ) { return CLASS_FORCE_NONE; }
 const char *CBaseEntity::GetClassificationTag( void ) { return ""; }
 const char *CBaseEntity::GetClassificationName( void ) { return ""; }
-bool CBaseEntity::SetCustomKeyvalue( const char *szKeyName, const void *pValue, entvartype_s type, Ownership ownership ) { return false; }
+bool CBaseEntity::SetCustomKeyvalue( const char *szKeyName, const void *pValue, entvartype_s type, Ownership ownership ) { return true; }
 void *CBaseEntity::GetCustomKeyvalue( const char *szKeyName, entvartype_s &type ) { return NULL; }
-bool CBaseEntity::RemoveCustomKeyvalue( const char *szKeyName ) { return false; }
-bool CBaseEntity::HasCustomKeyvalue( const char *szKeyName ) { return false; }
+bool CBaseEntity::RemoveCustomKeyvalue( const char *szKeyName ) { return true; }
+bool CBaseEntity::HasCustomKeyvalue( const char *szKeyName ) { return true; }
 void *CBaseEntity::InitializeCustomKeyvalueWithDefault( const char *szKeyName, entvartype_s &type ) { return NULL; }
 bool CBaseEntity :: TakeHealth( float flHealth, int bitsDamageType, int health_cap ) { return true; }
 bool CBaseEntity :: TakeArmor( float flArmor, int bitsDamageType, int armor_cap ) { return true; }
@@ -143,7 +148,7 @@ struct skilldata_t  gSkillData;
 void UTIL_SetSize( entvars_t *pev, const Vector &vecMin, const Vector &vecMax ){ }
 CBaseEntity *UTIL_FindEntityInSphere( CBaseEntity *pStartEntity, const Vector &vecCenter, float flRadius ){ return 0;}
 
-Vector UTIL_VecToAngles( const Vector &vec ){ return 0; }
+Vector UTIL_VecToAngles( const Vector &vec ){ return g_vecZero; }
 
 
 CBaseEntity* CBaseMonster :: CheckTraceHullAttack( float flDist, int iDamage, int iDmgType ) { return NULL; }
@@ -153,15 +158,15 @@ void CBaseMonster :: BarnacleVictimBitten ( entvars_t *pevBarnacle, float flDama
 void CBaseMonster :: BarnacleVictimReleased ( void ) { }
 void CBaseMonster :: Listen ( void ) { }
 float CBaseMonster :: FLSoundVolume ( CSound *pSound ) { return 0.0; }
-BOOL CBaseMonster :: FValidateHintType ( short sHint ) { return FALSE; }
+BOOL CBaseMonster :: FValidateHintType ( short sHint ) { return TRUE; }
 void CBaseMonster :: Look ( int iDistance ) { }
-int CBaseMonster :: ISoundMask ( void ) { return 0; }
+int CBaseMonster :: ISoundMask ( void ) { return -1; }
 CSound* CBaseMonster :: PBestSound ( void ) { return NULL; }
 CSound* CBaseMonster :: PBestScent ( void ) { return NULL; } 
 float CBaseAnimating :: StudioFrameAdvance ( float flInterval ) { return 0.0; }
 void CBaseMonster :: MonsterThink ( void ) { }
 void CBaseMonster :: MonsterUse ( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value ) { }
-int CBaseMonster :: IgnoreConditions ( void ) { return 0; }
+int CBaseMonster :: IgnoreConditions ( void ) { return -1; }
 void CBaseMonster :: RouteClear ( void ) { }
 void CBaseMonster :: RouteNew ( void ) { }
 BOOL CBaseMonster :: FRouteClear ( void ) { return FALSE; }
@@ -174,27 +179,27 @@ BOOL CBaseMonster::MoveToNode( Activity movementAct, float waitTime, const Vecto
 int ShouldSimplify( int routeType ) { return TRUE; }
 void CBaseMonster :: RouteSimplify( CBaseEntity *pTargetEnt ) { }
 bool CBaseMonster :: FBecomeProne ( CBaseEntity *pOther ) { return TRUE; }
-BOOL CBaseMonster :: CheckRangeAttack1 ( float flDot, float flDist ) { return FALSE; }
-BOOL CBaseMonster :: CheckRangeAttack2 ( float flDot, float flDist ) { return FALSE; }
-BOOL CBaseMonster :: CheckMeleeAttack1 ( float flDot, float flDist ) { return FALSE; }
-BOOL CBaseMonster :: CheckMeleeAttack2 ( float flDot, float flDist ) { return FALSE; }
+BOOL CBaseMonster :: CheckRangeAttack1 ( float flDot, float flDist ) { return TRUE; }
+BOOL CBaseMonster :: CheckRangeAttack2 ( float flDot, float flDist ) { return TRUE; }
+BOOL CBaseMonster :: CheckMeleeAttack1 ( float flDot, float flDist ) { return TRUE; }
+BOOL CBaseMonster :: CheckMeleeAttack2 ( float flDot, float flDist ) { return TRUE; }
 void CBaseMonster :: CheckAttacks ( CBaseEntity *pTarget, float flDist ) { }
-BOOL CBaseMonster :: FCanCheckAttacks ( void ) { return FALSE; }
-int CBaseMonster :: CheckEnemy ( CBaseEntity *pEnemy ) { return 0; }
+BOOL CBaseMonster :: FCanCheckAttacks ( void ) { return TRUE; }
+int CBaseMonster :: CheckEnemy ( CBaseEntity *pEnemy ) { return 1; }
 void CBaseMonster :: PushEnemy( CBaseEntity *pEnemy, Vector &vecLastKnownPos ) { }
 BOOL CBaseMonster :: PopEnemy( ) { return FALSE; }
 void CBaseMonster :: SetActivity ( Activity NewActivity ) { }
 void CBaseMonster :: SetSequenceByName ( const char *szSequence ) { }
-int CBaseMonster :: CheckLocalMove ( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pTarget, float *pflDist, Vector *pvecEndPosition, bool fWalkMoveCheck ) { return 0; }
+int CBaseMonster :: CheckLocalMove ( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pTarget, float *pflDist, Vector *pvecEndPosition, bool fWalkMoveCheck ) { return -1; }
 float CBaseMonster :: OpenDoorAndWait( entvars_t *pevDoor ) { return 0.0; }
 void CBaseMonster :: AdvanceRoute ( float distance ) { }
 int CBaseMonster :: RouteClassify( int iMoveFlag ) { return 0; }
 BOOL CBaseMonster :: BuildRoute ( const Vector &vecGoal, int iMoveFlag, CBaseEntity *pTarget, bool fNoExtension ) { return FALSE; }
 void CBaseMonster :: InsertWaypoint ( Vector vecLocation, int afMoveFlags ) { }
-BOOL CBaseMonster :: FTriangulate ( const Vector &vecStart , const Vector &vecEnd, float flDist, CBaseEntity *pTargetEnt, Vector *pApex, Vector *pApex2, bool fNoExtension ) { return FALSE; }
-BOOL CBaseMonster :: FTriangulateExtension ( const Vector &vecStart, const Vector &vecEnd, float flDist, CBaseEntity *pTargetEnt, Vector *pApex ) { return FALSE; }
+BOOL CBaseMonster :: FTriangulate ( const Vector &vecStart , const Vector &vecEnd, float flDist, CBaseEntity *pTargetEnt, Vector *pApex, Vector *pApex2, bool fNoExtension ) { return TRUE; }
+BOOL CBaseMonster :: FTriangulateExtension ( const Vector &vecStart, const Vector &vecEnd, float flDist, CBaseEntity *pTargetEnt, Vector *pApex ) { return TRUE; }
 void CBaseMonster :: Move ( float flInterval ) { }
-BOOL CBaseMonster:: ShouldAdvanceRoute( float flWaypointDist ) { return FALSE; }
+BOOL CBaseMonster:: ShouldAdvanceRoute( float flWaypointDist ) { return TRUE; }
 void CBaseMonster::MoveExecute( CBaseEntity *pTargetEnt, const Vector &vecDir, float flInterval ) { }
 void CBaseMonster :: MonsterInit ( void ) { }
 void CBaseMonster :: MonsterInitThink ( void ) { }
@@ -202,31 +207,31 @@ void CBaseMonster :: StartMonster ( void ) { }
 void CBaseMonster :: MovementComplete( void ) { }
 int CBaseMonster::TaskIsRunning( void ) { return 0; }
 int CBaseEntity::IRelationship( CBaseEntity *other, bool ignoreNoTarget ) { return 0; }
-BOOL CBaseMonster :: FindCover ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return FALSE; }
-BOOL CBaseMonster :: FindCoverGrenade ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return FALSE; }
+BOOL CBaseMonster :: FindCover ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return TRUE; }
+BOOL CBaseMonster :: FindCoverGrenade ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return TRUE; }
 void CBaseMonster :: FollowerPlayerUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value ) { }
 bool CBaseMonster :: CanPlayerFollow( void ) { return false; }
 void CBaseMonster :: CheckFallDamage( void ) { }
 void CBaseMonster :: CheckAndApplyGenericAttacks( void ) { }
 void CBaseMonster :: CheckCreatureDanger( void ) { }
-BOOL CBaseMonster :: CheckRangeAttack1_Move ( float flDot, float flDist ) { return FALSE; }
-BOOL CBaseMonster :: CheckRangeAttack2_Move ( float flDot, float flDist ) { return FALSE; }
-BOOL CBaseMonster :: CheckMeleeAttack1_Move ( float flDot, float flDist ) { return FALSE; }
-BOOL CBaseMonster :: CheckMeleeAttack2_Move ( float flDot, float flDist ) { return FALSE; }
+BOOL CBaseMonster :: CheckRangeAttack1_Move ( float flDot, float flDist ) { return TRUE; }
+BOOL CBaseMonster :: CheckRangeAttack2_Move ( float flDot, float flDist ) { return TRUE; }
+BOOL CBaseMonster :: CheckMeleeAttack1_Move ( float flDot, float flDist ) { return TRUE; }
+BOOL CBaseMonster :: CheckMeleeAttack2_Move ( float flDot, float flDist ) { return TRUE; }
 void CBaseMonster :: CheckAttacks_Move ( CBaseEntity *pTarget, float flDist ) { }
 void CBaseMonster :: ClearEnemyList( void ) { }
 bool CBaseMonster :: IsFriendly( CBaseEntity *pOther ) { return false; }
 void CBaseMonster :: CheckTimeBasedDamage( void ) { }
 void CBaseMonster :: ClearTimeBasedDamage( void ) { }
-bool CBaseMonster :: CheckAttacker( CBaseEntity *pAttacker ) { return false; }
-BOOL CBaseMonster :: FindAttackPoint ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return FALSE; }
+bool CBaseMonster :: CheckAttacker( CBaseEntity *pAttacker ) { return true; }
+BOOL CBaseMonster :: FindAttackPoint ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return TRUE; }
 BOOL CBaseMonster :: FindLateralSafety ( const Vector &vecThreat, float flMinDist, float flDist ) { return FALSE; }
 BOOL CBaseMonster :: FindLateralSafetyGrenade ( const Vector &vecThreat ) { return FALSE; }
-BOOL CBaseMonster :: FindCoverDistance ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return FALSE; }
+BOOL CBaseMonster :: FindCoverDistance ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return TRUE; }
 bool CBaseMonster :: ShouldStopPlayerFollow( void ) { return false; }
 void CBaseMonster :: StartPlayerFollowing( CBaseEntity *pLeader, bool fSilent ) { }
 void CBaseMonster :: StopPlayerFollowing( bool clearSchedule, bool fSilent ) { }
-BOOL CBaseMonster :: BuildNearestRoute ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return FALSE; }
+BOOL CBaseMonster :: BuildNearestRoute ( Vector vecThreat, Vector vecViewOffset, float flMinDist, float flMaxDist ) { return TRUE; }
 CBaseEntity *CBaseMonster :: BestVisibleEnemy ( void ) { return NULL; }
 BOOL CBaseMonster :: FInViewCone ( CBaseEntity *pEntity ) { return FALSE; }
 BOOL CBaseMonster :: FInViewCone ( Vector *pOrigin ) { return FALSE; }
@@ -263,11 +268,11 @@ int CBaseMonster :: FindHintNode ( void ) { return NO_NODE; }
 void CBaseMonster::ReportAIState( void ) { }
 void CBaseMonster :: KeyValue( KeyValueData *pkvd ) { }
 BOOL CBaseMonster :: FCheckAITrigger ( void ) { return FALSE; }
-int CBaseMonster :: CanPlaySequence( BOOL fDisregardMonsterState, int interruptLevel ) { return FALSE; }
+int CBaseMonster :: CanPlaySequence( BOOL fDisregardMonsterState, int interruptLevel ) { return TRUE; }
 BOOL CBaseMonster :: FindLateralCover ( const Vector &vecThreat, const Vector &vecViewOffset ) { return FALSE; }
 Vector CBaseMonster :: ShootAtEnemy( const Vector &shootOrigin ) { return g_vecZero; }
 BOOL CBaseMonster :: FacingIdeal( void ) { return FALSE; }
-BOOL CBaseMonster :: FCanActiveIdle ( void ) { return FALSE; }
+BOOL CBaseMonster :: FCanActiveIdle ( void ) { return TRUE; }
 void CBaseMonster::PlaySentence( const char *pszSentence, float duration, float volume, float attenuation ) { }
 void CBaseMonster::PlayScriptedSentence( const char *pszSentence, float duration, float volume, float attenuation, BOOL bConcurrent, CBaseEntity *pListener ) { }
 void CBaseMonster::SentenceStop( void ) { }
@@ -299,9 +304,9 @@ bool CBaseMonster :: TakeArmor( float flArmor, int bitsDamageType, int armor_cap
 void CBaseMonster :: SetGaitActivity( Activity NewActivity ) { }
 void CBaseAnimating :: ResetGaitSequenceInfo( void ) { }
 int CBaseAnimating :: GetSequenceActivityName( int iSequence ) { return 0; }
-bool CBaseMonster :: NoFriendlyFire( Vector vecPos ) { return true; }
-bool CBaseMonster :: NoFriendlyFire( Vector vecPos, CBaseEntity *pTarget ) { return true; }
-bool CBaseMonster :: NoFriendlyFireToPos( Vector vecPos ) { return true; }
+bool CBaseMonster :: NoFriendlyFire( Vector vecPos ) { return false; }
+bool CBaseMonster :: NoFriendlyFire( Vector vecPos, CBaseEntity *pTarget ) { return false; }
+bool CBaseMonster :: NoFriendlyFireToPos( Vector vecPos ) { return false; }
 bool CBaseMonster :: FVisibleGunPos( CBaseEntity *pEntity, const Vector &vecSrc ) { return false; }
 bool CBaseMonster :: FInBulletCone( CBaseEntity *pEntity, const Vector &vecSrc ) { return false; }
 int CBaseMonster :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType ) { return 0; }
@@ -413,7 +418,7 @@ float CBasePlayer::TimeToStartNextVote() { return 0.0f; }
 void CBasePlayer::ResetView( void ) { }
 bool CBasePlayer::LogPlayerStats( void ) { return true; }
 
-CToEntityCollision::CToEntityCollision() : m_flNotSolidUntil( 0 ) { }
+CToEntityCollision::CToEntityCollision() { }
 CBaseEntity *CToEntityCollision::GetEnt( void ) { return NULL; }
 CToPlayerCollisions::CToPlayerCollisions() { }
 CToPlayerCollisions::~CToPlayerCollisions() { }

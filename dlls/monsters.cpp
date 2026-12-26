@@ -25,6 +25,7 @@
 #include "cbase.h"
 #include "EntityRelationships.h"
 #include "nodes.h"
+#include "doors.h"
 #include "monsters.h"
 #include "animation.h"
 #include "saverestore.h"
@@ -442,7 +443,7 @@ CSound* CBaseMonster :: PBestSound ( void )
 {	
 	int iThisSound; 
 	int	iBestSound = -1;
-	float flBestDist = 8192;// so first nearby sound will become best so far.
+	float flBestDist = 65536;// so first nearby sound will become best so far.
 	float flDist;
 	CSound *pSound;
 
@@ -477,6 +478,11 @@ CSound* CBaseMonster :: PBestSound ( void )
 	if ( iBestSound >= 0 )
 	{
 		pSound = CSoundEnt::SoundPointerForIndex( iBestSound );
+
+		// prisoners don't run from danger
+		if ( ( pSound->m_iType & bits_SOUND_DANGER ) && FBitSet( pev->spawnflags, SF_MONSTER_PRISONER ) )
+			return NULL;
+
 		return pSound;
 	}
 #if _DEBUG
@@ -493,7 +499,7 @@ CSound* CBaseMonster :: PBestScent ( void )
 {	
 	int iThisScent; 
 	int	iBestScent = -1;
-	float flBestDist = 8192;// so first nearby smell will become best so far.
+	float flBestDist = 65536;// so first nearby smell will become best so far.
 	float flDist;
 	CSound *pSound;
 
@@ -1044,6 +1050,7 @@ void CBaseMonster :: RouteNew ( void )
 	m_iRouteIndex			= 0;
 	m_moveradius			= 0;
 	m_hCineBlocker			= NULL;
+	m_Route[ 0 ].vecJumpVelocity = g_vecZero;
 	Forget( bits_MEMORY_MOVE_RADIUS_ONLY );
 }
 
@@ -1115,6 +1122,8 @@ BOOL CBaseMonster :: FRefreshRoute ( float flMoveRadius )
 		case MOVEGOAL_TARGETENT:
 			if (m_hTargetEnt != NULL)
 			{
+				UTIL_MakeVectors( m_hTargetEnt->pev->angles );
+
 				// the goal is kept, so a reached move radius can be measured against it
 				m_vecMoveGoal = m_hTargetEnt->pev->origin;
 				returnCode = BuildRoute( m_vecMoveGoal, bits_MF_TO_TARGETENT, m_hTargetEnt );
@@ -1564,17 +1573,30 @@ void CBaseMonster :: CheckAttacks ( CBaseEntity *pTarget, float flDist )
 
 	UTIL_MakeVectors ( pev->angles );
 
-	vec2LOS = ( pTarget->pev->origin - pev->origin ).Make2D();
+	vec2LOS = ( pTarget->Center() - pev->origin ).Make2D();
 	vec2LOS = vec2LOS.Normalize();
 
 	flDot = DotProduct (vec2LOS , gpGlobals->v_forward.Make2D() );
+
+	if ( FClassnameIs( pTarget->pev, "monster_alien_voltigore" ) )
+		flDist -= VOLTIGORE_REACH;
+
+	if ( pTarget->IsBSPModel() )
+	{
+		TraceResult tr;
+
+		UTIL_TraceLine( Center(), m_vecEnemyLKP, ignore_monsters, ENT( pev ), &tr );
+
+		if ( tr.flFraction == 1.0 || tr.pHit == pTarget->edict() )
+			flDist = ( tr.vecEndPos - Center() ).Length();
+	}
 
 	// we know the enemy is in front now. We'll find which attacks the monster is capable of by
 	// checking for corresponding Activities in the model file, then do the simple checks to validate
 	// those attack types.
 	
 	// Clear all attack conditions
-	ClearConditions( bits_COND_CAN_RANGE_ATTACK1 | bits_COND_CAN_RANGE_ATTACK2 | bits_COND_CAN_MELEE_ATTACK1 |bits_COND_CAN_MELEE_ATTACK2 );
+	ClearConditions( bits_COND_CAN_RANGE_ATTACK1 | bits_COND_CAN_RANGE_ATTACK2 | bits_COND_CAN_MELEE_ATTACK1 |bits_COND_CAN_MELEE_ATTACK2 | bits_COND_CAN_USE_TANK );
 
 	if ( m_afCapability & bits_CAP_RANGE_ATTACK1 )
 	{
@@ -1595,6 +1617,11 @@ void CBaseMonster :: CheckAttacks ( CBaseEntity *pTarget, float flDist )
 	{
 		if ( CheckMeleeAttack2 ( flDot, flDist ) )
 			SetConditions( bits_COND_CAN_MELEE_ATTACK2 );
+	}
+	if ( m_afCapability & bits_CAP_USE_TANK )
+	{
+		if ( CheckTankUsage() )
+			SetConditions( bits_COND_CAN_USE_TANK );
 	}
 }
 
@@ -2106,7 +2133,7 @@ float CBaseMonster :: OpenDoorAndWait( entvars_t *pevDoor )
 		}
 	}
 
-	return gpGlobals->time + flTravelTime;
+	return gpGlobals->time + flTravelTime * 0.5;
 }
 
 
@@ -2170,18 +2197,47 @@ void CBaseMonster :: AdvanceRoute ( float distance )
 				int iLink;
 				WorldGraph.HashSearch(iSrcNode, iDestNode, iLink);
 
-				if ( iLink >= 0 && WorldGraph.m_pLinkPool[iLink].m_pLinkEnt != NULL )
+				if ( iLink >= 0 && iLink < WorldGraph.m_cLinks && WorldGraph.m_pLinkPool[iLink].m_hLinkEnt != NULL )
 				{
 					//ALERT(at_aiconsole, "A link. ");
-					if ( WorldGraph.HandleLinkEnt ( iSrcNode, WorldGraph.m_pLinkPool[iLink].m_pLinkEnt, m_afCapability, CGraph::NODEGRAPH_DYNAMIC ) )
+					if ( WorldGraph.HandleLinkEnt ( iSrcNode, WorldGraph.m_pLinkPool[iLink].m_hLinkEnt, m_afCapability, CGraph::NODEGRAPH_DYNAMIC, NULL ) )
 					{
 						//ALERT(at_aiconsole, "usable.");
-						entvars_t *pevDoor = WorldGraph.m_pLinkPool[iLink].m_pLinkEnt;
-						if (pevDoor)
+						CBaseDoor *pDoor = dynamic_cast<CBaseDoor *>( (CBaseEntity *) WorldGraph.m_pLinkPool[iLink].m_hLinkEnt );
+						if (pDoor)
 						{
-							m_flMoveWaitFinished = OpenDoorAndWait( pevDoor );
+							m_flMoveWaitFinished = OpenDoorAndWait( pDoor->pev );
 //							ALERT( at_aiconsole, "Wating for door %.2f\n", m_flMoveWaitFinished-gpGlobals->time );
 						}
+					}
+				}
+
+				// the next node is on an elevator that is not there yet, call it
+				if ( iDestNode >= 0 && iDestNode < WorldGraph.m_cNodes )
+				{
+					CNode &dest = WorldGraph.m_pNodes[ iDestNode ];
+
+					if ( dest.m_afNodeInfo & bits_NODE_ELEVATOR )
+					{
+						CBaseDoor *pDoor = dynamic_cast<CBaseDoor *>( (CBaseEntity *) dest.m_hElevator );
+
+						if ( pDoor && pDoor->m_toggle_state != dest.m_sHintActivity )
+							m_flMoveWaitFinished = OpenDoorAndWait( pDoor->pev );
+					}
+				}
+
+				// standing on an elevator (its two nodes follow each other), ride it
+				if ( iSrcNode >= 0 && iSrcNode + 1 < WorldGraph.m_cNodes )
+				{
+					CNode &src = WorldGraph.m_pNodes[ iSrcNode ];
+
+					if ( ( src.m_afNodeInfo & bits_NODE_ELEVATOR )
+						&& ( WorldGraph.m_pNodes[ iSrcNode + 1 ].m_afNodeInfo & bits_NODE_ELEVATOR ) )
+					{
+						CBaseDoor *pDoor = dynamic_cast<CBaseDoor *>( (CBaseEntity *) src.m_hElevator );
+
+						if ( pDoor )
+							m_flMoveWaitFinished = OpenDoorAndWait( pDoor->pev );
 					}
 				}
 				//ALERT(at_aiconsole, "\n");
@@ -2215,9 +2271,13 @@ int CBaseMonster :: RouteClassify( int iMoveFlag )
 		movementGoal = MOVEGOAL_NODE;
 	else if ( iMoveFlag & bits_MF_TO_LOCATION )
 		movementGoal = MOVEGOAL_LOCATION;
+	else if ( iMoveFlag & bits_MF_TO_COVER )
+		movementGoal = MOVEGOAL_COVER;
 
 	return movementGoal;
 }
+
+#define GUARD_MOVE_DIST			256		// farthest goal from the entity a monster guards
 
 //=========================================================
 // BuildRoute
@@ -2236,6 +2296,13 @@ BOOL CBaseMonster :: BuildRoute ( const Vector &vecGoal, int iMoveFlag, CBaseEnt
 	m_Route[ 0 ].vecLocation = vecGoal;
 	m_Route[ 0 ].iType = iMoveFlag | bits_MF_IS_GOAL;
 
+// don't leave the guarded entity unless losing an enemy or avoiding danger
+	if ( m_hGuardEnt != NULL && m_pSchedule != GetScheduleOfType( SCHED_LOSE_ENEMY ) && m_pDangerSound == NULL
+		&& ( m_hGuardEnt->Center() - vecGoal ).Length2D() > GUARD_MOVE_DIST )
+	{
+		return FALSE;
+	}
+
 // check simple local move
 	iLocalMove = CheckLocalMove( pev->origin, vecGoal, pTarget, &flDist );
 
@@ -2245,7 +2312,7 @@ BOOL CBaseMonster :: BuildRoute ( const Vector &vecGoal, int iMoveFlag, CBaseEnt
 		return TRUE;
 	}
 // try to triangulate around any obstacles.
-	else if ( iLocalMove != LOCALMOVE_INVALID_DONT_TRIANGULATE && FTriangulate( pev->origin, vecGoal, flDist, pTarget, &vecApex, &vecApex2, fNoExtension ) )
+	else if ( iLocalMove != LOCALMOVE_INVALID_DONT_TRIANGULATE && FTriangulate( pev->origin, vecGoal, ( vecGoal - pev->origin ).Length2D(), pTarget, &vecApex, &vecApex2, fNoExtension ) )
 	{
 		// there is a slightly more complicated path that allows the monster to reach vecGoal
 		m_Route[ 0 ].vecLocation = vecApex;
@@ -2287,6 +2354,8 @@ BOOL CBaseMonster :: BuildRoute ( const Vector &vecGoal, int iMoveFlag, CBaseEnt
 		RouteSimplify( pTarget );
 		return TRUE;
 	}
+
+	RouteClear();
 
 	// b0rk
 	return FALSE;
@@ -2346,9 +2415,9 @@ BOOL CBaseMonster :: FTriangulate ( const Vector &vecStart , const Vector &vecFa
 	float		flDist2D;
 
 	// a swimmer won't chase a target out of the water
-	if ( pTargetEnt && ( pev->flags & FL_SWIM ) && pev->waterlevel != 0 )
+	if ( pTargetEnt && ( pev->flags & FL_SWIM ) && pev->waterlevel != WATERLEVEL_DRY )
 	{
-		if ( ( pTargetEnt->pev->flags & FL_ONGROUND ) || pTargetEnt->pev->waterlevel <= 1 )
+		if ( ( pTargetEnt->pev->flags & FL_ONGROUND ) || pTargetEnt->pev->waterlevel <= WATERLEVEL_FEET )
 			return FALSE;
 	}
 
@@ -2450,7 +2519,7 @@ BOOL CBaseMonster :: FTriangulate ( const Vector &vecStart , const Vector &vecFa
 
 		// an enemy out of sight can be fought from an apex that sees it
 		if ( pTargetEnt && !pTargetEnt->IsBSPModel() && !FVisible( pTargetEnt, true )
-			&& pTargetEnt->pev->waterlevel <= 1 && (CBaseEntity *) m_hEnemy == pTargetEnt )
+			&& pTargetEnt->pev->waterlevel <= WATERLEVEL_FEET && (CBaseEntity *) m_hEnemy == pTargetEnt )
 		{
 			Vector vecTargetEyes = pTargetEnt->pev->origin + pTargetEnt->pev->view_ofs;
 			TraceResult tr;
@@ -2593,7 +2662,7 @@ void CBaseMonster :: Move ( float flInterval )
 	Vector vecApex = g_vecZero;
 	Vector vecApex2 = g_vecZero;
 
-	if ( pev->velocity.z > 8.0f && pev->waterlevel == 0 )
+	if ( pev->velocity.z > 8.0f && pev->groundentity == NULL )
 		return;
 
 	if ( pev->movetype == MOVETYPE_FLY )
@@ -2606,7 +2675,7 @@ void CBaseMonster :: Move ( float flInterval )
 	}
 	else
 	{
-		if ( pev->velocity.z < 0 && pev->waterlevel == 0 )
+		if ( pev->velocity.z < 0 && pev->groundentity == NULL )
 		{
 			pev->movetype = MOVETYPE_TOSS;
 			return;
@@ -2681,12 +2750,12 @@ void CBaseMonster :: Move ( float flInterval )
 		{
 			DispatchBlocked( edict(), pBlocker->edict() );
 
-			if ( !pBlocker->IsPlayer() )
+			if ( !( pBlocker->pev->flags & FL_MONSTER ) )
 			{
 				TraceResult trace;
 				Vector start = pev->origin + Vector( 0, 0, 16 );
 
-				UTIL_TraceLine( start, start + vecDir * flCheckDist, ignore_monsters, NULL, &trace );
+				UTIL_TraceLine( start, start + vecDir * flCheckDist, ignore_monsters, ENT( pev ), &trace );
 
 				if ( trace.pHit )
 				{
@@ -2713,7 +2782,7 @@ void CBaseMonster :: Move ( float flInterval )
 
 		CBaseMonster *pBlockingMonster;
 
-		if ( pBlocker && pBlocker->IsPlayer() )
+		if ( pBlocker && ( pBlocker->pev->flags & FL_MONSTER ) )
 			pBlockingMonster = pBlocker->MyMonsterPointer();
 		else
 			pBlockingMonster = NULL;
@@ -2729,7 +2798,7 @@ void CBaseMonster :: Move ( float flInterval )
 			&& pBlocker && pBlocker->IsMoving() && gpGlobals->time - m_flMoveWaitFinished > 3.0f )
 		{
 			if ( m_flGroundSpeed * flInterval >= flDist
-				&& ( !pBlocker->IsPlayer() || m_flGroundSpeed > blockerSpeed || flDist < 1.0f ) )
+				&& ( !( pBlocker->pev->flags & FL_MONSTER ) || m_flGroundSpeed > blockerSpeed || flDist < 1.0f ) )
 			{
 				Stop();
 				m_flMoveWaitFinished = gpGlobals->time + m_moveWaitTime;
@@ -2738,7 +2807,7 @@ void CBaseMonster :: Move ( float flInterval )
 			// Ok, still enough room to take a step
 		}
 		else if ( moveResult == LOCALMOVE_INVALID && m_flGroundSpeed > 0
-			&& ( !pBlocker || !pBlocker->IsPlayer() || blockerSpeed < m_flGroundSpeed
+			&& ( !pBlocker || !( pBlocker->pev->flags & FL_MONSTER ) || blockerSpeed < m_flGroundSpeed
 				|| pBlocker->IsFacing( pev, 0.9f ) ) )
 		{
 			// try to triangulate around whatever is in the way.
@@ -2862,8 +2931,8 @@ void CBaseMonster::MoveExecute( CBaseEntity *pTargetEnt, const Vector &vecDir, f
 	// turn faster the closer the waypoint is
 	Vector vecWaypoint = m_Route[ m_iRouteIndex ].vecLocation;
 	float flWaypointDist = ( vecWaypoint - pev->origin ).Length2D();
-	float flTurnDist = V_max( (float) MOVE_MIN_TURN_DIST, V_min( flWaypointDist, (float) MOVE_FAST_TURN_DIST ) );
-	int iYawSpeed = (int) ( 360.0f / flTurnDist * 180.0f );
+	int iTurnDist = V_max( MOVE_MIN_TURN_DIST, (int) V_min( flWaypointDist, (float) MOVE_FAST_TURN_DIST ) );
+	int iYawSpeed = (int) ( 360.0f / iTurnDist * 180.0f );
 
 	MakeIdealYaw( vecWaypoint );
 	ChangeYaw( iYawSpeed );
@@ -2884,11 +2953,7 @@ void CBaseMonster::MoveExecute( CBaseEntity *pTargetEnt, const Vector &vecDir, f
 
 		WALK_MOVE( ENT( pev ), flYaw, 0, WALKMOVE_NORMAL );
 
-		float flRadians = flYaw * (float) ( M_PI / 180.0 );
-		Vector vecStep( cos( flRadians ) * flStep, sin( flRadians ) * flStep, 0 );
-
-		if ( !SV_movestep( ENT( pev ), vecStep, true, pentTarget ) )
-			SV_NewChaseDir( ENT(pev), m_Route[ m_iRouteIndex ].vecLocation, flStep, pentTarget );
+		SV_MoveToLocation( ENT( pev ), flYaw, m_Route[ m_iRouteIndex ].vecLocation, flStep, pentTarget, true );
 		flTotal -= flStep;
 	}
 	// ALERT( at_console, "dist %f\n", m_flGroundSpeed * pev->framerate * flInterval );
@@ -3511,9 +3576,6 @@ void CBaseMonster :: MovementComplete( void )
 		break;
 
 	case TASKSTATUS_RUNNING_TASK:
-		ALERT( at_error, "Movement completed twice!\n" );
-		break;
-
 	case TASKSTATUS_COMPLETE:
 		break;
 	}
@@ -3619,10 +3681,10 @@ bool SV_movestep( edict_t *ent, Vector vecMove, bool relink, edict_t *pentTarget
 		Vector vecFeet = tr.vecEndPos + Vector( 0, 0, ent->v.mins.z + 1 );
 
 		// the contents are masked with ~2 here, which no engine contents value passes
-		if ( ( ent->v.flags & FL_SWIM ) && ent->v.waterlevel <= 1 && !( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
+		if ( ( ent->v.flags & FL_SWIM ) && ent->v.waterlevel <= WATERLEVEL_FEET && !( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
 			return false;
 
-		if ( ( ent->v.flags & FL_FLY ) && ent->v.waterlevel == 0 && ( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
+		if ( ( ent->v.flags & FL_FLY ) && ent->v.waterlevel == WATERLEVEL_DRY && ( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
 			return false;
 
 		if ( tr.flFraction != 1.0 )
@@ -3878,7 +3940,7 @@ static bool NoFriendlyFireInLane( CBaseMonster *pShooter, const Vector &vecPos )
 
 bool CBaseMonster::NoFriendlyFire( Vector vecPos )
 {
-	if ( !( m_afCapability & bits_CAP_SQUAD ) )
+	if ( !( m_afCapability & bits_CAP_RANGE_ATTACK1 ) )
 		return true;
 
 	CBaseEntity *pEnemy = m_hEnemy;
@@ -3893,7 +3955,7 @@ bool CBaseMonster::NoFriendlyFire( Vector vecPos )
 
 bool CBaseMonster::NoFriendlyFire( Vector vecPos, CBaseEntity *pTarget )
 {
-	if ( !( m_afCapability & bits_CAP_SQUAD ) )
+	if ( !( m_afCapability & bits_CAP_RANGE_ATTACK1 ) )
 		return true;
 
 	if ( !pTarget )
@@ -3905,7 +3967,7 @@ bool CBaseMonster::NoFriendlyFire( Vector vecPos, CBaseEntity *pTarget )
 
 bool CBaseMonster::NoFriendlyFireToPos( Vector vecPos )
 {
-	if ( !( m_afCapability & bits_CAP_SQUAD ) )
+	if ( !( m_afCapability & bits_CAP_RANGE_ATTACK1 ) )
 		return true;
 
 	CPlane backPlane;
@@ -4191,6 +4253,9 @@ BOOL CBaseMonster :: FindCoverGrenade ( Vector vecThreat, Vector vecViewOffset, 
 	return FALSE;
 }
 
+#define NEAREST_ROUTE_MIN_MOVE		128		// a blocked straight move shorter than this isn't worth taking
+#define NEAREST_ROUTE_FLY_HEIGHT	64
+
 //=========================================================
 // BuildNearestRoute - tries to build a route as close to the target
 // as possible, even if there isn't a path to the final point.
@@ -4207,6 +4272,8 @@ BOOL CBaseMonster :: BuildNearestRoute ( Vector vecThreat, Vector vecViewOffset,
 	int iMyNode;
 	float flDist;
 	Vector	vecLookersOffset;
+	Vector	vecEndPosition;
+	CBaseEntity *pTarget = NULL;
 	TraceResult tr;
 
 	if ( !flMaxDist )
@@ -4221,6 +4288,27 @@ BOOL CBaseMonster :: BuildNearestRoute ( Vector vecThreat, Vector vecViewOffset,
 		ALERT ( at_console, "FindCover MinDist (%.0f) too close to MaxDist (%.0f)\n", flMinDist, flMaxDist );
 #endif
 		flMinDist = 0.5 * flMaxDist;
+	}
+
+	if ( m_movementGoal == MOVEGOAL_ENEMY )
+		pTarget = m_hEnemy;
+	else if ( m_movementGoal == MOVEGOAL_TARGETENT )
+		pTarget = m_hTargetEnt;
+
+	// walk straight there, or as far as possible, before searching the nodes
+	if ( CheckLocalMove( pev->origin, vecThreat, pTarget, NULL, &vecEndPosition ) == LOCALMOVE_VALID )
+	{
+		if ( BuildRoute( vecThreat, bits_MF_TO_LOCATION, NULL ) )
+		{
+			m_vecMoveGoal = vecThreat;
+			return TRUE;
+		}
+	}
+	else if ( ( pev->origin - vecEndPosition ).Length() > NEAREST_ROUTE_MIN_MOVE
+		&& BuildRoute( vecEndPosition, bits_MF_TO_LOCATION, NULL ) )
+	{
+		m_vecMoveGoal = vecEndPosition;
+		return TRUE;
 	}
 
 	if ( !WorldGraph.m_fGraphPresent || !WorldGraph.m_fGraphPointersSet )
@@ -4261,11 +4349,16 @@ BOOL CBaseMonster :: BuildNearestRoute ( Vector vecThreat, Vector vecViewOffset,
 
 				if (tr.flFraction == 1.0)
 				{
+					Vector vecNode = node.m_vecOrigin;
+
+					if ( pev->movetype == MOVETYPE_FLY && ( node.m_afNodeInfo & bits_NODE_LAND ) )
+						vecNode.z += NEAREST_ROUTE_FLY_HEIGHT;
+
 					// try to actually get there
-					if ( BuildRoute ( node.m_vecOrigin, bits_MF_TO_LOCATION, NULL ) )
+					if ( BuildRoute ( vecNode, bits_MF_TO_LOCATION, NULL ) )
 					{
 						flMaxDist = flDist;
-						m_vecMoveGoal = node.m_vecOrigin;
+						m_vecMoveGoal = vecNode;
 						return TRUE; // UNDONE: keep looking for something closer!
 					}
 				}
@@ -4465,11 +4558,6 @@ void CBaseMonster :: SetEyePosition ( void )
 	GetEyePosition( pmodel, vecEyePosition );
 
 	pev->view_ofs = vecEyePosition;
-
-	if ( pev->view_ofs == g_vecZero )
-	{
-		ALERT ( at_aiconsole, "%s has no view_ofs!\n", STRING ( pev->classname ) );
-	}
 }
 
 void CBaseMonster :: HandleAnimEvent( MonsterEvent_t *pEvent )
@@ -4501,11 +4589,14 @@ void CBaseMonster :: HandleAnimEvent( MonsterEvent_t *pEvent )
 		break;
 
 	case SCRIPT_EVENT_SOUND:			// Play a named wave file
-		EMIT_SOUND( edict(), CHAN_BODY, pEvent->options, 1.0, ATTN_IDLE );
+		EMIT_SOUND( edict(), CHAN_BODY, pEvent->options, 1.0, ATTN_STATIC );
 		break;
 
 	case SCRIPT_EVENT_SOUND_VOICE:
-		EMIT_SOUND( edict(), CHAN_VOICE, pEvent->options, 1.0, ATTN_IDLE );
+		if ( pEvent->options && pEvent->options[0] == '*' )
+			EMIT_SOUND( edict(), CHAN_STREAM, pEvent->options, 1.0, ATTN_STATIC );
+		else
+			EMIT_SOUND( edict(), CHAN_VOICE, pEvent->options, 1.0, ATTN_STATIC );
 		break;
 
 	case SCRIPT_EVENT_SENTENCE_RND1:		// Play a named sentence group 33% of the time
@@ -4617,6 +4708,9 @@ Vector CBaseMonster :: GetGunPosition( )
 
 
 
+#define NODE_ROUTE_FLY_HEIGHT	72		// how far above a land node a flyer passes
+#define LADDER_CLIMB_SPEED		270
+
 //=========================================================
 // FGetNodeRoute - tries to build an entire node path from
 // the callers origin to the passed vector. If this is 
@@ -4639,13 +4733,13 @@ BOOL CBaseMonster :: FGetNodeRoute ( Vector vecDest )
 	if ( iSrcNode == -1 )
 	{
 		// no node nearest self
-//		ALERT ( at_aiconsole, "FGetNodeRoute: No valid node near self!\n" );
+		ALERT ( at_aiconsole, "FGetNodeRoute: No valid node near self!\n" );
 		return FALSE;
 	}
 	else if ( iDestNode == -1 )
 	{
 		// no node nearest target
-//		ALERT ( at_aiconsole, "FGetNodeRoute: No valid node near target!\n" );
+		ALERT ( at_aiconsole, "FGetNodeRoute: No valid node near target!\n" );
 		return FALSE;
 	}
 
@@ -4692,8 +4786,42 @@ BOOL CBaseMonster :: FGetNodeRoute ( Vector vecDest )
 	
 	for ( i = 0 ; i < iNumToCopy; i++ )
 	{
-		m_Route[ i ].vecLocation = WorldGraph.m_pNodes[ iPath[ i ] ].m_vecOrigin;
+		CNode &node = WorldGraph.m_pNodes[ iPath[ i ] ];
+
+		m_Route[ i ].vecLocation = node.m_vecOrigin;
 		m_Route[ i ].iType = bits_MF_TO_NODE;
+
+		// flyers pass above land nodes
+		if ( pev->movetype == MOVETYPE_FLY && ( node.m_afNodeInfo & bits_NODE_LAND ) )
+			m_Route[ i ].vecLocation = m_Route[ i ].vecLocation + Vector( 0, 0, NODE_ROUTE_FLY_HEIGHT );
+
+		if ( node.m_afNodeInfo & bits_NODE_LADDER )
+		{
+			m_Route[ i ].iType = bits_MF_TO_LADDER;
+
+			if ( i < iNumToCopy - 1 )
+			{
+				CNode &next = WorldGraph.m_pNodes[ iPath[ i + 1 ] ];
+
+				if ( next.m_afNodeInfo & bits_NODE_LADDER )
+				{
+					Vector vecClimb = next.m_vecOrigin - node.m_vecOrigin;
+					float flClimbTime = vecClimb.Length() / LADDER_CLIMB_SPEED;
+
+					m_Route[ i ].vecLadderVelocity = vecClimb / flClimbTime;
+					m_Route[ i ].flSavedMoveWait = flClimbTime;
+				}
+			}
+		}
+
+		if ( node.m_afNodeInfo & bits_NODE_ELEVATOR )
+		{
+			m_Route[ i ].iType = bits_MF_TO_ELEVATOR;
+
+			// the door comes from the node at the end of the path, not from this one
+			if ( i < iNumToCopy - 1 && ( WorldGraph.m_pNodes[ iPath[ i + 1 ] ].m_afNodeInfo & bits_NODE_ELEVATOR ) )
+				m_Route[ i ].hDoor = dynamic_cast<CBaseDoor *>( (CBaseEntity *) WorldGraph.m_pNodes[ iDestNode ].m_hElevator );
+		}
 	}
 	
 	if ( iNumToCopy < ROUTE_SIZE )
@@ -4774,6 +4902,17 @@ void CBaseMonster::ReportAIState( void )
 		i++;
 	}
 
+	i = 0;
+	while ( activity_map[i].type != 0 )
+	{
+		if ( activity_map[i].type == GetSequenceActivityName( pev->gaitsequence ) )
+		{
+			ALERT( level, "Gait Activity %s, ", activity_map[i].name );
+			break;
+		}
+		i++;
+	}
+
 	if ( m_pSchedule )
 	{
 		const char *pName = NULL;
@@ -4789,9 +4928,9 @@ void CBaseMonster::ReportAIState( void )
 		ALERT( level, "No Schedule, " );
 
 	if ( m_hEnemy != NULL )
-		ALERT( level, "\nEnemy is %s", STRING(m_hEnemy->pev->classname) );
+		ALERT( level, "\nEnemy is %s, ", STRING(m_hEnemy->pev->classname) );
 	else
-		ALERT( level, "No enemy" );
+		ALERT( level, "No enemy, " );
 
 	if ( IsMoving() )
 	{
@@ -4799,7 +4938,10 @@ void CBaseMonster::ReportAIState( void )
 		if ( m_flMoveWaitFinished > gpGlobals->time )
 			ALERT( level, ": Stopped for %.2f. ", m_flMoveWaitFinished - gpGlobals->time );
 		else if ( m_IdealActivity == GetStoppedActivity() )
-			ALERT( level, ": In stopped anim. " );
+			ALERT( level, ": in stopped anim. " );
+
+		ALERT( level, "gaitsequence: %d", pev->gaitsequence );
+		ALERT( level, "sequence: %d", pev->sequence );
 	}
 
 	CSquadMonster *pSquadMonster = MySquadMonsterPointer();
@@ -4808,7 +4950,7 @@ void CBaseMonster::ReportAIState( void )
 	{
 		if ( !pSquadMonster->InSquad() )
 		{
-			ALERT ( level, "not " );
+			ALERT ( level, "Not " );
 		}
 
 		ALERT ( level, "In Squad, " );
@@ -4822,7 +4964,7 @@ void CBaseMonster::ReportAIState( void )
 	}
 
 	ALERT( level, "\n" );
-	ALERT( level, "Yaw speed:%3.1f,Health: %3.1f\n", pev->yaw_speed, pev->health );
+	ALERT( level, "Yaw speed:%3.1f,Health: %3.1f, GroundSpeed: %3.1f\n", pev->yaw_speed, pev->health, m_flGroundSpeed );
 	if ( pev->spawnflags & SF_MONSTER_PRISONER )
 		ALERT( level, " PRISONER! " );
 	if ( pev->spawnflags & SF_MONSTER_PREDISASTER )
@@ -4839,7 +4981,7 @@ void CBaseMonster :: KeyValue( KeyValueData *pkvd )
 {
 	if (FStrEq(pkvd->szKeyName, "TriggerTarget"))
 	{
-		m_iszTriggerTarget = ALLOC_STRING( pkvd->szValue );
+		m_iszTriggerTarget = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if (FStrEq(pkvd->szKeyName, "TriggerCondition") )
@@ -4868,7 +5010,7 @@ void CBaseMonster :: KeyValue( KeyValueData *pkvd )
 	}
 	else if ( FStrEq( pkvd->szKeyName, "guard_ent" ) )
 	{
-		m_iszGuardEntName = ALLOC_STRING( pkvd->szValue );
+		m_iszGuardEntName = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "path_name" ) )
@@ -5731,7 +5873,7 @@ CBaseEntity *CBaseMonster::DropItem( CBaseEntity *item, const Vector &position, 
 	CBasePickupObject *pickup = dynamic_cast<CBasePickupObject *>( item );
 
 	if ( pickup )
-		pickup->m_dropType = 3;
+		pickup->m_dropType = DROP_NPC_DEATH;
 
 	return item;
 }
@@ -5782,14 +5924,13 @@ CBaseEntity* CBaseMonster :: DropItem ( const char *pszItemName, const Vector &v
 		return NULL;
 	}
 
-	CBaseEntity *pItem = CBaseEntity::Create( pszItemName, vecPos, vecAng, false, edict() );
+	CBaseEntity *pItem = CBaseEntity::Create( pszItemName, vecPos, vecAng, true, edict() );
 
 	if ( pItem )
 	{
-		// do we want this behavior to be default?! (sjb)
-		pItem->pev->velocity = pev->velocity;
-		pItem->pev->avelocity = Vector ( 0, RANDOM_FLOAT( 0, 100 ), 0 );
-		return pItem;
+		pItem->pev->spawnflags |= SF_DELAYREMOVE | SF_CREATEDWEAPON;
+		DispatchSpawn( pItem->edict() );
+		return DropItem( pItem, vecPos, vecAng );
 	}
 	else
 	{

@@ -64,7 +64,7 @@ IMPLEMENT_SAVERESTORE( CSqueakGrenade, CGrenade );
 
 int CSqueakGrenade :: Classify ( void )
 {
-	return GetClassification( 5 );
+	return GetClassification( CLASS_ALIEN_MILITARY );
 }
 
 extern cvar_t sk_snark_dmg_bite;
@@ -204,7 +204,7 @@ void CSqueakGrenade::HuntThink( void )
 	}
 
 	// float
-	if (pev->waterlevel != 0)
+	if (pev->waterlevel != WATERLEVEL_DRY)
 	{
 		if (pev->movetype == MOVETYPE_BOUNCE)
 		{
@@ -428,7 +428,7 @@ void CSqueak::Spawn( void )
 void CSqueak::OnCreate( void )
 {
 	CBasePlayerWeapon::OnCreate();
-	m_iBounceMaterial = 2;
+	m_iBounceMaterial = BOUNCE_MATERIAL_FLESH;
 }
 
 void CSqueak::Precache( void )

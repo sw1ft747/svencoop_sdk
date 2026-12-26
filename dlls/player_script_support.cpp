@@ -19,7 +19,7 @@ void CBasePlayer::StartPlayerDeathView( const Vector &position, const Vector &vi
 	pev->view_ofs = Vector( 0, 0, -32 );
 	pev->v_angle = viewAngle;
 	pev->angles = pev->v_angle;
-	pev->fixangle = 1;
+	pev->fixangle = FAM_FORCEVIEWANGLES;
 	pev->solid = SOLID_NOT;
 	pev->takedamage = DAMAGE_NO;
 	pev->movetype = MOVETYPE_NONE;

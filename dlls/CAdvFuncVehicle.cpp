@@ -121,8 +121,8 @@ void CAdvFuncVehicle::Spawn( void )
 	m_pAttachments = NULL;
 	m_flArmor = (float) (int) (float) ( m_flArmor / 10.0 );
 	m_iButtons = 0;
-	m_Unresolved19C = g_vecZero;
-	m_Unresolved1A8 = g_vecZero;
+	m_Unresolved19C = Vector( 0, 0, 0 );
+	m_Unresolved1A8 = Vector( 0, 0, 0 );
 	pev->takedamage = DAMAGE_YES;
 	pev->solid = SOLID_BSP;
 	pev->movetype = MOVETYPE_PUSHSTEP;
@@ -240,7 +240,7 @@ int CAdvFuncVehicle::TakeDamage( entvars_t *inflictor, entvars_t *attacker, floa
 
 void CAdvFuncVehicle::Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value )
 {
-	if ( activator && activator->IsPlayer() && useType == USE_TOGGLE )
+	if ( activator && activator->IsPlayer() && useType == USE_SET )
 	{
 		CBasePlayer *player = static_cast<CBasePlayer *>( activator );
 
@@ -289,10 +289,8 @@ void CAdvFuncVehicle::VehicleThink( void )
 	ALERT( at_notice, "flForwardSpeed: %f\n", m_flCurrentForwardSpeed );
 
 	Vector forward;
-	Vector right;
-	Vector up;
 
-	UTIL_MakeVectorsPrivate( pev->angles, forward, right, up );
+	UTIL_MakeVectorsPrivate( pev->angles, forward, NULL, NULL );
 	pev->velocity = forward.Normalize() * m_flCurrentForwardSpeed;
 	pev->avelocity = Vector( 0, m_flCurrentTurnSpeed, 0 );
 	ALERT( at_notice, "velocity: %f %f %f\n", pev->velocity.x, pev->velocity.y, pev->velocity.z );
@@ -320,7 +318,7 @@ void CAdvVehicleThinker::ThinkerThink( void )
 
 void CVehicleSlot::Spawn( void )
 {
-	SetThink( NULL );
+	SetThink( &CVehicleSlot::Think );
 	pev->nextthink = gpGlobals->time;
 }
 
@@ -623,12 +621,12 @@ void CAdvFuncVehicle::PlayerEnter( CBasePlayer *player )
 	player->BlockWeapons( this );
 	player->pev->effects = EF_NODRAW;
 	player->pev->angles = pev->angles;
-	player->pev->fixangle = 1;
+	player->pev->fixangle = FAM_FORCEVIEWANGLES;
 	player->pev->solid = SOLID_NOT;
 	player->pev->takedamage = DAMAGE_NO;
 	player->pev->movetype = MOVETYPE_NOCLIP;
 	player->pev->flags |= FL_GODMODE | FL_NOTARGET;
-	player->m_afPhysicsFlags &= ~PFLAG_ONTRAIN;
+	player->m_afPhysicsFlags &= ~PFLAG_DUCKING;
 	player->pev->flags &= ~FL_DUCKING;
 	slot->m_flEnterTime = gpGlobals->time;
 	slot->m_pUser = player->pev ? ENT( player->pev ) : NULL;
@@ -775,7 +773,7 @@ void CAdvFuncVehicle::PlayerUse( CBasePlayer *player, int useType, int buttons )
 			CFuncTank *tank = reinterpret_cast<CFuncTank *>( slot->m_pTank );
 
 			tank->m_hController = player;
-			tank->Fire();
+			tank->ControllerPostFrame();
 			tank->m_hController = (CBaseEntity *) NULL;
 		}
 
@@ -903,19 +901,7 @@ void CAdvFuncVehicle::DirectSteer( void )
 	bool alternate = ( m_iButtons & IN_JUMP ) || ( pev->spawnflags & SF_ADVVEHICLE_ALWAYS_DRIFT );
 
 	if ( m_iButtons & IN_MOVELEFT )
-	{
-		float value = m_flCurrentForwardSpeed * m_flRotSpeed;
-
-		if ( alternate )
-			value = RANDOM_FLOAT( -1, 1 ) + value * 10;
-
-		float turn = m_flRotSpeed;
-
-		if ( turn <= value )
-			turn = GetTurnSpeed( alternate );
-
-		m_flCurrentTurnSpeed = turn;
-	}
+		m_flCurrentTurnSpeed = fmaxf( m_flRotSpeed, GetTurnSpeed( alternate ) );
 	else if ( m_iButtons & IN_MOVERIGHT )
 		m_flCurrentTurnSpeed = -fmaxf( m_flRotSpeed, GetTurnSpeed( alternate ) );
 }
@@ -931,7 +917,7 @@ void CAdvFuncVehicle::ControlSteer( void )
 			m_flCurrentTurnSpeed = player->pev->avelocity.y * 0.1;
 			player->pev->angles.y = pev->angles.y;
 			player->pev->angles.x = player->pev->v_angle.x;
-			player->pev->fixangle = 1;
+			player->pev->fixangle = FAM_FORCEVIEWANGLES;
 			return;
 		}
 	}
@@ -1009,12 +995,10 @@ void CAdvFuncVehicle::Blocked( CBaseEntity *other )
 	     && VARS( other->pev->groundentity ) == pev )
 	{
 		Vector direction = pev->velocity.Normalize();
-		Vector angles = pev->velocity.Normalize() * 90;
+		Vector angles = pev->avelocity.Normalize() * 90;
 		Vector offset;
-		Vector right;
-		Vector up;
 
-		UTIL_MakeVectorsPrivate( angles, offset, right, up );
+		UTIL_MakeVectorsPrivate( angles, offset, NULL, NULL );
 		UTIL_SetOrigin( other->pev, other->pev->origin + direction + offset );
 		other->pev->velocity = pev->velocity;
 		return;

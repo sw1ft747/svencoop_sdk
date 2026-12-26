@@ -131,7 +131,7 @@ void CMinigun::PrimaryAttack( void )
 		return;
 
 	// don't fire underwater or on ladders
-	if ( m_hPlayer->pev->waterlevel == 3 || m_hPlayer->IsOnLadder() )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD || m_hPlayer->IsOnLadder() )
 	{
 		SetPModel( false );
 		PlayEmptySound();
@@ -208,7 +208,7 @@ void CMinigun::PrimaryAttack( void )
 // Spins the barrels without firing
 void CMinigun::SecondaryAttack( void )
 {
-	if ( m_hPlayer->IsOnLadder() || m_hPlayer->pev->waterlevel == 3 )
+	if ( m_hPlayer->IsOnLadder() || m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD )
 	{
 		SetPModel( false );
 		PlayEmptySound();

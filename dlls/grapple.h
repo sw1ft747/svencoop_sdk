@@ -27,6 +27,7 @@ public:
 	int								m_iGrappleType;
 	Vector							m_vecPullVelocity;
 	float							m_flPullDelay;
+	int								m_iUnused;	// never read or written
 	bool							m_fTerminate;
 };
 
@@ -49,9 +50,11 @@ public:
 	void WeaponIdle( void );
 	bool Swing( void );
 
+	int		m_iUnused[2];	// never read or written
 	float	m_flNextFireSound;
 	float	m_flNextPullSound;
 	bool	m_fFire;
+	TraceResult	m_trHit;	// constructed but never used
 };
 
 #endif

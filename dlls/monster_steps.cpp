@@ -33,7 +33,7 @@ void CBaseMonster::HandleStep( void )
 	Vector origin( ( pev->absmin.x + pev->absmax.x ) * 0.5f,
 	               ( pev->absmax.y + pev->absmin.y ) * 0.5f, pev->absmin.z );
 
-	if ( UTIL_PointContents( origin + Vector( 0, 0, 2 ) ) == CONTENTS_WATER || pev->waterlevel == 1 )
+	if ( UTIL_PointContents( origin + Vector( 0, 0, 2 ) ) == CONTENTS_WATER || pev->waterlevel == WATERLEVEL_FEET )
 		step = STEP_SLOSH;
 	else
 	{
